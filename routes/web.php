@@ -24,6 +24,8 @@ Route::post('/schools/{school}/admission', [VisitorController::class, 'submitAdm
     ->name('visitor.admission');
 // Accès bulletin par matricule (parents/visiteurs publics)
 Route::get('/bulletin/{matricule}', [VisitorController::class, 'showBulletin'])->name('visitor.bulletin');
+// Téléchargement PDF public du bulletin (parents, sans authentification)
+Route::get('/bulletin/{matricule}/pdf', [VisitorController::class, 'downloadBulletinPdf'])->name('visitor.bulletin.pdf');
 
 Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -143,6 +145,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         Route::get('/exports/students', [\App\Http\Controllers\ExportController::class, 'studentList'])->name('exports.students');
         Route::get('/exports/staff', [\App\Http\Controllers\ExportController::class, 'staffList'])->name('exports.staff');
         Route::get('/exports/id-cards', [\App\Http\Controllers\ExportController::class, 'idCards'])->name('exports.id_cards');
+        Route::get('/exports/students/csv', [\App\Http\Controllers\ExportController::class, 'studentListCsv'])->name('exports.students.csv');
 
         // Gestion des Emplois du Temps par la Direction
         Route::get('/timetables', [\App\Http\Controllers\TimetableController::class, 'index'])->name('timetables.index');

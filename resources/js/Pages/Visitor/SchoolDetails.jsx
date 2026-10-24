@@ -174,7 +174,7 @@ export default function SchoolDetails({ school, stats, levels = [], matieres = [
                 </div>
 
                 {/* ── BARRE D'ONGLETS MODERNE & INTUITIVE ───────────────────────── */}
-                <div className="flex items-center justify-center sm:justify-start gap-2 border-b border-gray-200 dark:border-white/10 pb-1 overflow-x-auto">
+                <div className="flex items-center gap-1.5 border-b border-gray-200 dark:border-white/10 pb-1 overflow-x-auto no-scrollbar">
                     <button
                         onClick={() => setActiveTab('bulletins')}
                         className={`px-4 sm:px-6 py-3 rounded-2xl text-xs sm:text-sm font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 ${

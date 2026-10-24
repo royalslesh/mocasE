@@ -225,3 +225,12 @@ html.dark select option,
 .dark .custom-scrollbar:hover::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.22);
 }
+
+/* Scrollbar totalement invisible (pour les tab-bars horizontales et nav internes) */
+.no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}

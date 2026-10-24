@@ -40,6 +40,13 @@ export default function Index({ auth, classes = [], userRole }) {
         window.open(`${route('attendance.daily_sheet')}?${params.toString()}`, '_blank');
     };
 
+    const handleExportCsv = () => {
+        const params = new URLSearchParams();
+        if (selectedClasse) params.append('classe_id', selectedClasse);
+        if (selectedFiltre && selectedFiltre !== 'tous') params.append('filtre', selectedFiltre);
+        window.location.href = `${route('exports.students.csv')}?${params.toString()}`;
+    };
+
     return (
         <AuthenticatedLayout
             user={auth.user}
@@ -214,14 +221,23 @@ export default function Index({ auth, classes = [], userRole }) {
                                 </div>
                             </div>
 
-                            <button
-                                onClick={handlePrintStudents}
-                                className="mt-8 w-full py-4 text-xs font-black uppercase tracking-widest text-white rounded-2xl shadow-xl transition-all hover:opacity-90 active:scale-95 inline-flex items-center justify-center gap-2"
-                                style={{ backgroundColor: 'var(--primary-color)' }}
-                            >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
-                                Générer la Liste Nominative (PDF)
-                            </button>
+                            <div className="mt-8 flex flex-col gap-3">
+                                <button
+                                    onClick={handlePrintStudents}
+                                    className="w-full py-4 text-xs font-black uppercase tracking-widest text-white rounded-2xl shadow-xl transition-all hover:opacity-90 active:scale-95 inline-flex items-center justify-center gap-2"
+                                    style={{ backgroundColor: 'var(--primary-color)' }}
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+                                    Générer la Liste Nominative (PDF)
+                                </button>
+                                <button
+                                    onClick={handleExportCsv}
+                                    className="w-full py-3.5 text-xs font-black uppercase tracking-widest rounded-2xl border-2 transition-all hover:opacity-80 active:scale-95 inline-flex items-center justify-center gap-2 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                                    Exporter en CSV / Excel
+                                </button>
+                            </div>
                         </div>
 
                         {/* Carte 3 : Export Personnel */}

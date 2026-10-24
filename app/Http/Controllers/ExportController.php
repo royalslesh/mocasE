@@ -160,4 +160,64 @@ class ExportController extends Controller
             'classeId' => $classeId,
         ]);
     }
+
+    /**
+     * Export CSV/Excel liste des élèves (Secrétariat)
+     * Colonnes : N°, Matricule, Nom, Prénom, Sexe, Date de Naissance, Lieu de Naissance, Classe, Statut
+     */
+    public function studentListCsv(Request $request)
+    {
+        $user     = Auth::user();
+        $schoolId = $this->getSchoolId();
+        $classeId = $request->query('classe_id');
+        $filtre   = $request->query('filtre', 'tous');
+
+        $query = \App\Models\Eleve::whereHas('classe', function ($q) use ($schoolId) {
+            $q->where('school_id', $schoolId);
+        })->with('classe');
+
+        if ($user->role === 'censeur') {
+            $managedLevelIds = Level::where('censeur_id', $user->id)->pluck('id');
+            $query->whereHas('classe', function ($q) use ($managedLevelIds) {
+                $q->whereIn('level_id', $managedLevelIds);
+            });
+        }
+
+        if ($classeId) {
+            $query->where('classe_id', $classeId);
+        }
+
+        if ($filtre === 'redoublants') {
+            $query->where('redoublant', true);
+        } elseif ($filtre === 'nouveaux') {
+            $query->where('redoublant', false);
+        }
+
+        $eleves   = $query->orderBy('classe_id')->orderBy('nom')->get();
+        $filename = 'eleves_' . date('Y-m-d') . '.csv';
+
+        return response()->streamDownload(function () use ($eleves) {
+            $handle = fopen('php://output', 'w');
+            // BOM UTF-8 pour compatibilité Excel
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, ['N°', 'Matricule', 'Nom', 'Prénom', 'Sexe', 'Date de Naissance', 'Lieu de Naissance', 'Classe', 'Statut'], ';');
+            foreach ($eleves as $i => $eleve) {
+                fputcsv($handle, [
+                    $i + 1,
+                    $eleve->MATRICULE ?? '',
+                    strtoupper($eleve->nom ?? ''),
+                    $eleve->prenom ?? '',
+                    $eleve->sexe ?? '',
+                    $eleve->date_naissance ? \Carbon\Carbon::parse($eleve->date_naissance)->format('d/m/Y') : '',
+                    $eleve->lieu_naissance ?? '',
+                    $eleve->classe ? $eleve->classe->nom : '',
+                    $eleve->redoublant ? 'Redoublant' : 'Nouveau',
+                ], ';');
+            }
+            fclose($handle);
+        }, $filename, [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
+    }
 }
