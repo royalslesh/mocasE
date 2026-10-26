@@ -137,6 +137,8 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         Route::delete('/discipline/{disciplineRecord}', [\App\Http\Controllers\DisciplineController::class, 'destroy'])->name('discipline.destroy');
         // Feuille d'Appel Journalière pour le Surveillant Général & la Direction
         Route::get('/attendance/daily-sheet', [\App\Http\Controllers\TimetableController::class, 'dailySheet'])->name('attendance.daily_sheet');
+        Route::get('/school/subscription', [\App\Http\Controllers\SubscriptionPaymentController::class, 'index'])->name('school.subscription.index');
+        Route::post('/school/subscription/submit', [\App\Http\Controllers\SubscriptionPaymentController::class, 'submitPayment'])->name('school.subscription.submit');
         Route::get('/attendance/scan', [\App\Http\Controllers\AttendanceController::class, 'index'])->name('attendance.scan');
         Route::post('/attendance/batch', [\App\Http\Controllers\AttendanceController::class, 'storeBatch'])->name('attendance.store_batch');
     });
