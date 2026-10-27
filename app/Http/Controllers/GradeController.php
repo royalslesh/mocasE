@@ -27,22 +27,27 @@ class GradeController extends Controller
 
         // Charger les classes de l'école avec leurs matières (relation pivot matiere_classe) et leurs élèves
         if ($user->role === 'enseignant') {
-            // Pour un enseignant, récupérer uniquement ses affectations
+            // Pour un enseignant, récupérer uniquement ses affectations valides
             $assignments = TeacherAssignment::where('user_id', $user->id)
                 ->with(['classe.matieres', 'subject'])
                 ->get();
 
-            // Salles uniques de cet enseignant
-            $classes = $assignments->pluck('classe')->unique('id')->values();
+            // Salles uniques de cet enseignant (filtrer rigoureusement les affectations sans classe)
+            $classes = $assignments->pluck('classe')->filter()->unique('id')->values();
 
             // Mapper les matières autorisées par classe pour l'enseignant
             $teacherSubjectMap = [];
             foreach ($assignments as $a) {
-                if ($a->classe_id && $a->subject) {
+                if ($a->classe_id && $a->subject && $a->classe) {
+                    $classeMatiere = $a->classe->matieres ? $a->classe->matieres->firstWhere('id', $a->subject_id) : null;
+                    $coef = ($classeMatiere && $classeMatiere->pivot && $classeMatiere->pivot->coefficient)
+                        ? (float) $classeMatiere->pivot->coefficient
+                        : (float) ($a->subject->coef ?? 1.0);
+
                     $teacherSubjectMap[$a->classe_id][] = [
                         'id' => $a->subject->id,
                         'nom' => $a->subject->nom,
-                        'coefficient' => $a->subject->pivot ? $a->subject->pivot->coefficient : 1,
+                        'coefficient' => $coef,
                     ];
                 }
             }
@@ -60,19 +65,21 @@ class GradeController extends Controller
         }
 
         // Formater les données des classes pour le frontend avec leurs matières spécifiques
-        $formattedClasses = $classes->map(function ($classe) use ($user, $teacherSubjectMap) {
+        $formattedClasses = $classes->filter()->map(function ($classe) use ($user, $teacherSubjectMap) {
+            if (!$classe) return null;
+
             // Si enseignant, prendre uniquement les matières qui lui sont assignées dans cette classe
-            if ($user->role === 'enseignant' && isset($teacherSubjectMap[$classe->id])) {
-                $matieres = $teacherSubjectMap[$classe->id];
+            if ($user->role === 'enseignant') {
+                $matieres = $teacherSubjectMap[$classe->id] ?? [];
             } else {
                 // Sinon prendre toutes les matières rattachées à la classe via matiere_classe
-                $matieres = $classe->matieres->map(function ($m) {
+                $matieres = $classe->matieres ? $classe->matieres->map(function ($m) {
                     return [
                         'id' => $m->id,
                         'nom' => $m->nom,
-                        'coefficient' => $m->pivot ? $m->pivot->coefficient : 1,
+                        'coefficient' => $m->pivot ? (float) $m->pivot->coefficient : 1.0,
                     ];
-                });
+                }) : collect();
             }
 
             return [
@@ -85,19 +92,21 @@ class GradeController extends Controller
                 'seq4_auth' => (bool) $classe->seq4_auth,
                 'seq5_auth' => (bool) $classe->seq5_auth,
                 'seq6_auth' => (bool) $classe->seq6_auth,
-                'matieres' => $matieres,
+                'matieres' => is_array($matieres) ? array_values($matieres) : $matieres->values(),
                 'eleves' => $classe->eleves()->orderBy('nom')->get(['id', 'nom', 'prenom', 'MATRICULE', 'sexe', 'photo_path']),
             ];
-        });
+        })->filter()->values();
 
         // Charger les notes déjà saisies (pour pré-remplissage)
-        $existingNotes = Note::whereIn('classe_id', $formattedClasses->pluck('id'))
-            ->get(['id', 'eleve_id', 'matiere_id', 'sequence', 'note']);
+        $classIds = $formattedClasses->pluck('id')->filter()->all();
+        $existingNotes = count($classIds) > 0
+            ? Note::whereIn('classe_id', $classIds)->get(['id', 'eleve_id', 'matiere_id', 'sequence', 'note'])
+            : collect();
 
         $school = $user->school;
 
         $deadlines = \App\Models\GradingDeadline::where('school_id', $schoolId)->get();
-        
+
         $extensionsQuery = \App\Models\GradeExtensionRequest::where('school_id', $schoolId);
         if ($user->role === 'enseignant') {
             $extensionsQuery->where('user_id', $user->id);
@@ -114,18 +123,124 @@ class GradeController extends Controller
         ]);
     }
 
+    /**
+     * Vérificateur centralisé d'ouverture de la saisie des notes
+     */
+    private function isGradeEntryOpen($school, Classe $classe, int $sequence, $user, int $subjectId): array
+    {
+        // Super Admin et Proviseur ont un passe-droit permanent
+        if (in_array($user->role, ['super_admin', 'proviseur'])) {
+            return ['allowed' => true];
+        }
+
+        $schoolId = $school ? $school->id : $user->school_id;
+
+        // 1. Fermeture globale de l'établissement par la Direction
+        if ($school && !$school->is_grades_submission_open) {
+            return [
+                'allowed' => false,
+                'reason' => "La saisie des notes a été suspendue à l'échelle de l'établissement par la direction.",
+                'is_deadline' => false,
+            ];
+        }
+
+        // 2. Dérogation individuelle approuvée pour cet enseignant
+        $hasExtension = \App\Models\GradeExtensionRequest::where('school_id', $schoolId)
+            ->where('user_id', $user->id)
+            ->where('classe_id', $classe->id)
+            ->where('subject_id', $subjectId)
+            ->where('sequence', $sequence)
+            ->where('status', 'approved')
+            ->exists();
+
+        if ($hasExtension) {
+            return ['allowed' => true];
+        }
+
+        // 3. Délais officiels de la Séquence (GradingDeadline)
+        $deadline = \App\Models\GradingDeadline::where('school_id', $schoolId)->where('sequence', $sequence)->first();
+
+        if ($deadline && ($deadline->start_date || $deadline->end_date)) {
+            $now = now();
+            $isBefore = $deadline->start_date && $now->lt($deadline->start_date->copy()->startOfDay());
+            $isAfter  = $deadline->end_date && $now->gt($deadline->end_date->copy()->endOfDay());
+
+            if ($isBefore) {
+                $dateStr = $deadline->start_date->format('d/m/Y');
+                return [
+                    'allowed' => false,
+                    'reason' => "La période de saisie pour la Séquence {$sequence} n'est pas encore ouverte (début prévu le {$dateStr}).",
+                    'is_deadline' => true,
+                ];
+            }
+
+            if ($isAfter) {
+                $dateStr = $deadline->end_date->format('d/m/Y');
+                return [
+                    'allowed' => false,
+                    'reason' => "Le délai officiel de saisie pour la Séquence {$sequence} est expiré depuis le {$dateStr}. Veuillez soumettre une demande de dérogation au Proviseur.",
+                    'is_deadline' => true,
+                ];
+            }
+
+            // Dans la fenêtre du délai officiel : OUVERT !
+            return ['allowed' => true];
+        }
+
+        // 4. Si aucun délai n'est configuré pour cette séquence, vérification de l'autorisation par classe
+        $authField = "seq{$sequence}_auth";
+        $hasClasseAuth = (bool) $classe->$authField;
+
+        // Si aucune séquence n'est explicitement verrouillée/déverrouillée et aucun délai, autoriser la Séquence 1 par défaut
+        $hasAnySeqAuth = (bool) ($classe->seq1_auth || $classe->seq2_auth || $classe->seq3_auth || $classe->seq4_auth || $classe->seq5_auth || $classe->seq6_auth);
+        $hasAnyDeadlines = \App\Models\GradingDeadline::where('school_id', $schoolId)->whereNotNull('end_date')->exists();
+
+        if (!$hasClasseAuth) {
+            if (!$hasAnySeqAuth && !$hasAnyDeadlines && $sequence === 1) {
+                return ['allowed' => true];
+            }
+
+            return [
+                'allowed' => false,
+                'reason' => "La saisie des notes pour la Séquence {$sequence} dans la classe {$classe->nom} n'est pas encore ouverte par le Censeur.",
+                'is_deadline' => false,
+            ];
+        }
+
+        return ['allowed' => true];
+    }
+
     public function store(Request $request)
     {
+        // Normaliser les scores (virgules en points, chaînes vides en null)
+        if ($request->has('notes') && is_array($request->notes)) {
+            $cleaned = [];
+            foreach ($request->notes as $n) {
+                $raw = $n['score'] ?? null;
+                if ($raw === '' || $raw === null) {
+                    $val = null;
+                } else {
+                    $str = str_replace(',', '.', trim((string) $raw));
+                    $val = is_numeric($str) ? (float) $str : $str;
+                }
+                $cleaned[] = [
+                    'student_id' => $n['student_id'] ?? null,
+                    'score' => $val,
+                ];
+            }
+            $request->merge(['notes' => $cleaned]);
+        }
+
         $request->validate([
             'classe_id' => 'required|exists:classes,id',
             'matiere_id' => 'required|exists:matieres,id',
             'sequence' => 'required|integer|min:1|max:6',
             'notes' => 'required|array',
             'notes.*.student_id' => 'required|exists:eleves,id',
-            'notes.*.score' => 'nullable|numeric|min:0|max:20',
+            'notes.*.score' => 'nullable|numeric|between:0,20',
         ]);
 
-        $user = $request->user();
+        $user = $request->user()->load('school');
         if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur', 'enseignant'])) {
             abort(403, "Sécurité : Rôle non autorisé à saisir des notes.");
         }
@@ -140,26 +255,7 @@ class GradeController extends Controller
             return back()->with('error', "Sécurité : Cette classe n'appartient pas à votre établissement.");
         }
 
-        // Vérification que tous les élèves appartiennent bien à cette classe
-        $validStudentIds = Eleve::where('school_id', $schoolId)->where('classe_id', $classe->id)->pluck('id')->toArray();
-        foreach ($request->notes as $n) {
-            if (!in_array((int) $n['student_id'], $validStudentIds)) {
-                return back()->with('error', "Sécurité : Tentative d'enregistrement de note pour un élève non inscrit dans cette classe.");
-            }
-        }
-
-        // 0. Vérification Autorisation Globale Établissement
-        if ($school && !$school->is_grades_submission_open && !in_array($user->role, ['super_admin', 'proviseur'])) {
-            return back()->with('error', "La saisie des notes a été fermée à l'échelle de l'établissement.");
-        }
-
-        // 1. Vérification Autorisation Censeur par Séquence
-        $authField = "seq{$sequence}_auth";
-        if (!$classe->$authField && !in_array($user->role, ['super_admin', 'proviseur'])) {
-            return back()->with('error', "La saisie des notes pour la séquence {$sequence} dans la classe {$classe->nom} n'est pas autorisée par le Censeur.");
-        }
-
-        // 2. Vérification strictes des droits Enseignant
+        // Vérification d'affectation pour l'enseignant
         if ($user->role === 'enseignant') {
             $hasAssignment = TeacherAssignment::where('user_id', $user->id)
                 ->where('classe_id', $request->classe_id)
@@ -171,55 +267,23 @@ class GradeController extends Controller
             }
         }
 
-        // 2bis. Verrouillage : Une fois validée par l'enseignant, modification interdite sans accord du Censeur ou Proviseur
-        if ($user->role === 'enseignant') {
-            $alreadyValidated = Note::where('classe_id', $request->classe_id)
-                ->where('matiere_id', $request->matiere_id)
-                ->where('sequence', $sequence)
-                ->exists();
-
-            if ($alreadyValidated) {
-                $hasExtension = \App\Models\GradeExtensionRequest::where('school_id', $school->id)
-                    ->where('user_id', $user->id)
-                    ->where('classe_id', $request->classe_id)
-                    ->where('subject_id', $request->matiere_id)
-                    ->where('sequence', $sequence)
-                    ->where('status', 'approved')
-                    ->exists();
-
-                if (!$hasExtension) {
-                    return back()->with('error', "Ces notes ont déjà été validées. Toute modification ultérieure nécessite l'accord préalable du Censeur ou du Proviseur via une demande d'autorisation.");
-                }
-            }
+        // Vérification des autorisations et délais
+        $statusCheck = $this->isGradeEntryOpen($school, $classe, $sequence, $user, (int) $request->matiere_id);
+        if (!$statusCheck['allowed']) {
+            return back()->with('error', $statusCheck['reason']);
         }
 
-        // 3. Vérification des Délais (Grading Deadlines)
-        $deadline = \App\Models\GradingDeadline::where('school_id', $school->id)->where('sequence', $sequence)->first();
-        if ($deadline && ($deadline->start_date || $deadline->end_date)) {
-            $now = now();
-            $isOpen = true;
-            if ($deadline->start_date && $now->lt($deadline->start_date)) $isOpen = false;
-            if ($deadline->end_date && $now->gt($deadline->end_date->endOfDay())) $isOpen = false;
-
-            if (!$isOpen && !in_array($user->role, ['super_admin', 'proviseur'])) {
-                // Vérifier s'il y a une demande d'extension approuvée
-                $hasExtension = \App\Models\GradeExtensionRequest::where('school_id', $school->id)
-                    ->where('user_id', $user->id)
-                    ->where('classe_id', $request->classe_id)
-                    ->where('subject_id', $request->matiere_id)
-                    ->where('sequence', $sequence)
-                    ->where('status', 'approved')
-                    ->exists();
-
-                if (!$hasExtension) {
-                    return back()->with('error', "Le délai de saisie pour la séquence {$sequence} est expiré. Veuillez demander une dérogation.");
-                }
+        // Vérification que tous les élèves appartiennent bien à cette classe
+        $validStudentIds = Eleve::where('school_id', $schoolId)->where('classe_id', $classe->id)->pluck('id')->toArray();
+        foreach ($request->notes as $n) {
+            if (!in_array((int) $n['student_id'], $validStudentIds)) {
+                return back()->with('error', "Sécurité : Tentative d'enregistrement de note pour un élève non inscrit dans cette classe.");
             }
         }
 
         $tri = (int) ceil($sequence / 2);
 
-        return DB::transaction(function () use ($request, $tri, $sequence) {
+        return DB::transaction(function () use ($request, $tri, $sequence, $user) {
             $savedCount = 0;
             foreach ($request->notes as $noteData) {
                 // Accepter uniquement les notes valides renseignées
@@ -234,6 +298,8 @@ class GradeController extends Controller
                             'note' => (float) $noteData['score'],
                             'classe_id' => $request->classe_id,
                             'tri' => $tri,
+                            'date' => now()->toDateString(),
+                            'enseignant_id' => $user->id,
                         ]
                     );
 
@@ -251,15 +317,26 @@ class GradeController extends Controller
      */
     public function storeSingle(Request $request)
     {
+        // Normaliser le score avant validation
+        if ($request->has('score')) {
+            $raw = $request->input('score');
+            if ($raw === '' || $raw === null) {
+                $request->merge(['score' => null]);
+            } else {
+                $str = str_replace(',', '.', trim((string) $raw));
+                $request->merge(['score' => is_numeric($str) ? (float) $str : $str]);
+            }
+        }
+
         $validated = $request->validate([
             'classe_id' => 'required|exists:classes,id',
             'matiere_id' => 'required|exists:matieres,id',
             'sequence' => 'required|integer|min:1|max:6',
             'student_id' => 'required|exists:eleves,id',
-            'score' => 'nullable|numeric|min:0|max:20',
+            'score' => 'nullable|numeric|between:0,20',
         ]);
 
-        $user = $request->user();
+        $user = $request->user()->load('school');
         if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur', 'enseignant'])) {
             return response()->json(['error' => "Sécurité : Rôle non autorisé."], 403);
         }
@@ -282,39 +359,7 @@ class GradeController extends Controller
             return response()->json(['error' => "Sécurité : Cet élève n'appartient pas à cette classe."], 403);
         }
 
-        // Vérification autorisations
-        if ($school && !$school->is_grades_submission_open && !in_array($user->role, ['super_admin', 'proviseur'])) {
-            return response()->json(['error' => "La saisie des notes a été fermée par la direction."], 403);
-        }
-
-        $authField = "seq{$sequence}_auth";
-        if (!$classe->$authField && !in_array($user->role, ['super_admin', 'proviseur'])) {
-            return response()->json(['error' => "La saisie n'est pas autorisée par le Censeur pour la Séquence {$sequence}."], 403);
-        }
-
-        // Vérification Délais de saisie (Deadlines)
-        $deadline = \App\Models\GradingDeadline::where('school_id', $schoolId)->where('sequence', $sequence)->first();
-        if ($deadline && ($deadline->start_date || $deadline->end_date)) {
-            $now = now();
-            $isOpen = true;
-            if ($deadline->start_date && $now->lt($deadline->start_date)) $isOpen = false;
-            if ($deadline->end_date && $now->gt($deadline->end_date->endOfDay())) $isOpen = false;
-
-            if (!$isOpen && !in_array($user->role, ['super_admin', 'proviseur'])) {
-                $hasExtension = \App\Models\GradeExtensionRequest::where('school_id', $schoolId)
-                    ->where('user_id', $user->id)
-                    ->where('classe_id', $validated['classe_id'])
-                    ->where('subject_id', $validated['matiere_id'])
-                    ->where('sequence', $sequence)
-                    ->where('status', 'approved')
-                    ->exists();
-
-                if (!$hasExtension) {
-                    return response()->json(['error' => "Le délai de saisie pour la Séquence {$sequence} est expiré. Veuillez demander une dérogation."], 403);
-                }
-            }
-        }
-
+        // Vérification d'affectation pour l'enseignant
         if ($user->role === 'enseignant') {
             $hasAssignment = TeacherAssignment::where('user_id', $user->id)
                 ->where('classe_id', $validated['classe_id'])
@@ -322,28 +367,14 @@ class GradeController extends Controller
                 ->exists();
 
             if (!$hasAssignment) {
-                return response()->json(['error' => "Non autorisé pour cette matière."], 403);
+                return response()->json(['error' => "Sécurité : Vous n'êtes pas l'enseignant attribué à cette matière."], 403);
             }
+        }
 
-            // Verrouillage note existante
-            $existingNote = Note::where('eleve_id', $validated['student_id'])
-                ->where('matiere_id', $validated['matiere_id'])
-                ->where('sequence', $sequence)
-                ->first();
-
-            if ($existingNote && $existingNote->note !== null) {
-                $hasExtension = \App\Models\GradeExtensionRequest::where('school_id', $school->id)
-                    ->where('user_id', $user->id)
-                    ->where('classe_id', $validated['classe_id'])
-                    ->where('subject_id', $validated['matiere_id'])
-                    ->where('sequence', $sequence)
-                    ->where('status', 'approved')
-                    ->exists();
-
-                if (!$hasExtension) {
-                    return response()->json(['error' => "Cette note a déjà été validée. Toute modification nécessite l'accord du Censeur ou du Proviseur."], 403);
-                }
-            }
+        // Vérification des autorisations et délais
+        $statusCheck = $this->isGradeEntryOpen($school, $classe, $sequence, $user, (int) $validated['matiere_id']);
+        if (!$statusCheck['allowed']) {
+            return response()->json(['error' => $statusCheck['reason']], 403);
         }
 
         $tri = (int) ceil($sequence / 2);
@@ -367,6 +398,8 @@ class GradeController extends Controller
                 'note' => (float) $validated['score'],
                 'classe_id' => $validated['classe_id'],
                 'tri' => $tri,
+                'date' => now()->toDateString(),
+                'enseignant_id' => $user->id,
             ]
         );
 
@@ -378,7 +411,6 @@ class GradeController extends Controller
             'score' => (float) $validated['score'],
         ]);
     }
-
 
     protected function updateStudentRankings($student_id, $tri)
     {

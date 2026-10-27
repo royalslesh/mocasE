@@ -1,5 +1,4 @@
 <?php
-// app/Models/Eleve.php
 
 namespace App\Models;
 
@@ -17,8 +16,18 @@ class Note extends Model
         'classe_id',
         'enseignant_id',
         'sequence',
-        'tri'
+        'tri',
+        'date',
     ];
+
+    protected static function booted()
+    {
+        static::creating(function ($note) {
+            if (empty($note->date)) {
+                $note->date = now()->toDateString();
+            }
+        });
+    }
 
     public function eleve()
     {
