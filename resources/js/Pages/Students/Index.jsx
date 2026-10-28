@@ -73,6 +73,17 @@ export default function Index({ auth, students, classes = [] }) {
                                 Exporter / Badges
                             </button>
                         )}
+                        {['super_admin', 'proviseur', 'censeur'].includes(auth.user.role) && (
+                            <Link
+                                href={route('students.import')}
+                                className="inline-flex items-center px-3.5 sm:px-6 py-2.5 sm:py-4 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-black text-[10px] sm:text-xs uppercase tracking-wider rounded-xl sm:rounded-2xl border border-emerald-300 dark:border-emerald-800 shadow-sm transition-all hover:bg-emerald-100 dark:hover:bg-emerald-900/50 active:scale-95"
+                            >
+                                <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5 sm:mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                </svg>
+                                Importer par Classe
+                            </Link>
+                        )}
                         <Link
                             href={route('students.create')}
                             className="inline-flex items-center px-4 sm:px-8 py-2.5 sm:py-4 text-white font-black text-[10px] sm:text-xs uppercase tracking-wider rounded-xl sm:rounded-2xl shadow-xl transition-all active:scale-95 hover:translate-y-[-2px]"

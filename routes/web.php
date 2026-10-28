@@ -40,6 +40,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         // - Toggling consent status
         Route::post('/super-admin/schools/{school}/toggle', [SuperAdminController::class, 'toggleSchoolStatus'])->name('superadmin.schools.toggle');
         Route::post('/super-admin/schools/{school}/consent/toggle', [SuperAdminController::class, 'toggleSuperAdminConsent'])->name('superadmin.schools.consent.toggle');
+        Route::post('/super-admin/schools/{school}/change-proviseur', [SuperAdminController::class, 'changeProviseur'])->name('superadmin.schools.change_proviseur');
 
         // These actions require the school's consent (manage dashboard & edit school info):
         Route::middleware(['consent'])->group(function () {
@@ -69,6 +70,11 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
 
     // Academic Management (Proviseur & Censeur)
     Route::middleware(['role:super_admin,proviseur,censeur'])->group(function () {
+        // Importation en masse d'�l�ves par classe
+        Route::get('/students/import', [\App\Http\Controllers\StudentImportController::class, 'showImport'])->name('students.import');
+        Route::post('/students/import', [\App\Http\Controllers\StudentImportController::class, 'processImport'])->name('students.import.process');
+        Route::get('/students/import/template', [\App\Http\Controllers\StudentImportController::class, 'downloadTemplate'])->name('students.import.template');
+
         Route::resource('students', StudentController::class);
         Route::post('/students/{student}/reinstate', [StudentController::class, 'reinstate'])->name('students.reinstate');
         Route::resource('subjects', SubjectController::class);
@@ -117,6 +123,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         // Deadlines & Extensions
         Route::get('/deadlines', [\App\Http\Controllers\DeadlineController::class, 'index'])->name('proviseur.deadlines.index');
         Route::post('/deadlines', [\App\Http\Controllers\DeadlineController::class, 'storeDeadlines'])->name('proviseur.deadlines.store');
+        Route::post('/deadlines/toggle-sequence', [\App\Http\Controllers\DeadlineController::class, 'toggleSequence'])->name('proviseur.deadlines.toggle_sequence');
         Route::put('/extensions/{extension}/respond', [\App\Http\Controllers\DeadlineController::class, 'respondToExtension'])->name('proviseur.extensions.respond');
 
         // Clôture d'Année & Délibérations
