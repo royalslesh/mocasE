@@ -108,7 +108,7 @@ export default function Index({ auth, levels, available_censeurs, available_surv
                                 {errors.censeur_id && <p className="mt-2 text-xs text-red-500 font-bold uppercase tracking-tighter italic">{errors.censeur_id}</p>}
                             </div>
                             <div className="md:col-span-2">
-                                <label className="block text-[10px] font-black text-gray-400 dark:opacity-50 uppercase tracking-widest mb-3 px-1">🛡️ Surveillant(s) Général(aux) (Optionnel)</label>
+                                <label className="block text-[10px] font-black text-gray-400 dark:opacity-50 uppercase tracking-widest mb-3 px-1"> Surveillant(s) Général(aux) (Optionnel)</label>
                                 <select
                                     className="w-full px-6 py-4 bg-gray-50 dark:bg-white/5 border-none rounded-2xl text-gray-900 dark:text-white font-bold transition-all focus:ring-2"
                                     style={{ '--tw-ring-color': 'var(--primary-color)' }}
@@ -160,7 +160,7 @@ export default function Index({ auth, levels, available_censeurs, available_surv
                                         Censeur : <span className="text-gray-900 dark:text-white not-italic">{level.censeur?.name || 'Non assigné'}</span>
                                     </p>
                                     <p className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest italic flex items-center gap-2 mt-1">
-                                        <span>🛡️</span>
+                                        <span></span>
                                         SG : <span className="text-gray-900 dark:text-white not-italic">{level.surveillant?.name || <span className="text-gray-400">Non assigné</span>}</span>
                                     </p>
                                 </div>

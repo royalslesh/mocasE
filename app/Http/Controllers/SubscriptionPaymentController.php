@@ -50,13 +50,11 @@ class SubscriptionPaymentController extends Controller
         $d2 = Carbon::parse($school->deadline_tranche_2);
 
         // Calcul du statut de licence
-        $annualFee = (float) $school->annual_fee;
-        $totalPaid = (float) $school->total_paid;
+        $annualFee = (float) ($school->annual_fee ?? 200000.00);
+        $totalPaid = (float) ($school->total_paid ?? 0.00);
         $remaining = max(0, $annualFee - $totalPaid);
 
         $quartFee = 50000.00;
-        $moitieFee = 100000.00;
-
         $isSolded = $remaining <= 0;
         $isTranche1Ok = $totalPaid >= $quartFee;
 
@@ -96,6 +94,7 @@ class SubscriptionPaymentController extends Controller
 
     /**
      * Déclaration d'un versement MTN MoMo par le Proviseur
+     * Blindage strict : unicité du code de transaction (anti-fraude & anti-vol)
      */
     public function submitPayment(Request $request)
     {
@@ -106,9 +105,20 @@ class SubscriptionPaymentController extends Controller
             'amount'         => 'required|numeric|min:10000|max:200000',
             'tranche'        => 'required|string|in:tranche_1_quart,tranche_1_moitie,tranche_2_solde,totalite',
             'phone_number'   => 'required|string|max:25',
-            'transaction_id' => 'required|string|max:100',
+            'transaction_id' => [
+                'required',
+                'string',
+                'min:5',
+                'max:100',
+                'unique:school_payments,transaction_id', // Interdit formellement de réutiliser le même ID MTN
+            ],
             'proof'          => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:4096',
+        ], [
+            'transaction_id.unique' => 'Cet identifiant de transaction MTN a déjà été enregistré pour un autre règlement.',
+            'transaction_id.min'    => 'L\'identifiant de transaction MTN est invalide ou trop court.',
         ]);
+
+        $cleanTxId = strtoupper(trim(preg_replace('/[^A-Za-z0-9]/', '', $validated['transaction_id'])));
 
         $proofPath = null;
         if ($request->hasFile('proof')) {
@@ -122,11 +132,11 @@ class SubscriptionPaymentController extends Controller
             'tranche'        => $validated['tranche'],
             'payment_method' => 'mtn_momo',
             'phone_number'   => $validated['phone_number'],
-            'transaction_id' => strtoupper(trim($validated['transaction_id'])),
+            'transaction_id' => $cleanTxId,
             'proof_path'     => $proofPath,
             'status'         => 'pending',
         ]);
 
-        return redirect()->back()->with('success', 'Votre déclaration de paiement MTN a été transmise. Elle sera confirmée après vérification du transfert.');
+        return redirect()->back()->with('success', 'Votre déclaration de paiement MTN a été enregistrée en toute sécurité. Elle sera créditée dès vérification de la réception.');
     }
 }

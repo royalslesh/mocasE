@@ -257,19 +257,34 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
 
                                 {data.role === 'enseignant' && (
                                     <div className="space-y-4 md:col-span-2 animate-in slide-in-from-top-4 duration-300">
-                                        <div className="bg-emerald-50 dark:bg-emerald-900/10 p-4 rounded-2xl border border-emerald-100 dark:border-emerald-900/20">
-                                            <p className="text-[10px] font-black text-emerald-800 dark:text-emerald-200 uppercase tracking-widest leading-loose">
-                                                📚 Affectations Pédagogiques — Choisissez les matières et cochez les classes correspondantes.
+                                        <div className="bg-emerald-50 dark:bg-emerald-900/10 p-4 rounded-2xl border border-emerald-100 dark:border-emerald-900/20 flex items-center gap-3">
+                                            <div className="p-2 rounded-xl bg-emerald-600 text-white shrink-0">
+                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5S19.832 5.477 21 6.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                                                </svg>
+                                            </div>
+                                            <p className="text-[10px] font-black text-emerald-800 dark:text-emerald-200 uppercase tracking-widest leading-relaxed">
+                                                Affectations Pédagogiques — Choisissez la matière, puis sélectionnez les classes qui ont cette matière à leur programme.
                                             </p>
                                         </div>
                                         {subjects.length === 0 ? (
-                                            <p className="text-xs font-bold text-red-500 px-2">⚠️ Aucune matière créée. Créez d'abord des matières.</p>
+                                            <div className="flex items-center gap-2 text-xs font-bold text-red-500 px-2">
+                                                <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 17c-.77 1.333.192 3 1.732 3z" />
+                                                </svg>
+                                                <span>Aucune matière créée dans l'établissement.</span>
+                                            </div>
                                         ) : (
-                                            <div className="space-y-6 max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar">
+                                            <div className="space-y-6 max-h-[45vh] overflow-y-auto pr-2 custom-scrollbar">
                                                 {subjects.map(subject => {
                                                     const currentAssignment = data.assignments.find(a => a.subject_id === subject.id);
                                                     const isSubjectChecked = !!currentAssignment;
-                                                    
+
+                                                    // Seules les classes qui ont cette matière au programme officiel
+                                                    const eligibleClasses = (subject.classes && subject.classes.length > 0)
+                                                        ? schoolClasses.filter(c => subject.classes.some(sc => sc.id === c.id))
+                                                        : [];
+
                                                     return (
                                                         <div key={subject.id} className={`p-6 rounded-[2rem] border-2 transition-all ${isSubjectChecked ? 'border-[var(--primary-color)] bg-[color-mix(in_srgb,var(--primary-color),transparent_95%)]' : 'border-gray-100 dark:border-white/5'}`}>
                                                             <div className="flex items-center justify-between mb-4">
@@ -287,48 +302,70 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
                                                                     >
                                                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" /></svg>
                                                                     </button>
-                                                                    <span className="text-sm font-black dark:text-white uppercase tracking-tight">{subject.nom}</span>
+                                                                    <div>
+                                                                        <span className="text-sm font-black dark:text-white uppercase tracking-tight block">{subject.nom}</span>
+                                                                        <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">
+                                                                            {eligibleClasses.length} classe(s) avec cette matière au cursus
+                                                                        </span>
+                                                                    </div>
                                                                 </div>
                                                                 {isSubjectChecked && (
                                                                     <span className="text-[10px] font-black text-[var(--primary-color)] uppercase tracking-widest">
-                                                                        {currentAssignment.classe_ids.length} Classe(s) active(s)
+                                                                        {currentAssignment.classe_ids.length} Classe(s) affectée(s)
                                                                     </span>
                                                                 )}
                                                             </div>
 
-                                                            {isSubjectChecked && schoolClasses.length > 0 && (
-                                                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 animate-in fade-in slide-in-from-top-2 duration-300">
-                                                                    {schoolClasses.map(classe => {
-                                                                        const isClassChecked = currentAssignment.classe_ids.includes(classe.id);
-                                                                        return (
-                                                                            <button
-                                                                                key={classe.id}
-                                                                                type="button"
-                                                                                onClick={() => {
-                                                                                    const updatedAssignments = data.assignments.map(a => {
-                                                                                        if (a.subject_id === subject.id) {
-                                                                                            const isCurrentlyChecked = a.classe_ids.includes(classe.id);
-                                                                                            return {
-                                                                                                ...a,
-                                                                                                classe_ids: isCurrentlyChecked 
-                                                                                                    ? a.classe_ids.filter(id => id !== classe.id)
-                                                                                                    : [...a.classe_ids, classe.id]
-                                                                                            };
-                                                                                        }
-                                                                                        return a;
-                                                                                    });
-                                                                                    setData('assignments', updatedAssignments);
-                                                                                }}
-                                                                                className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all border-2 text-center ${isClassChecked
-                                                                                    ? 'border-[var(--primary-color)] bg-[var(--primary-color)] text-white'
-                                                                                    : 'border-gray-100 dark:border-white/5 text-gray-500 dark:text-gray-400 hover:border-gray-200 dark:hover:border-white/10'
-                                                                                }`}
-                                                                            >
-                                                                                {classe.nom}
-                                                                            </button>
-                                                                        );
-                                                                    })}
-                                                                </div>
+                                                            {isSubjectChecked && (
+                                                                eligibleClasses.length > 0 ? (
+                                                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 animate-in fade-in slide-in-from-top-2 duration-300">
+                                                                        {eligibleClasses.map(classe => {
+                                                                            const isClassChecked = currentAssignment.classe_ids.includes(classe.id);
+                                                                            const pivotData = subject.classes?.find(sc => sc.id === classe.id)?.pivot;
+                                                                            const coef = pivotData?.coefficient ?? subject.coef ?? 1;
+
+                                                                            return (
+                                                                                <button
+                                                                                    key={classe.id}
+                                                                                    type="button"
+                                                                                    onClick={() => {
+                                                                                        const updatedAssignments = data.assignments.map(a => {
+                                                                                            if (a.subject_id === subject.id) {
+                                                                                                const isCurrentlyChecked = a.classe_ids.includes(classe.id);
+                                                                                                return {
+                                                                                                    ...a,
+                                                                                                    classe_ids: isCurrentlyChecked 
+                                                                                                        ? a.classe_ids.filter(id => id !== classe.id)
+                                                                                                        : [...a.classe_ids, classe.id]
+                                                                                                };
+                                                                                            }
+                                                                                            return a;
+                                                                                        });
+                                                                                        setData('assignments', updatedAssignments);
+                                                                                    }}
+                                                                                    className={`p-3 rounded-xl text-left transition-all border-2 flex flex-col justify-between ${isClassChecked
+                                                                                        ? 'border-[var(--primary-color)] bg-[var(--primary-color)] text-white shadow-sm'
+                                                                                        : 'border-gray-100 dark:border-white/5 bg-white dark:bg-white/[0.02] text-gray-700 dark:text-gray-300 hover:border-gray-300 dark:hover:border-white/20'
+                                                                                    }`}
+                                                                                >
+                                                                                    <span className="font-black text-xs uppercase tracking-tight">{classe.nom}</span>
+                                                                                    <span className={`text-[9px] font-bold uppercase mt-1 ${isClassChecked ? 'text-white/80' : 'text-gray-400'}`}>
+                                                                                        Coef {coef}
+                                                                                    </span>
+                                                                                </button>
+                                                                            );
+                                                                        })}
+                                                                    </div>
+                                                                ) : (
+                                                                    <div className="p-4 rounded-xl bg-gray-50 dark:bg-white/5 border border-dashed border-gray-200 dark:border-white/10 text-center">
+                                                                        <p className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                                                                            Cette matière n'a pas encore été rattachée à des classes dans l'établissement.
+                                                                        </p>
+                                                                        <p className="text-[10px] text-gray-400 mt-1">
+                                                                            Configurez les classes et coefficients correspondants dans la section Matières.
+                                                                        </p>
+                                                                    </div>
+                                                                )
                                                             )}
                                                         </div>
                                                     );
@@ -343,7 +380,7 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
                                     <div className="space-y-4 md:col-span-2 animate-in slide-in-from-top-4 duration-300">
                                         <div className="bg-amber-50 dark:bg-amber-900/10 p-4 rounded-2xl border border-amber-100 dark:border-amber-900/20">
                                             <p className="text-[10px] font-black text-amber-800 dark:text-amber-200 uppercase tracking-widest leading-loose">
-                                                💡 Mission : Un censeur est le garant d'un niveau. Sélectionnez ci-dessous le niveau (encore libre) dont il sera responsable.
+                                                Mission : Un censeur est le garant d'un niveau. Sélectionnez ci-dessous le niveau (encore libre) dont il sera responsable.
                                             </p>
                                         </div>
                                         <div className="space-y-2">

@@ -55,7 +55,8 @@ export const toast = {
         return this.show({ ...opts, type: 'error', title: opts.title || 'Erreur', message });
     },
     loading(message, opts = {}) {
-        return this.show({ ...opts, type: 'loading', title: opts.title || 'Traitement', message: message || 'Veuillez patienter…', duration: Infinity });
+        // Pas de popup de chargement / action en cours conformément à la demande
+        return null;
     },
     warning(message, opts = {}) {
         return this.show({ ...opts, type: 'warning', title: opts.title || 'Attention', message });
@@ -386,23 +387,22 @@ export default function ToastContainer() {
         if (typeof errors[key] === 'string') toast.error(errors[key], { title: 'Erreur de saisie' });
     }, [errors]);
 
-    // Auto-loading pour les requêtes non-GET longues
+    // Verrouillage anti double-clic universel : seul le premier clic compte, pas de pop-up d'attente
     useEffect(() => {
-        let timer = null;
-        let autoId = null;
         const rmStart = router.on('start', (e) => {
             const method = e.detail?.visit?.method?.toLowerCase();
             if (method && method !== 'get') {
-                timer = setTimeout(() => {
-                    autoId = toast.loading('Veuillez patienter…', { title: 'Traitement en cours' });
-                }, 450);
+                if (typeof document !== 'undefined') {
+                    document.body.classList.add('is-action-pending');
+                }
             }
         });
         const rmFinish = router.on('finish', () => {
-            if (timer) { clearTimeout(timer); timer = null; }
-            if (autoId) { toast.dismiss(autoId); autoId = null; }
+            if (typeof document !== 'undefined') {
+                document.body.classList.remove('is-action-pending');
+            }
         });
-        return () => { rmStart(); rmFinish(); if (timer) clearTimeout(timer); };
+        return () => { rmStart(); rmFinish(); };
     }, []);
 
     if (toasts.length === 0) return null;

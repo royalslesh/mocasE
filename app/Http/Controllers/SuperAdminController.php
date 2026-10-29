@@ -96,8 +96,14 @@ class SuperAdminController extends Controller
         // Chargement des informations liées à l'école pour la gestion
         $school->load(['proviseur', 'adjoint']);
 
+        $staff = User::where('school_id', $school->id)
+            ->whereNotIn('role', ['etudiant', 'super_admin'])
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'role']);
+
         return Inertia::render('SuperAdmin/Schools/Manage', [
-            'school' => $school
+            'school' => $school,
+            'staff' => $staff,
         ]);
     }
 
@@ -125,5 +131,56 @@ class SuperAdminController extends Controller
     {
         $school->update(['super_admin_consent' => !$school->super_admin_consent]);
         return redirect()->back()->with('success', 'Consentement mis à jour.');
+    }
+
+    /**
+     * Changer le Proviseur de l'établissement (Action réservée exclusivement au Super Admin).
+     */
+    public function changeProviseur(Request $request, School $school)
+    {
+        $request->validate([
+            'mode' => 'required|in:existing,new',
+            'user_id' => 'required_if:mode,existing|nullable|exists:users,id',
+            'name' => 'required_if:mode,new|nullable|string|max:255',
+            'email' => 'required_if:mode,new|nullable|email|unique:users,email',
+            'password' => 'nullable|string|min:6',
+            'old_proviseur_action' => 'nullable|in:enseignant,censeur,detach',
+        ]);
+
+        return DB::transaction(function () use ($request, $school) {
+            $oldProviseur = $school->proviseur;
+            $newProviseur = null;
+
+            if ($request->mode === 'existing') {
+                $newProviseur = User::findOrFail($request->user_id);
+                $newProviseur->update([
+                    'role' => User::ROLE_PROVISEUR,
+                    'school_id' => $school->id,
+                ]);
+            } else {
+                $newProviseur = User::create([
+                    'name' => $request->name,
+                    'email' => $request->email,
+                    'password' => Hash::make($request->password ?: 'Mocas2026'),
+                    'role' => User::ROLE_PROVISEUR,
+                    'school_id' => $school->id,
+                ]);
+            }
+
+            // Mise à jour de l'ancien proviseur s'il existe et diffère
+            if ($oldProviseur && $oldProviseur->id !== $newProviseur->id) {
+                if ($request->old_proviseur_action === 'censeur') {
+                    $oldProviseur->update(['role' => User::ROLE_CENSEUR]);
+                } elseif ($request->old_proviseur_action === 'detach') {
+                    $oldProviseur->update(['school_id' => null, 'role' => User::ROLE_VISITEUR]);
+                } else {
+                    $oldProviseur->update(['role' => User::ROLE_ENSEIGNANT]);
+                }
+            }
+
+            $school->update(['proviseur_id' => $newProviseur->id]);
+
+            return redirect()->back()->with('success', "Le Proviseur de l'établissement {$school->name} a été changé pour {$newProviseur->name} avec succès.");
+        });
     }
 }

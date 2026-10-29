@@ -80,7 +80,7 @@ export default function SubscriptionIndex({ auth, school, payments = [], officia
                             <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600 block">Déjà Versé</span>
                             <span className="text-2xl font-black text-emerald-600">{formatFcfa(school.total_paid)}</span>
                             <span className="text-xs text-emerald-700/80 dark:text-emerald-400 block font-bold">
-                                {school.is_tranche_1_ok ? '✓ 1ère tranche validée' : 'En attente 1ère tranche'}
+                                {school.is_tranche_1_ok ? ' 1ère tranche validée' : 'En attente 1ère tranche'}
                             </span>
                         </div>
 

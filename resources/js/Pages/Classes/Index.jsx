@@ -377,7 +377,7 @@ export default function Index({ auth, classes, levels, filieres, teachers = [] }
                                             className="w-5 h-5 text-[var(--primary-color)] rounded-md border-gray-300 dark:border-white/10 focus:ring-emerald-500 cursor-pointer"
                                         />
                                         <label htmlFor="auto_subjects" className="text-xs font-bold text-gray-700 dark:text-gray-200 cursor-pointer select-none">
-                                            📚 Pré-remplir automatiquement les matières et coefficients officiels du niveau à la création
+                                             Pré-remplir automatiquement les matières et coefficients officiels du niveau à la création
                                         </label>
                                     </div>
                                     <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">

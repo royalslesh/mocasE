@@ -57,7 +57,13 @@ class ProviseurController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
+            'email' => [
+                'required',
+                'email',
+                \Illuminate\Validation\Rule::unique('users', 'email')->where(function ($q) use ($schoolId) {
+                    return $q->where('school_id', $schoolId);
+                }),
+            ],
             'role' => 'required|string|in:censeur,enseignant,etudiant,proviseur,comptable,surveillant',
             'level_id' => 'nullable|exists:levels,id',
             'assignments' => 'nullable|array',
@@ -120,7 +126,13 @@ class ProviseurController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email,' . $user->id,
+            'email' => [
+                'required',
+                'email',
+                \Illuminate\Validation\Rule::unique('users', 'email')->where(function ($q) use ($schoolId) {
+                    return $q->where('school_id', $schoolId);
+                })->ignore($user->id),
+            ],
             'role' => 'required|string|in:censeur,enseignant,etudiant,proviseur,comptable,surveillant',
             'level_id' => 'nullable|exists:levels,id',
             'assignments' => 'nullable|array',

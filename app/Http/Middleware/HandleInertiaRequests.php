@@ -42,6 +42,25 @@ class HandleInertiaRequests extends Middleware
                     'status' => $request->user()->status,
                 ] : null,
             ],
+            'linked_schools' => function () use ($request) {
+                $user = $request->user();
+                if (!$user || !$user->email || $user->role === 'super_admin') {
+                    return [];
+                }
+                return \App\Models\User::with('school')
+                    ->where('email', $user->email)
+                    ->where('id', '!=', $user->id)
+                    ->get()
+                    ->map(function ($u) {
+                        return [
+                            'id' => $u->id,
+                            'role' => $u->role,
+                            'school_name' => $u->school?->name ?? 'Établissement',
+                            'school_city' => $u->school?->city,
+                            'school_logo' => $u->school?->logo_path ? asset('storage/' . $u->school->logo_path) : null,
+                        ];
+                    });
+            },
             'active_school_id' => session('active_school_id'),
             'school_name' => function () use ($request) {
                 if (session('active_school_name')) {

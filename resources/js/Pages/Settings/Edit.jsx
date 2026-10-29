@@ -55,7 +55,7 @@ export default function Edit({ auth, settings }) {
 
                             {recentlySuccessful && (
                                 <span className="text-sm font-black text-emerald-500 animate-in fade-in transition-all">
-                                    ✓ Paramètres mis à jour avec succès
+                                     Paramètres mis à jour avec succès
                                 </span>
                             )}
                         </div>

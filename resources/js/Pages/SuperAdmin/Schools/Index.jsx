@@ -126,7 +126,22 @@ export default function Index({ schools }) {
                                 </div>
 
                                 <h3 className="text-2xl font-black text-gray-900 dark:text-white mb-1 tracking-tight" style={{ color: 'var(--primary-color)' }}>{school.name}</h3>
-                                <p className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-8">Directeur: {school.proviseur?.name || '---'}</p>
+                                <div className="flex items-center justify-between mb-8 p-3 rounded-2xl bg-gray-50 dark:bg-white/[0.02] border border-gray-100 dark:border-white/5">
+                                    <div className="min-w-0 pr-2">
+                                        <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Directeur / Proviseur</p>
+                                        <p className="text-xs font-black text-gray-900 dark:text-white uppercase truncate">{school.proviseur?.name || 'Non défini'}</p>
+                                    </div>
+                                    <Link
+                                        href={route('superadmin.schools.manage', school.id)}
+                                        className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 hover:bg-emerald-600 hover:text-white transition-all shrink-0 inline-flex items-center gap-1"
+                                        title="Changer le Proviseur"
+                                    >
+                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                                        </svg>
+                                        Changer
+                                    </Link>
+                                </div>
 
                                 <div className="flex gap-3">
                                     <Link href={route('superadmin.schools.manage', school.id)} className="flex-1 text-center bg-gray-950 text-white py-4 rounded-2xl font-black text-xs transition-all uppercase tracking-widest hover:opacity-90 transform active:scale-95 shadow-lg shadow-gray-200 dark:shadow-none translate-z-0">

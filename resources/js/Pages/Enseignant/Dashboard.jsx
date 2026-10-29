@@ -85,7 +85,7 @@ export default function EnseignantDashboard({ auth, assignments, students_count 
                                                 {item.classe.nom}
                                             </h4>
                                             <span className="px-3 py-1 bg-gray-100 dark:bg-white/5 rounded-lg text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                                                {item.classe.level?.name || 'Niveau indÃ©fini'}
+                                                {item.classe.level?.name || 'Niveau indéfini'}
                                             </span>
                                         </div>
                                         <div className="space-y-2 mb-8">

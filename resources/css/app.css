@@ -48,6 +48,15 @@ textarea {
     color: #9ca3af !important;
 }
 
+/* Verrouillage anti-double-clic universel : seul le premier clic est exécuté */
+body.is-action-pending button[type="submit"],
+body.is-action-pending form button,
+body.is-action-pending .btn-action {
+    pointer-events: none !important;
+    opacity: 0.75 !important;
+    cursor: wait !important;
+}
+
 /* Fix autofill navigateur en mode sombre (évite le fond blanc avec texte blanc) */
 .dark input:-webkit-autofill,
 .dark input:-webkit-autofill:hover,

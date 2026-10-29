@@ -96,7 +96,7 @@ class VisitorController extends Controller
     /**
      * Affichage du bulletin d'un élève pour les parents / visiteurs (accès par matricule, public).
      */
-    public function showBulletin(string $matricule)
+    public function showBulletin(string $matricule, Request $request)
     {
         $eleve = \App\Models\Eleve::where('MATRICULE', strtoupper(trim($matricule)))
             ->with('classe')
@@ -124,44 +124,11 @@ class VisitorController extends Controller
             ->where('classe_id', $eleve->classe_id)
             ->select('sequence')->distinct()->orderBy('sequence')->pluck('sequence');
 
-        $currentSeq = $sequences->last() ?? 1;
+        $reqSeq = $request->query('seq');
+        $currentSeq = $reqSeq ? (int) $reqSeq : ($sequences->last() ?? 1);
 
-        $classe = \App\Models\Classe::with(['matieres'])->find($eleve->classe_id);
-        $notes  = \App\Models\Note::where('eleve_id', $eleve->id)
-            ->where('sequence', $currentSeq)
-            ->get();
-
-        $matieres = $classe ? $classe->matieres()->get() : collect();
-        $notesFormatees = $matieres->map(function ($matiere) use ($notes) {
-            $note    = $notes->firstWhere('matiere_id', $matiere->id);
-            $coef    = $matiere->pivot->coefficient ?? $matiere->coef ?? 1;
-            $noteVal = $note ? floatval($note->note) : null;
-            $appreciation = null;
-            if ($noteVal !== null) {
-                if ($noteVal >= 18)      $appreciation = 'Très Bien';
-                elseif ($noteVal >= 16)  $appreciation = 'Bien';
-                elseif ($noteVal >= 14)  $appreciation = 'Assez Bien';
-                elseif ($noteVal >= 12)  $appreciation = 'Passable';
-                elseif ($noteVal >= 10)  $appreciation = 'Insuffisant';
-                else                     $appreciation = 'Très Insuffisant';
-            }
-            return [
-                'matiere_id'   => $matiere->id,
-                'nom'          => $matiere->nom,
-                'groupe'       => $matiere->groupe ?? 'Matières',
-                'coef'         => $coef,
-                'note'         => $noteVal,
-                'note_coef'    => $noteVal !== null ? round($noteVal * $coef, 2) : null,
-                'appreciation' => $appreciation,
-                'critique'     => $noteVal !== null && $noteVal < 8,
-            ];
-        });
-
-        $notesAvecVal  = $notesFormatees->filter(fn($n) => $n['note'] !== null);
-        $totalCoef     = $notesAvecVal->sum('coef');
-        $moyenneEleve  = $totalCoef > 0
-            ? round($notesAvecVal->sum('note_coef') / $totalCoef, 2)
-            : null;
+        $reportController = app(\App\Http\Controllers\ReportController::class);
+        $data = $reportController->buildReportData($eleve, $currentSeq);
 
         $photoUrl = null;
         if ($eleve->photo_path) {
@@ -171,13 +138,20 @@ class VisitorController extends Controller
         }
 
         return Inertia::render('Visitor/Bulletin', [
-            'eleve'        => array_merge($eleve->toArray(), ['photo_url' => $photoUrl]),
-            'school'       => $school,
-            'notes'        => $notesFormatees->values(),
-            'sequences'    => $sequences->values(),
-            'currentSeq'   => $currentSeq,
-            'moyenneEleve' => $moyenneEleve,
-            'classe'       => $classe ? ['nom' => $classe->nom, 'section' => $classe->section] : null,
+            'eleve'          => array_merge($eleve->toArray(), ['photo_url' => $photoUrl]),
+            'school'         => $school,
+            'notes'          => $data['notes'],
+            'groupes'        => $data['groupes'],
+            'sequences'      => $sequences->values(),
+            'currentSeq'     => $currentSeq,
+            'moyenneEleve'   => $data['moyenne_eleve'],
+            'rang'           => $data['rang'],
+            'effectif'       => $data['effectif_total'],
+            'moyenneClasse'  => $data['moyenne_classe'],
+            'mention'        => $data['mention'],
+            'tableauHonneur' => $data['tableau_honneur'],
+            'discipline'     => $data['discipline'],
+            'classe'         => $data['classe_info'],
         ]);
     }
 
@@ -200,146 +174,30 @@ class VisitorController extends Controller
             abort(403, 'Les bulletins ne sont pas encore disponibles pour cet établissement.');
         }
 
-        $sequence = max(1, (int) $request->query('seq', 1));
-        $classeId = $eleve->classe_id;
-        $classe   = Classe::with(['professeurPrincipal', 'school', 'level'])->find($classeId);
-        $matieres = $classe ? $classe->matieres()->get() : collect();
+        $reportController = app(\App\Http\Controllers\ReportController::class);
+        $type = $request->query('type', 'sequence');
 
-        $notesEleve = \App\Models\Note::with('matiere')
-            ->where('eleve_id', $eleve->id)
-            ->where('sequence', $sequence)
-            ->where('classe_id', $classeId)
-            ->get();
-
-        $notesFormatees = $matieres->map(function ($matiere) use ($notesEleve) {
-            $note     = $notesEleve->firstWhere('matiere_id', $matiere->id);
-            $coef     = $matiere->pivot->coefficient ?? $matiere->coef ?? 1;
-            $noteVal  = $note ? floatval($note->note) : null;
-            $noteCoef = $noteVal !== null ? round($noteVal * $coef, 2) : null;
-            $appreciation = null;
-            if ($noteVal !== null) {
-                if ($noteVal >= 18)      $appreciation = 'Très Bien';
-                elseif ($noteVal >= 16)  $appreciation = 'Bien';
-                elseif ($noteVal >= 14)  $appreciation = 'Assez Bien';
-                elseif ($noteVal >= 12)  $appreciation = 'Passable';
-                elseif ($noteVal >= 10)  $appreciation = 'Insuffisant';
-                else                     $appreciation = 'Très Insuffisant';
-            }
-            return [
-                'matiere_id'   => $matiere->id,
-                'nom'          => $matiere->nom,
-                'attribut'     => $matiere->attribut ?? '',
-                'coef'         => $coef,
-                'note'         => $noteVal,
-                'note_coef'    => $noteCoef,
-                'appreciation' => $appreciation,
-                'critique'     => $noteVal !== null && $noteVal < 10,
-                'groupe'       => $matiere->groupe ?? ($matiere->categori ?? 'Matières'),
-                'categori'     => $matiere->categori ?? 'Général',
-            ];
-        });
-
-        $notesAvecVal  = $notesFormatees->filter(fn($n) => $n['note'] !== null);
-        $totalCoef     = $notesAvecVal->sum('coef');
-        $moyenneEleve  = $totalCoef > 0 ? round($notesAvecVal->sum('note_coef') / $totalCoef, 2) : null;
-
-        // Stats de la classe (rang, moyennes)
-        $classmates    = Eleve::where('classe_id', $classeId)->where('school_id', $eleve->school_id)->get();
-        $moyennesClasse = [];
-        foreach ($classmates as $cm) {
-            $cmNotes     = \App\Models\Note::where('eleve_id', $cm->id)->where('sequence', $sequence)->where('classe_id', $classeId)->get();
-            $cmTotalCoef = 0;
-            $cmTotalNote = 0;
-            foreach ($matieres as $m) {
-                $n    = $cmNotes->firstWhere('matiere_id', $m->id);
-                $coef = $m->pivot->coefficient ?? $m->coef ?? 1;
-                if ($n) { $cmTotalCoef += $coef; $cmTotalNote += floatval($n->note) * $coef; }
-            }
-            if ($cmTotalCoef > 0) {
-                $moyennesClasse[$cm->id] = round($cmTotalNote / $cmTotalCoef, 2);
-            }
+        if ($type === 'trimestre') {
+            $trimestre = max(1, min(3, (int) $request->query('trim', 1)));
+            $viewData = $reportController->buildTrimData($eleve, $trimestre);
+            $viewData['student'] = $eleve;
+            $viewName = 'pdf.bulletin_trimestre';
+            $filename = 'bulletin_' . str_replace([' ', "'"], '_', strtolower($eleve->nom)) . '_trim' . $trimestre . '.pdf';
+        } else {
+            $sequence = max(1, (int) $request->query('seq', 1));
+            $viewData = $reportController->buildReportData($eleve, $sequence);
+            $viewData['student'] = $eleve;
+            $viewName = 'pdf.bulletin';
+            $filename = 'bulletin_' . str_replace([' ', "'"], '_', strtolower($eleve->nom)) . '_seq' . $sequence . '.pdf';
         }
-        arsort($moyennesClasse);
-        $rang            = array_search($eleve->id, array_keys($moyennesClasse));
-        $rang            = $rang !== false ? $rang + 1 : null;
-        $moyenneValues   = array_values($moyennesClasse);
-        $moyennePremier  = count($moyenneValues) > 0 ? $moyenneValues[0] : null;
-        $moyenneDernier  = count($moyenneValues) > 0 ? end($moyenneValues) : null;
-        $moyenneClasse   = count($moyenneValues) > 0 ? round(array_sum($moyenneValues) / count($moyenneValues), 2) : null;
-        $effectifTotal   = count($moyennesClasse);
-        $nbReussi        = count(array_filter($moyenneValues, fn($m) => $m >= 10));
-        $tauxReussite    = $effectifTotal > 0 ? round($nbReussi / $effectifTotal * 100, 1) : 0;
-
-        // Discipline
-        $disciplineRecords = \App\Models\DisciplineRecord::where('eleve_id', $eleve->id)->where('sequence', $sequence)->get();
-        $heuresAbsence     = $disciplineRecords->where('type', 'absence')->sum('valeur');
-        $nombreRetards     = $disciplineRecords->where('type', 'retard')->sum('valeur') ?: $disciplineRecords->where('type', 'retard')->count();
-        $avertissements    = $disciplineRecords->where('type', 'avertissement')->count();
-        $blames            = $disciplineRecords->where('type', 'blame')->count();
-        $exclusionsJours   = $disciplineRecords->where('type', 'exclusion')->sum('valeur');
-        $conduite = 'Bonne';
-        if ($exclusionsJours > 0 || $blames > 0)           $conduite = 'Mauvaise';
-        elseif ($avertissements > 0 || $heuresAbsence > 10) $conduite = 'Passable';
-        elseif ($heuresAbsence === 0 && $nombreRetards === 0) $conduite = 'Exemplaire';
-
-        $disciplineData = [
-            'absences'       => $heuresAbsence,
-            'retards'        => $nombreRetards,
-            'avertissements' => $avertissements,
-            'blames'         => $blames,
-            'exclusions'     => $exclusionsJours,
-            'conduite'       => $conduite,
-            'records'        => $disciplineRecords->map(fn($r) => [
-                'type'          => $r->type,
-                'valeur'        => $r->valeur,
-                'motif'         => $r->motif,
-                'date_incident' => $r->date_incident ? $r->date_incident->format('d/m/Y') : null,
-            ])->values(),
-        ];
-
-        $viewData = [
-            'student'            => $eleve,
-            'sequence'           => $sequence,
-            'trimestre'          => (int) ceil($sequence / 2),
-            'notes'              => $notesFormatees->values(),
-            'matieres_critiques' => $notesFormatees->where('critique', true)->values(),
-            'discipline'         => $disciplineData,
-            'moyenne_eleve'      => $moyenneEleve,
-            'rang'               => $rang,
-            'effectif_total'     => $effectifTotal,
-            'moyenne_classe'     => $moyenneClasse,
-            'moyenne_premier'    => $moyennePremier,
-            'moyenne_dernier'    => $moyenneDernier,
-            'taux_reussite'      => $tauxReussite,
-            'prof_principal'     => $classe?->professeurPrincipal ? [
-                'id'   => $classe->professeurPrincipal->id,
-                'name' => $classe->professeurPrincipal->name,
-            ] : null,
-            'classe_info' => [
-                'id'               => $classe?->id,
-                'nom'              => $classe?->nom,
-                'annee_academique' => $classe?->annee_academique ?? (date('Y') . '-' . (date('Y') + 1)),
-                'section'          => $classe?->section,
-            ],
-            'school' => $school ? [
-                'name'          => $school->name,
-                'city'          => $school->city,
-                'contacts'      => $school->contacts,
-                'logo_path'     => $school->logo_path,
-                'academic_year' => $school->academic_year ?? '2025/2026',
-                'theme_color'   => $school->theme_color ?? 'emerald',
-            ] : null,
-        ];
 
         if (app()->bound('dompdf.wrapper')) {
             $pdf = app('dompdf.wrapper');
-            $pdf->loadView('pdf.bulletin', $viewData);
+            $pdf->loadView($viewName, $viewData);
             $pdf->setPaper('A4', 'portrait');
-            $filename = 'bulletin_' . str_replace([' ', "'"], '_', strtolower($eleve->nom))
-                . '_seq' . $sequence . '.pdf';
             return $pdf->download($filename);
         }
 
-        return view('pdf.bulletin', $viewData);
+        return view($viewName, $viewData);
     }
 }

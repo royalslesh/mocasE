@@ -157,6 +157,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         Route::get('/exports/staff', [\App\Http\Controllers\ExportController::class, 'staffList'])->name('exports.staff');
         Route::get('/exports/id-cards', [\App\Http\Controllers\ExportController::class, 'idCards'])->name('exports.id_cards');
         Route::get('/exports/students/csv', [\App\Http\Controllers\ExportController::class, 'studentListCsv'])->name('exports.students.csv');
+        Route::get('/exports/pv-deliberation', [\App\Http\Controllers\ExportController::class, 'pvDeliberation'])->name('exports.pv_deliberation');
 
         // Gestion des Emplois du Temps par la Direction
         Route::get('/timetables', [\App\Http\Controllers\TimetableController::class, 'index'])->name('timetables.index');

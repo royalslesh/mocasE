@@ -12,15 +12,17 @@ use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
-    // Route::get('register', [RegisteredUserController::class, 'create'])
-    //     ->name('register');
-
-    // Route::post('register', [RegisteredUserController::class, 'store']);
-
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
+
+    // Choix de l'établissement lors d'un compte présent dans plusieurs écoles
+    Route::get('login/select-school', [AuthenticatedSessionController::class, 'selectSchool'])
+        ->name('auth.select_school');
+
+    Route::post('login/confirm-school', [AuthenticatedSessionController::class, 'confirmSchool'])
+        ->name('auth.confirm_school');
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');
@@ -36,6 +38,10 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    // Changement rapide d'établissement pour un enseignant connecté dans plusieurs écoles
+    Route::post('switch-school/{user}', [AuthenticatedSessionController::class, 'switchSchool'])
+        ->name('auth.switch_school');
+
     Route::get('verify-email', EmailVerificationPromptController::class)
         ->name('verification.notice');
 

@@ -126,7 +126,7 @@ export default function Index({ auth, classes = [], selectedClasse, slots = [], 
                                 className="px-5 py-3 rounded-2xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-800 dark:text-white font-extrabold text-xs uppercase tracking-wider transition-all"
                                 title="Remplir automatiquement les créneaux standards pour toute la semaine"
                             >
-                                ⚡ Générer Grille Standard
+                                 Générer Grille Standard
                             </button>
 
                             <button

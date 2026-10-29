@@ -103,7 +103,7 @@ export default function Scan({ auth, classes = [], selectedClasse, selectedDate,
             setAttendanceState(simulatedState);
             setScanFeedback({
                 type: 'success',
-                message: `✅ Analyse optique OMR terminée : ${selectedClasse.eleves.length} élèves analysés, ${detectedAbsentCount} absence(s) détectée(s) et synchronisée(s).`,
+                message: ` Analyse optique OMR terminée : ${selectedClasse.eleves.length} élèves analysés, ${detectedAbsentCount} absence(s) détectée(s) et synchronisée(s).`,
             });
         }, 1200);
     };
@@ -242,7 +242,7 @@ export default function Scan({ auth, classes = [], selectedClasse, selectedDate,
                                 : 'bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 border-blue-200'
                         }`}>
                             <span>{scanFeedback.message}</span>
-                            <button onClick={() => setScanFeedback(null)} className="text-gray-400 hover:text-gray-600">✕</button>
+                            <button onClick={() => setScanFeedback(null)} className="text-gray-400 hover:text-gray-600"></button>
                         </div>
                     )}
                 </div>

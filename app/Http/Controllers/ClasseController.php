@@ -47,33 +47,77 @@ class ClasseController extends Controller
     {
         $baseNom = trim($baseNom);
 
+        // Si l'utilisateur a spécifié un suffixe explicite, respecter sa saisie
         if ($section === 'anglophone') {
-            // Détection si l'utilisateur a déjà spécifié une lettre explicite (ex: FORM 1 A)
             if (preg_match('/ [A-Z]$/i', $baseNom)) {
                 return strtoupper($baseNom);
             }
-
-            // Compter les classes existantes commençant par ce nom dans ce niveau
-            $existingCount = Classe::where('school_id', $schoolId)
-                ->where('level_id', $levelId)
-                ->where('nom', 'LIKE', $baseNom . '%')
-                ->count();
-
-            $letter = chr(65 + $existingCount); // 0 -> A, 1 -> B, 2 -> C...
-            return strtoupper($baseNom . ' ' . $letter);
         } else {
-            // Section Francophone / Bilingue: SIXIEME 1, SIXIEME BILINGUE 1...
             if (preg_match('/\d+$/', $baseNom)) {
                 return strtoupper($baseNom);
             }
+        }
 
-            $existingCount = Classe::where('school_id', $schoolId)
-                ->where('level_id', $levelId)
-                ->where('nom', 'LIKE', $baseNom . '%')
-                ->count();
+        $upperBase = strtoupper($baseNom);
 
-            $nextNumber = $existingCount + 1;
-            return strtoupper($baseNom . ' ' . $nextNumber);
+        // Récupérer toutes les classes existantes pour cette école et ce niveau ayant cette base
+        $existingClasses = Classe::where('school_id', $schoolId)
+            ->where('level_id', $levelId)
+            ->where(function ($q) use ($upperBase) {
+                $q->where('nom', $upperBase)
+                  ->orWhere('nom', 'LIKE', $upperBase . ' %');
+            })
+            ->get();
+
+        // 1. S'il n'y a aucune classe : c'est la seule et première -> PAS de numéro, PAS de lettre !
+        if ($existingClasses->isEmpty()) {
+            return $upperBase;
+        }
+
+        // 2. Si une seule classe existait
+        if ($existingClasses->count() === 1) {
+            $first = $existingClasses->first();
+            $firstNom = strtoupper(trim($first->nom));
+
+            // Si la première classe s'appelait exactement la base (ex: "SIXIEME" ou "FORM 1") sans suffixe
+            if ($firstNom === $upperBase) {
+                if ($section === 'anglophone') {
+                    // La 1ère devient "FORM 1 A", la nouvelle devient "FORM 1 B"
+                    $first->update(['nom' => $upperBase . ' A']);
+                    return $upperBase . ' B';
+                } else {
+                    // La 1ère devient "SIXIEME 1", la nouvelle devient "SIXIEME 2"
+                    $first->update(['nom' => $upperBase . ' 1']);
+                    return $upperBase . ' 2';
+                }
+            }
+        }
+
+        // 3. S'il y a déjà plusieurs classes ou si des suffixes existent déjà
+        if ($section === 'anglophone') {
+            $maxChar = 'A';
+            foreach ($existingClasses as $c) {
+                if (preg_match('/ ([A-Z])$/i', trim($c->nom), $matches)) {
+                    $letter = strtoupper($matches[1]);
+                    if ($letter >= $maxChar) {
+                        $maxChar = $letter;
+                    }
+                }
+            }
+            $nextLetter = chr(ord($maxChar) + 1);
+            return $upperBase . ' ' . $nextLetter;
+        } else {
+            $maxNum = 1;
+            foreach ($existingClasses as $c) {
+                if (preg_match('/ (\d+)$/', trim($c->nom), $matches)) {
+                    $num = (int) $matches[1];
+                    if ($num > $maxNum) {
+                        $maxNum = $num;
+                    }
+                }
+            }
+            $nextNum = $maxNum + 1;
+            return $upperBase . ' ' . $nextNum;
         }
     }
 

@@ -11,6 +11,27 @@ export default function Index({ auth, classes = [], userRole }) {
     const [selectedDailyClasse, setSelectedDailyClasse] = useState(classes[0]?.id || '');
     const [selectedDailyDate, setSelectedDailyDate] = useState(new Date().toISOString().split('T')[0]);
 
+    // Procès-Verbal de Délibération (PV)
+    const [selectedPvClasse, setSelectedPvClasse] = useState(classes[0]?.id || '');
+    const [selectedPvType, setSelectedPvType] = useState('sequence');
+    const [selectedPvPeriode, setSelectedPvPeriode] = useState('1');
+
+    const handlePrintPv = (format = 'html') => {
+        if (!selectedPvClasse) {
+            alert('Veuillez sélectionner une classe pour le Procès-Verbal.');
+            return;
+        }
+        const params = new URLSearchParams({
+            classe_id: selectedPvClasse,
+            type: selectedPvType,
+            periode: selectedPvPeriode,
+        });
+        if (format === 'pdf') {
+            params.append('format', 'pdf');
+        }
+        window.open(`${route('exports.pv_deliberation')}?${params.toString()}`, '_blank');
+    };
+
     const handlePrintStudents = () => {
         const params = new URLSearchParams();
         if (selectedClasse) params.append('classe_id', selectedClasse);
@@ -96,6 +117,112 @@ export default function Index({ auth, classes = [], userRole }) {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+
+                        {/* Carte 0 : PROCÈS-VERBAL DE DÉLIBÉRATION (PV OFFICIEL DE CLASSE) */}
+                        <div className="bg-white dark:bg-[var(--dark-bg)] rounded-[2.5rem] border-2 border-emerald-500/40 shadow-xl p-8 flex flex-col justify-between relative overflow-hidden md:col-span-2 bg-gradient-to-br from-white via-white to-emerald-50/20 dark:from-white/5 dark:to-emerald-950/20">
+                            <div className="space-y-6">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-gray-100 dark:border-white/5">
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-14 h-14 rounded-2xl flex items-center justify-center bg-emerald-600 text-white shadow-lg shadow-emerald-600/30 shrink-0">
+                                            <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                            </svg>
+                                        </div>
+                                        <div>
+                                            <div className="flex items-center gap-2">
+                                                <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Procès-Verbal de Délibération (PV)</h3>
+                                                <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-black uppercase tracking-wider">Officiel MINESEC</span>
+                                            </div>
+                                            <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-0.5">Tableau croisé officiel de tous les élèves, coefficients, moyennes &amp; rangs</p>
+                                        </div>
+                                    </div>
+                                    <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 self-start sm:self-auto">
+                                        Format A4 Paysage
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div>
+                                        <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Classe à délibérer *</label>
+                                        <select
+                                            value={selectedPvClasse}
+                                            onChange={(e) => setSelectedPvClasse(e.target.value)}
+                                            className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl px-4 py-3.5 text-sm font-bold text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 transition-all"
+                                        >
+                                            {classes.map((cls) => (
+                                                <option key={cls.id} value={cls.id} className="dark:bg-[#111614]">
+                                                    {cls.nom} {cls.section ? `(${cls.section.toUpperCase()})` : ''} — {cls.eleves_count || 0} élève(s)
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Type d'évaluation</label>
+                                        <select
+                                            value={selectedPvType}
+                                            onChange={(e) => {
+                                                setSelectedPvType(e.target.value);
+                                                setSelectedPvPeriode('1');
+                                            }}
+                                            className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl px-4 py-3.5 text-sm font-bold text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 transition-all"
+                                        >
+                                            <option value="sequence">Séquence (1 à 6)</option>
+                                            <option value="trimestre">Trimestre (1 à 3)</option>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">
+                                            {selectedPvType === 'trimestre' ? 'Trimestre concerné' : 'Séquence concernée'}
+                                        </label>
+                                        <select
+                                            value={selectedPvPeriode}
+                                            onChange={(e) => setSelectedPvPeriode(e.target.value)}
+                                            className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl px-4 py-3.5 text-sm font-bold text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 transition-all"
+                                        >
+                                            {selectedPvType === 'trimestre' ? (
+                                                <>
+                                                    <option value="1">1er Trimestre (Séquences 1 &amp; 2)</option>
+                                                    <option value="2">2ème Trimestre (Séquences 3 &amp; 4)</option>
+                                                    <option value="3">3ème Trimestre (Séquences 5 &amp; 6)</option>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <option value="1">1ère Séquence</option>
+                                                    <option value="2">2ème Séquence</option>
+                                                    <option value="3">3ème Séquence</option>
+                                                    <option value="4">4ème Séquence</option>
+                                                    <option value="5">5ème Séquence</option>
+                                                    <option value="6">6ème Séquence</option>
+                                                </>
+                                            )}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="mt-8 flex flex-col sm:flex-row gap-4 pt-4 border-t border-gray-100 dark:border-white/5">
+                                <button
+                                    onClick={() => handlePrintPv('html')}
+                                    className="flex-1 py-4 text-xs font-black uppercase tracking-widest text-white rounded-2xl shadow-xl transition-all hover:opacity-90 active:scale-95 inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700"
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                                    </svg>
+                                    Générer &amp; Imprimer le Procès-Verbal (PV)
+                                </button>
+                                <button
+                                    onClick={() => handlePrintPv('pdf')}
+                                    className="py-4 px-6 text-xs font-black uppercase tracking-widest rounded-2xl border-2 border-emerald-500 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-all inline-flex items-center justify-center gap-2"
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                    </svg>
+                                    Télécharger le PDF
+                                </button>
+                            </div>
+                        </div>
 
                         {/* Carte 1 : FEUILLE D'APPEL JOURNALIÈRE (Nouveauté demandée) */}
                         <div className="bg-white dark:bg-[var(--dark-bg)] rounded-[2.5rem] border-2 border-emerald-500/30 shadow-xl p-8 flex flex-col justify-between relative overflow-hidden">
