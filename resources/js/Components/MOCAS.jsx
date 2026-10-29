@@ -430,12 +430,14 @@ export default function MOCAS() {
         }
     };
 
-    // Suggestions rapides
+    // Suggestions d'actions concrètes exécutables directement par MOCAS
     const suggestions = [
-        "Comment faire la saisie des notes ?",
-        "Comment imprimer le PV de délibération ?",
-        "Qui a conçu MOCAS et mocasE ?",
-        "Comment inscrire un nouvel élève ?",
+        "Inscris un nouvel élève en classe de 3ème A",
+        "Mets 15/20 à un élève en Mathématiques",
+        "Crée la classe de Terminale C",
+        "Enregistre 2 heures d'absence pour un élève",
+        "Donne-moi la liste des enseignants de l'école",
+        "Déverrouille la saisie pour la séquence 1",
     ];
 
     if (!isEnabled && !isOpen) {
