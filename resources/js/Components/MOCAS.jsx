@@ -185,7 +185,10 @@ function TypingIndicator() {
 
 // ─── Composant Principal MOCAS ───────────────────────────────────────────────
 export default function MOCAS() {
-    const { auth, mocas_access } = usePage().props;
+    const pageProps = usePage().props;
+    const auth = pageProps.auth;
+    const mocas_access = pageProps.mocas_access;
+    const mocas_unread_count = pageProps.mocas_unread_count ?? 0;
     const user = auth?.user;
 
     const access = mocas_access || {
