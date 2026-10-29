@@ -442,39 +442,48 @@ export default function MOCAS() {
         return (
             <button
                 onClick={() => setIsEnabled(true)}
-                className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 p-3.5 rounded-2xl bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 border border-gray-300 dark:border-slate-700 shadow-2xl transition-all hover:scale-105 cursor-pointer"
-                title="Activer MOCAS"
+                className="fixed bottom-24 sm:bottom-8 right-0 z-50 flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-l-2xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white shadow-xl backdrop-blur-md transition-all duration-300 hover:translate-x-0 translate-x-1 cursor-pointer group border-y border-l border-white/20"
+                title="Démasquer MOCAS"
             >
-                <MocasLogo size={22} />
+                <MocasLogo size={15} className="text-white group-hover:rotate-12 transition-transform" />
+                <span className="text-[10px] font-black uppercase tracking-wider">MOCAS</span>
             </button>
         );
     }
 
     return (
         <>
-            {/* ─── Bouton Flottant Déclencheur ─── */}
+            {/* ─── Bouton Flottant Déclencheur Orbe Compacte & Éclatante ─── */}
             {isEnabled && !isOpen && (
-                <div className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2">
-                    <button
-                        onClick={() => setIsOpen(true)}
-                        className="relative flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-white dark:bg-slate-900 text-gray-900 dark:text-white shadow-2xl border border-gray-300 dark:border-emerald-500/40 transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer"
-                        aria-label="Ouvrir MOCAS"
-                    >
-                        <span className="relative flex h-2.5 w-2.5">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
-                        </span>
-                        <MocasLogo size={18} className="text-emerald-600 dark:text-emerald-400" />
-                        <span className="text-xs font-black tracking-wider uppercase text-gray-900 dark:text-white hidden sm:inline">MOCAS</span>
-                        <StatusBadge mode={access.mode} />
-                    </button>
+                <div className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 group flex items-center">
+                    {/* Halo d'animation douce qui attire le regard sans gêner */}
+                    <div className="relative">
+                        <span className="absolute -inset-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 opacity-70 blur-sm group-hover:opacity-100 animate-pulse duration-1000" />
+                        <span className="absolute -inset-2 rounded-full border border-emerald-400/50 animate-ping opacity-30 pointer-events-none" />
 
+                        {/* Sphère compacte et soignée */}
+                        <button
+                            onClick={() => setIsOpen(true)}
+                            className="relative w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-gradient-to-br from-emerald-500 via-teal-600 to-emerald-800 text-white shadow-xl shadow-emerald-900/40 border-2 border-white/50 flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer"
+                            aria-label="Ouvrir MOCAS"
+                            title="Ouvrir MOCAS — Assistante IA"
+                        >
+                            <MocasLogo size={22} className="text-white drop-shadow" />
+                            {/* Pastille scintillante */}
+                            <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
+                                <span className="relative inline-flex rounded-full h-3 w-3 bg-white shadow-sm" />
+                            </span>
+                        </button>
+                    </div>
+
+                    {/* Bouton pour masquer MOCAS (apparaît au survol) */}
                     <button
-                        onClick={() => setIsEnabled(false)}
-                        className="p-2 rounded-full bg-white dark:bg-slate-900 text-gray-400 hover:text-gray-700 dark:text-slate-500 dark:hover:text-slate-300 border border-gray-300 dark:border-slate-700 shadow-md transition-colors cursor-pointer"
+                        onClick={(e) => { e.stopPropagation(); setIsEnabled(false); }}
+                        className="ml-2 w-6 h-6 rounded-full bg-slate-900/80 hover:bg-slate-900 text-slate-400 hover:text-white border border-white/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-md cursor-pointer shrink-0"
                         title="Masquer MOCAS"
                     >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
                         </svg>
                     </button>

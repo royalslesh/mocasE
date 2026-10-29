@@ -3,7 +3,8 @@
 namespace Tests\Feature;
 
 use App\Services\MocasService;
-use App\Services\MocasAccessService;
+use App\Models\User;
+use App\Models\School;
 use Tests\TestCase;
 
 class MocasChatTest extends TestCase
@@ -63,6 +64,34 @@ class MocasChatTest extends TestCase
         $this->assertFalse($response['error']);
         $this->assertNotEmpty($response['text']);
         $this->assertStringContainsString('Saisie des Notes', $response['text']);
+    }
+
+    /**
+     * Teste que l'agent MOCAS refuse d'inscrire un élève si le rôle n'a pas les droits.
+     */
+    public function test_mocas_agent_denies_unauthorized_student_enrollment(): void
+    {
+        $user = new User([
+            'name'      => 'Professeur Test',
+            'role'      => 'enseignant', // les enseignants ne peuvent pas inscrire d'élèves
+            'school_id' => 1,
+        ]);
+        $school = new School([
+            'id'   => 1,
+            'name' => 'Lycée Pilote',
+        ]);
+
+        $service = new MocasService();
+        $response = $service->chat(
+            userMessage: "Inscris l'élève ONDOA Paul en 3ème A",
+            user: $user,
+            school: $school,
+            mocasMode: 'active',
+            conversationHistory: []
+        );
+
+        $this->assertFalse($response['error']);
+        $this->assertStringContainsString('autorisés', $response['text']);
     }
 
     /**

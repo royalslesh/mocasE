@@ -32,12 +32,14 @@ class MocasService
     private int $maxInputTokens = 6000;
     private int $maxOutputTokens = 1500;
     private float $temperature = 0.7;
+    private MocasAgentService $agentService;
 
-    public function __construct()
+    public function __construct(?MocasAgentService $agentService = null)
     {
         $this->openAiKey   = config('services.openai.api_key') ?: env('OPENAI_API_KEY');
         $this->openAiModel = config('services.openai.model') ?: env('OPENAI_MODEL', 'gpt-4o-mini');
         $this->geminiKey   = config('services.gemini.api_key') ?: env('GEMINI_API_KEY');
+        $this->agentService = $agentService ?? new MocasAgentService();
     }
 
     /**
@@ -48,7 +50,7 @@ class MocasService
      * @param School|null $school Établissement de l'utilisateur
      * @param string $mocasMode Mode d'accès (public, restricted, trial, active)
      * @param array $conversationHistory Historique récent des échanges
-     * @return array{text: string, used_tool: bool, tokens_used: int, error: bool, provider: string}
+     * @return array{text: string, used_tool: bool, tokens_used: int, actions: array, error: bool, provider: string}
      */
     public function chat(
         string $userMessage,
@@ -60,6 +62,23 @@ class MocasService
         $cleanMessage = trim($userMessage);
         if (empty($cleanMessage)) {
             return $this->errorResponse("Votre message est vide. Que souhaitez-vous me demander ?");
+        }
+
+        // ─── CYCLE AGENTIQUE : EXÉCUTION D'ACTION MÉTIER RÉELLE ─────────────
+        // Si l'utilisateur exprime une intention d'action (ex: inscrire un élève, enregistrer une absence,
+        // déverrouiller une séquence, rechercher un dossier), l'agent vérifie les droits et exécute en DB.
+        if ($user && $school) {
+            $agentExecution = $this->agentService->detectAndExecute($cleanMessage, $user, $school);
+            if ($agentExecution !== null) {
+                return [
+                    'text'        => $agentExecution['text'],
+                    'used_tool'   => true,
+                    'tokens_used' => 0,
+                    'actions'     => $agentExecution['actions'] ?? [],
+                    'error'       => false,
+                    'provider'    => 'mocas_agent',
+                ];
+            }
         }
 
         // 1. Outils métier et données contextuelles selon permissions et mode
