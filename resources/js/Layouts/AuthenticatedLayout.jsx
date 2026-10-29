@@ -192,7 +192,7 @@ export default function AuthenticatedLayout({ header, children }) {
                             <span className="text-sm font-black tracking-tighter text-gray-900 dark:text-white uppercase truncate">
                                 {school_name || 'SLASH MOCAS'}
                             </span>
-                            <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Ã‰tablissement</span>
+                            <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Établissement</span>
                         </div>
                     )}
                 </div>
@@ -502,7 +502,7 @@ export default function AuthenticatedLayout({ header, children }) {
                     {children}
                 </div>
 
-                {/* FOOTER AVEC CRÃ‰DIT RAYAN NGOULA & LIEN WHATSAPP */}
+                {/* FOOTER AVEC CRÉDIT RAYAN NGOULA & LIEN WHATSAPP */}
                 <footer className="mt-auto py-6 px-4 border-t border-gray-100 dark:border-white/5 text-center">
                     <p className="text-xs text-gray-400 dark:text-gray-500 font-medium">
                         Fait par{' '}
@@ -522,7 +522,7 @@ export default function AuthenticatedLayout({ header, children }) {
             </main>
 
             {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
-            {/* 4. BARRE DE NAVIGATION INFÃ‰RIEURE MOBILE (Bottom App Bar)     */}
+            {/* 4. BARRE DE NAVIGATION INFÉRIEURE MOBILE (Bottom App Bar)     */}
             {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
             <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#0c120f]/95 backdrop-blur-xl border-t border-gray-200/80 dark:border-white/10 px-2 py-1.5 grid grid-cols-4 items-center shadow-[0_-4px_25px_rgba(0,0,0,0.12)] dark:shadow-[0_-4px_25px_rgba(0,0,0,0.6)] safe-area-bottom">
                 {bottomNavItems.map((item, idx) => (

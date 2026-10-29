@@ -121,4 +121,54 @@ class MocasChatTest extends TestCase
             'is_available',
         ]);
     }
+
+    /**
+     * Teste que la création de classe est refusée pour un rôle enseignant.
+     */
+    public function test_mocas_agent_denies_unauthorized_class_creation(): void
+    {
+        $user = new User([
+            'name'      => 'Enseignant Simple',
+            'role'      => 'enseignant',
+            'school_id' => 1,
+        ]);
+        $school = new School([
+            'id'   => 1,
+            'name' => 'Lycée Test',
+        ]);
+
+        $service = new MocasService();
+        $response = $service->chat(
+            userMessage: "Crée la classe de 5ème B",
+            user: $user,
+            school: $school,
+            mocasMode: 'active',
+            conversationHistory: []
+        );
+
+        $this->assertFalse($response['error']);
+        $this->assertStringContainsString('autoris', $response['text']);
+    }
+
+    /**
+     * Teste le dispatcher executeTool de MocasAgentService.
+     */
+    public function test_mocas_agent_execute_tool_access_check(): void
+    {
+        $user = new User([
+            'name'      => 'Surveillant Test',
+            'role'      => 'surveillant',
+            'school_id' => 1,
+        ]);
+        $school = new School([
+            'id'   => 1,
+            'name' => 'Lycée Test',
+        ]);
+
+        $agent = new \App\Services\MocasAgentService();
+        $res = $agent->executeTool('creer_classe', ['nom' => '6ème A'], $user, $school);
+
+        $this->assertFalse($res['success']);
+        $this->assertStringContainsString('autorise pas', $res['message']);
+    }
 }
