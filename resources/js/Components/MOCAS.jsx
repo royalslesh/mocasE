@@ -259,6 +259,13 @@ export default function MOCAS() {
         };
     }, [isOpen]);
 
+    // Charger les notifications à l'ouverture du panneau
+    useEffect(() => {
+        if (isOpen && !notifLoaded) {
+            fetchNotifications();
+        }
+    }, [isOpen]);
+
     // ─── Synthèse Vocale ────────────────────────────────────────────────────
     const speakText = useCallback((rawText) => {
         if (isMuted || typeof window === 'undefined' || !window.speechSynthesis) return;
@@ -333,6 +340,36 @@ export default function MOCAS() {
         setIsListening(false);
     }
 
+
+    // --- Chargement des notifications proactives ---
+    const fetchNotifications = async () => {
+        try {
+            const res = await fetch('/api/mocas/notifications', {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            setNotifications(data.notifications || []);
+            setUnreadCount(data.unread_count || 0);
+            setNotifLoaded(true);
+        } catch {
+            // Ne jamais bloquer le chat pour une erreur de notification
+        }
+    };
+
+    const markAllNotifRead = async () => {
+        try {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            await fetch('/api/mocas/notifications/read-all', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf },
+                credentials: 'same-origin',
+            });
+            setNotifications([]);
+            setUnreadCount(0);
+        } catch {}
+    };
     function addMessage(msg) {
         const full = { id: `mocas-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`, ...msg };
         setMessages(prev => [...prev, full]);
@@ -458,27 +495,51 @@ export default function MOCAS() {
 
     return (
         <>
-            {/* ─── Bouton Flottant Déclencheur Orbe Compacte & Éclatante ─── */}
+            {/* ─── Bouton Flottant Déclencheur — rouge si alertes, vert sinon ─── */}
             {isEnabled && !isOpen && (
                 <div className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 group flex items-center">
-                    {/* Halo d'animation douce qui attire le regard sans gêner */}
                     <div className="relative">
-                        <span className="absolute -inset-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 opacity-70 blur-sm group-hover:opacity-100 animate-pulse duration-1000" />
-                        <span className="absolute -inset-2 rounded-full border border-emerald-400/50 animate-ping opacity-30 pointer-events-none" />
+                        {/* Halo : rouge si alertes, vert sinon */}
+                        <span
+                            className="absolute -inset-1.5 rounded-full opacity-70 blur-sm group-hover:opacity-100 duration-1000"
+                            style={{
+                                background: unreadCount > 0
+                                    ? 'radial-gradient(circle, #ef4444, #dc2626)'
+                                    : 'linear-gradient(to right, #10b981, #14b8a6)',
+                                animation: unreadCount > 0 ? 'mocas-alert-pulse 1.2s ease-in-out infinite' : 'pulse 2s cubic-bezier(0.4,0,0.6,1) infinite',
+                            }}
+                        />
+                        <span className="absolute -inset-2 rounded-full border opacity-30 animate-ping pointer-events-none"
+                            style={{ borderColor: unreadCount > 0 ? '#ef4444' : '#34d399' }}
+                        />
 
-                        {/* Sphère compacte et soignée */}
+                        {/* Sphère principale */}
                         <button
                             onClick={() => setIsOpen(true)}
-                            className="relative w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-gradient-to-br from-emerald-500 via-teal-600 to-emerald-800 text-white shadow-xl shadow-emerald-900/40 border-2 border-white/50 flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer"
-                            aria-label="Ouvrir MOCAS"
-                            title="Ouvrir MOCAS — Assistante IA"
+                            className="relative w-12 h-12 sm:w-13 sm:h-13 rounded-full text-white border-2 border-white/50 flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer shadow-xl"
+                            style={{
+                                background: unreadCount > 0
+                                    ? 'linear-gradient(135deg, #ef4444, #dc2626, #b91c1c)'
+                                    : 'linear-gradient(135deg, #10b981, #0d9488, #065f46)',
+                                boxShadow: unreadCount > 0
+                                    ? '0 10px 25px -5px rgba(239,68,68,0.5)'
+                                    : '0 10px 25px -5px rgba(5,150,105,0.4)',
+                            }}
+                            aria-label={unreadCount > 0 ? `${unreadCount} alerte(s) MOCAS en attente` : 'Ouvrir MOCAS'}
+                            title={unreadCount > 0 ? `${unreadCount} note(s) manquante(s) — Cliquez pour voir` : 'Ouvrir MOCAS — Assistante IA'}
                         >
                             <MocasLogo size={22} className="text-white drop-shadow" />
-                            {/* Pastille scintillante */}
-                            <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
-                                <span className="relative inline-flex rounded-full h-3 w-3 bg-white shadow-sm" />
-                            </span>
+                            {/* Badge rouge avec le nombre d'alertes */}
+                            {unreadCount > 0 ? (
+                                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-white text-red-600 text-[9px] font-black rounded-full flex items-center justify-center shadow border border-red-200">
+                                    {unreadCount > 9 ? '9+' : unreadCount}
+                                </span>
+                            ) : (
+                                <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
+                                    <span className="relative inline-flex rounded-full h-3 w-3 bg-white shadow-sm" />
+                                </span>
+                            )}
                         </button>
                     </div>
 
@@ -555,6 +616,41 @@ export default function MOCAS() {
 
                     {/* Zone de discussion Fond contrasté */}
                     <div className="flex-1 overflow-y-auto px-4 py-4 space-y-1 text-xs bg-slate-50 dark:bg-slate-950/70" style={{ scrollbarWidth: 'thin' }}>
+
+                        {/* Panneau notifications proactives */}
+                        {notifications.length > 0 && (
+                            <div className="mb-3 rounded-2xl overflow-hidden border border-red-200 dark:border-red-900/40 shadow-sm">
+                                <div className="flex items-center justify-between px-3 py-2 bg-red-50 dark:bg-red-950/30">
+                                    <span className="text-[10px] font-black text-red-600 dark:text-red-400 uppercase tracking-wider flex items-center gap-1.5">
+                                        <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse inline-block" />
+                                        {notifications.length} alerte{notifications.length > 1 ? 's' : ''} en attente
+                                    </span>
+                                    <button
+                                        onClick={markAllNotifRead}
+                                        className="text-[10px] text-red-500 dark:text-red-400 underline hover:no-underline cursor-pointer"
+                                        aria-label="Marquer toutes les alertes comme lues"
+                                    >
+                                        Tout marquer lu
+                                    </button>
+                                </div>
+                                {notifications.map((n) => (
+                                    <div key={n.id} className="px-3 py-2.5 bg-white dark:bg-slate-800/80 border-t border-red-100 dark:border-red-900/20 text-[11px] text-gray-700 dark:text-gray-300 leading-relaxed">
+                                        <div
+                                            className="mb-1.5"
+                                            dangerouslySetInnerHTML={{ __html: renderMarkdown(n.message) }}
+                                        />
+                                        <a
+                                            href="/grades/create"
+                                            className="inline-flex items-center gap-1 text-[10px] font-black underline"
+                                            style={{ color: 'var(--primary-color)' }}
+                                        >
+                                            Accéder à la saisie →
+                                        </a>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
                         {messages.map(msg => (
                             <MessageBubble key={msg.id} msg={msg} />
                         ))}

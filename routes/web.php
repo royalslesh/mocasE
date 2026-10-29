@@ -41,6 +41,38 @@ Route::get('/mocas/status', [\App\Http\Controllers\MocasController::class, 'stat
     ->name('mocas.status')
     ->middleware('throttle:60,1');
 
+// Notifications MOCAS (requiert auth)
+Route::prefix('api/mocas')->middleware(['auth', 'throttle:60,1'])->group(function () {
+    Route::get('/notifications', function (\Illuminate\Http\Request $req) {
+        $user    = $req->user();
+        $service = app(\App\Services\MocasNotificationService::class);
+        $notifs  = $service->getUnreadNotifications($user);
+        return response()->json([
+            'notifications' => $notifs->map(fn($n) => [
+                'id'         => $n->id,
+                'message'    => $n->message,
+                'type'       => $n->type,
+                'priority'   => $n->priority,
+                'payload'    => $n->payload,
+                'created_at' => $n->created_at?->toISOString(),
+            ]),
+            'unread_count' => $notifs->count(),
+        ]);
+    })->name('mocas.notifications.index');
+
+    Route::post('/notifications/{id}/read', function (\Illuminate\Http\Request $req, int $id) {
+        $service = app(\App\Services\MocasNotificationService::class);
+        $ok      = $service->markAsRead($req->user(), $id);
+        return response()->json(['success' => $ok]);
+    })->name('mocas.notifications.read');
+
+    Route::post('/notifications/read-all', function (\Illuminate\Http\Request $req) {
+        $service = app(\App\Services\MocasNotificationService::class);
+        $service->markAllAsRead($req->user());
+        return response()->json(['success' => true]);
+    })->name('mocas.notifications.read_all');
+});
+
 
 Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

@@ -1,4 +1,4 @@
-@tailwind base;
+﻿@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
@@ -242,4 +242,16 @@ html.dark select option,
 }
 .no-scrollbar::-webkit-scrollbar {
     display: none;
+}
+
+/* --- Animation d'alerte MOCAS pour notification persistante --- */
+@keyframes mocas-alert-pulse {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+    }
+    50% {
+        transform: scale(1.08);
+        box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+    }
 }

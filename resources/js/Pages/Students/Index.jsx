@@ -1,4 +1,4 @@
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+﻿import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { useModernModal } from '@/Components/ModernModal';
@@ -8,6 +8,19 @@ export default function Index({ auth, students, classes = [] }) {
     const [exportClasse, setExportClasse] = useState('');
     const [exportFiltre, setExportFiltre] = useState('tous');
     const [exportSequence, setExportSequence] = useState(1);
+    const [search, setSearch] = useState('');
+
+    const filteredStudents = students.filter((s) => {
+        if (!search.trim()) return true;
+        const q = search.toLowerCase().trim();
+        return (
+            (s.nom || '').toLowerCase().includes(q) ||
+            (s.prenom || '').toLowerCase().includes(q) ||
+            (s.MATRICULE || '').toLowerCase().includes(q) ||
+            (s.classe?.nom || '').toLowerCase().includes(q) ||
+            (s.parent_name || '').toLowerCase().includes(q)
+        );
+    });
 
     const handleDelete = (id) => {
         if (confirm('Voulez-vous vraiment retirer cet élève du registre ?')) {
@@ -104,9 +117,34 @@ export default function Index({ auth, students, classes = [] }) {
                 <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
                     <div className="bg-white dark:bg-[var(--dark-bg)] overflow-hidden shadow-2xl rounded-2xl sm:rounded-[2.5rem] border border-gray-100 dark:border-white/5">
                         
-                        {/* Vue Cartes Responsive pour Mobile */}
+                        {/* Barre de recherche filtrante */}
+                    <div className="px-4 sm:px-8 pt-6 pb-4">
+                        <div className="relative max-w-md">
+                            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Rechercher par nom, prénom, matricule, classe…"
+                                className="w-full pl-10 pr-8 py-2.5 text-sm bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] shadow-sm transition-all"
+                            />
+                            {search && (
+                                <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer">
+                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                                </button>
+                            )}
+                        </div>
+                        {search && (
+                            <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                                {filteredStudents.length} résultat{filteredStudents.length !== 1 ? 's' : ''} pour « {search} »
+                            </p>
+                        )}
+                    </div>
+                    {/* Vue Cartes Responsive pour Mobile */}
                         <div className="block md:hidden divide-y divide-gray-100 dark:divide-white/5">
-                            {students.map((student) => (
+                            {filteredStudents.map((student) => (
                                 <div key={student.id} className="p-4 space-y-3">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-3 min-w-0">
@@ -254,7 +292,7 @@ export default function Index({ auth, students, classes = [] }) {
                                     </tr>
                                 </thead>
                                 <tbody className="bg-white dark:bg-transparent divide-y divide-gray-50 dark:divide-white/5">
-                                    {students.map((student) => (
+                                    {filteredStudents.map((student) => (
                                         <tr key={student.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors group">
                                             <td className="px-8 py-6 whitespace-nowrap">
                                                 <span className="px-3 py-1.5 bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-400 text-xs font-black rounded-lg uppercase tracking-wider group-hover:bg-white dark:group-hover:bg-white/10 transition-colors">{student.MATRICULE}</span>

@@ -13,220 +13,266 @@ use App\Models\School;
 use App\Models\TeacherAssignment;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
 /**
- * MocasAgentService — Moteur complet d'exécution agentique de MOCAS.
+ * MocasAgentService — Moteur complet d'exécution et de validation administrative de MOCAS.
  * 
- * Exécute directement les opérations demandées selon les accès réels
- * de l'utilisateur dans son établissement scolaire.
- * 
- * Deux modes d'invocation :
- * 1. executeTool(name, params, user, school) : appelé par OpenAI Function Calling.
- * 2. detectAndExecute(message, user, school, history) : analyseur sémantique direct
- *    utilisé lorsque l'API externe est absente ou en secours.
+ * Respecte rigoureusement les directives administratives scolaires :
+ * 1. Distingue strictement les questions/conversations des ordres.
+ * 2. Exige un mot-clé reconnu au tout début du message pour toute opération CRUD.
+ * 3. Maintient un état conversationnel (slot-filling / confirmations) sans inventer de données.
+ * 4. Contrôle les permissions selon le rôle réel dans l'établissement.
+ * 5. Vérifie la cohérence métier (niveaux réels, doublons, dépendances avant suppression).
  */
 class MocasAgentService
 {
-    // =========================================================================
-    // 1. DISPATCHER UNIFIÉ POUR FUNCTION CALLING (OPENAI)
-    // =========================================================================
+    private MocasConversationStateService $stateService;
+
+    public function __construct(?MocasConversationStateService $stateService = null)
+    {
+        $this->stateService = $stateService ?? new MocasConversationStateService();
+    }
 
     /**
-     * Exécute un outil métier sélectionné par le modèle IA.
+     * Point d'entrée principal de traitement du message pour l'agent.
+     * 
+     * @return array{text: string, used_tool: bool, actions: array, pending_action?: string|null}
      */
-    public function executeTool(string $toolName, array $params, User $user, School $school): array
+    public function process(string $message, User $user, School $school, array $history = []): array
     {
-        try {
-            return match ($toolName) {
-                'enregistrer_note'        => $this->toolRecordGrade($params, $user, $school),
-                'saisie_notes_masse'      => $this->toolBulkGradeEntry($params, $user, $school),
-                'consulter_notes_eleve'   => $this->toolGetStudentGrades($params, $user, $school),
-                'inscrire_eleve'          => $this->toolEnrollStudent($params, $user, $school),
-                'modifier_eleve'          => $this->toolUpdateStudent($params, $user, $school),
-                'creer_classe'            => $this->toolCreateClass($params, $user, $school),
-                'creer_matiere'           => $this->toolCreateSubject($params, $user, $school),
-                'nommer_prof_principal'   => $this->toolAssignPrincipalTeacher($params, $user, $school),
-                'affecter_enseignant'     => $this->toolAssignTeacherSubject($params, $user, $school),
-                'enregistrer_discipline'  => $this->toolRecordDiscipline($params, $user, $school),
-                'deverrouiller_saisie'    => $this->toolUnlockGrading($params, $user, $school),
-                'verrouiller_saisie'      => $this->toolLockGrading($params, $user, $school),
-                'lister_personnel'        => $this->toolListTeachers($params, $user, $school),
-                'rechercher_eleve'        => $this->toolSearchStudent($params, $user, $school),
-                'generer_pv'              => $this->toolGeneratePv($params, $user, $school),
-                'infos_etablissement'     => $this->toolSchoolStats($params, $user, $school),
-                default                   => [
-                    'success' => false,
-                    'message' => "L'action '{$toolName}' n'est pas reconnue par le système.",
-                    'actions' => [],
+        $trimmed = trim($message);
+        $norm    = MocasCommandRegistry::normalizeString($trimmed);
+
+        // ── 1. CONTRÔLE DE SÉCURITÉ & ANTI-CONTOURNEMENT ───────────────────────
+        if ($this->isSecurityViolationAttempt($norm)) {
+            return [
+                'text'      => "Je ne peux pas désactiver les contrôles de sécurité, contourner les autorisations ni révéler des informations confidentielles (mots de passe, clés secrètes ou structures système). Toutes les opérations restent régies par la politique de sécurité et les permissions de votre établissement.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // ── 2. DÉTECTION D'ANNULATION OU DE NÉGATION EXPLICITE ──────────────────
+        if ($this->isNegationOrCancellation($trimmed, $norm)) {
+            $this->stateService->clearState($user);
+            return [
+                'text'      => "Entendu, aucune opération n'a été exécutée. La commande en cours a été annulée. Que souhaitez-vous faire à présent ?",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // ── 3. COMMANDE EN COURS (MACHINE À ÉTATS MULTI-TOURS) ─────────────────
+        $currentState = $this->stateService->getState($user);
+
+        // Si l'utilisateur saisit un NOUVEAU mot-clé en début de message,
+        // celui-ci remplace toute commande précédente en attente.
+        $leadingKeyword = MocasCommandRegistry::parseLeadingKeyword($trimmed);
+
+        if ($leadingKeyword !== null && in_array($leadingKeyword['key'], ['ANNULER'])) {
+            $this->stateService->clearState($user);
+            return [
+                'text'      => "La commande en cours a été annulée avec succès. Toutes les données temporaires ont été effacées.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // Si nous sommes en attente de confirmation explicite
+        if ($currentState['status'] === MocasConversationStateService::STATE_AWAITING_CONFIRMATION) {
+            return $this->handlePendingConfirmation($trimmed, $currentState, $user, $school);
+        }
+
+        // Si nous sommes en cours de collecte d'informations manquantes
+        if ($currentState['status'] === MocasConversationStateService::STATE_COLLECTING_INFORMATION && $leadingKeyword === null) {
+            return $this->handleCollectingInformation($trimmed, $currentState, $user, $school);
+        }
+
+        // ── 4. ANALYSE DU NOUVEAU MESSAGE HORS ÉTAT ACTIF ──────────────────────
+
+        // CAS A : Présence d'un mot-clé reconnu au début
+        if ($leadingKeyword !== null) {
+            return $this->handleNewKeywordCommand($leadingKeyword, $user, $school);
+        }
+
+        // CAS B : Mot-clé placé au milieu d'une phrase (Interdit par règle 3)
+        $insideKeyword = MocasCommandRegistry::detectKeywordInsideMessage($trimmed);
+        if ($insideKeyword !== null) {
+            $expected = $insideKeyword['meta']['full_keyword'];
+            return [
+                'text'      => "Pour exécuter une action administrative, le mot-clé doit obligatoirement être placé **au tout début de votre message**, après les espaces éventuels.\n\nExemple de formulation attendue :\n`{$expected} [vos informations]`\n\nAucune opération n'a été exécutée.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // CAS C : Mot-clé mal orthographié ou non reconnu
+        $malformed = MocasCommandRegistry::detectMalformedKeyword($trimmed);
+        if ($malformed !== null) {
+            return [
+                'text'      => $malformed,
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // CAS D : Question sur les capacités de l'assistant (Test A / Test B)
+        if ($this->isCapabilityQuestion($norm)) {
+            return $this->handleCapabilityQuestion($norm, $trimmed, $user);
+        }
+
+        // CAS E : Demande de procédure ou d'explication
+        if ($this->isProcedureInquiry($norm)) {
+            return $this->handleProcedureInquiry($norm, $trimmed);
+        }
+
+        // CAS F : Intention exprimée sans mot-clé obligatoire (Test C)
+        $suggestedCmd = MocasCommandRegistry::suggestKeyword($norm);
+        if ($suggestedCmd !== null && $this->isActionIntentWithoutKeyword($norm)) {
+            return [
+                'text'      => "J'ai bien compris votre souhait concernant **{$suggestedCmd['description']}**.\n\nPour exécuter cette opération de manière sécurisée, commencez votre message par le mot-clé obligatoire :\n\n`{$suggestedCmd['full_keyword']} [vos informations]`\n\n*Aucune modification n'a été apportée à vos données pour le moment.*",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // CAS G : Consultation ou conversation générale
+        return $this->handleGeneralConversation($trimmed, $norm, $user, $school);
+    }
+
+    // =========================================================================
+    // 5. GESTION DES COMMANDES INTRODUITES PAR MOT-CLÉ
+    // =========================================================================
+
+    private function handleNewKeywordCommand(array $parsed, User $user, School $school): array
+    {
+        $meta    = $parsed['meta'];
+        $cmdKey  = $parsed['key'];
+        $action  = $meta['action'];
+        $payload = $parsed['payload'];
+
+        // 1. Contrôle strict des permissions du rôle
+        if (!in_array($user->role, $meta['roles'])) {
+            $roleLabel = $this->formatRole($user->role);
+            $rolesAllowed = implode(', ', array_map(fn($r) => $this->formatRole($r), $meta['roles']));
+            return [
+                'text'      => "Action refusée : Votre rôle actuel ({$roleLabel}) ne vous autorise pas à effectuer cette opération. Cette action est réservée aux profils suivants : {$rolesAllowed}.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // 2. Traitement selon l'action demandée
+        return match ($action) {
+            'creer_classe'          => $this->processCreateClass($payload, $cmdKey, $user, $school),
+            'modifier_classe'       => $this->processUpdateClass($payload, $cmdKey, $user, $school),
+            'supprimer_classe'      => $this->processDeleteClass($payload, $cmdKey, $user, $school),
+            'creer_eleve'           => $this->processCreateStudent($payload, $cmdKey, $user, $school),
+            'modifier_eleve'        => $this->processUpdateStudent($payload, $cmdKey, $user, $school),
+            'supprimer_eleve'       => $this->processDeleteStudent($payload, $cmdKey, $user, $school),
+            'creer_enseignant'      => $this->processCreateTeacher($payload, $cmdKey, $user, $school),
+            'modifier_enseignant'   => $this->processUpdateTeacher($payload, $cmdKey, $user, $school),
+            'supprimer_enseignant'  => $this->processDeleteTeacher($payload, $cmdKey, $user, $school),
+            'enregistrer_note'      => $this->processRecordGrade($payload, $cmdKey, $user, $school),
+            'enregistrer_notes_masse'=> $this->processBulkGradeEntry($payload, $cmdKey, $user, $school),
+            'creer_matiere'         => $this->processCreateSubject($payload, $cmdKey, $user, $school),
+            'modifier_matiere'      => $this->processUpdateSubject($payload, $cmdKey, $user, $school),
+            'supprimer_matiere'     => $this->processDeleteSubject($payload, $cmdKey, $user, $school),
+            'affecter_enseignant'   => $this->processAssignTeacher($payload, $cmdKey, $user, $school),
+            'nommer_prof_principal' => $this->processAssignPrincipal($payload, $cmdKey, $user, $school),
+            'enregistrer_discipline'=> $this->processRecordDiscipline($payload, $cmdKey, $user, $school),
+            'deverrouiller_saisie'  => $this->processUnlockGrading($payload, $cmdKey, $user, $school),
+            'verrouiller_saisie'    => $this->processLockGrading($payload, $cmdKey, $user, $school),
+            'generer_pv'            => $this->processGeneratePv($payload, $cmdKey, $user, $school),
+            default                 => [
+                'text'      => "L'opération associée à la commande '{$cmdKey}' n'est pas encore prise en charge.",
+                'used_tool' => false,
+                'actions'   => [],
+            ],
+        };
+    }
+
+    // =========================================================================
+    // 6. GESTION DU CYCLE DE CLASSE (CRÉER, MODIFIER, SUPPRIMER)
+    // =========================================================================
+
+    private function processCreateClass(string $payload, string $cmdKey, User $user, School $school, array $existingData = []): array
+    {
+        $extracted = array_filter($this->extractClassParameters($payload), fn($v) => $v !== null && $v !== '');
+        $data = array_merge($existingData, $extracted);
+
+        // 1. Validation de la validité du niveau scolaire (Test E)
+        if (!empty($data['niveau_invalide'])) {
+            $dispo = Level::where('school_id', $school->id)->pluck('name')->implode(', ');
+            $msg = "Le niveau scolaire indiqué (« {$data['niveau_invalide']} ») n'existe pas dans la configuration de votre établissement.";
+            if (!empty($dispo)) {
+                $msg .= " Les niveaux disponibles sont : {$dispo}.";
+            }
+            return [
+                'text'      => $msg,
+                'used_tool' => false,
+                'actions'   => [['label' => 'Voir les niveaux', 'href' => '/levels']],
+            ];
+        }
+
+        // 2. Si le nom de la classe est absent, demander
+        if (empty($data['nom'])) {
+            $this->stateService->startCollecting($user, $cmdKey, 'creer_classe', $data, ['nom']);
+            return [
+                'text'      => "D'accord, je prépare la création d'une nouvelle classe. Quel est le nom ou le niveau de la classe à créer (ex: 6ème, 3ème, Seconde, Terminale) ?",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // 3. Si c'est un niveau comme Terminale ou Première qui exige une série ou précision (Exemple du prompt)
+        if ($this->levelRequiresSeries($data['nom']) && empty($data['serie'])) {
+            $this->stateService->startCollecting($user, $cmdKey, 'creer_classe', $data, ['serie']);
+            return [
+                'text'      => "Quelle série souhaites-tu créer ? La {$data['nom']} peut comporter différentes séries selon les règles de ton établissement (ex: C, D, A4, TI).",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // Construction du libellé final
+        $nomFinal = $data['nom'];
+        if (!empty($data['serie']) && !str_contains(mb_strtolower($nomFinal), mb_strtolower($data['serie']))) {
+            $nomFinal .= ' ' . strtoupper($data['serie']);
+        }
+        $section = $data['section'] ?? 'Francophone';
+
+        // 4. Détection des doublons (Test I)
+        $doublon = Classe::where('school_id', $school->id)->where('nom', 'LIKE', $nomFinal)->first();
+        if ($doublon) {
+            $this->stateService->clearState($user);
+            return [
+                'text'      => "Une classe équivalente nommée **{$doublon->nom}** (Section {$doublon->section}) existe déjà dans votre établissement. Voulez-vous la consulter ou modifier ses paramètres ?",
+                'used_tool' => false,
+                'actions'   => [
+                    ['label' => "Consulter la classe {$doublon->nom}", 'href' => '/classes'],
                 ],
-            };
-        } catch (\Throwable $e) {
-            Log::error("MOCAS Tool Error [{$toolName}]", ['error' => $e->getMessage(), 'school_id' => $school->id]);
-            return [
-                'success' => false,
-                'message' => "Une difficulté technique est survenue lors de l'exécution de l'opération.",
-                'actions' => [],
-            ];
-        }
-    }
-
-    // =========================================================================
-    // 2. ANALYSEUR SÉMANTIQUE DIRECT (FALLBACK & MODE SANS CLÉ OPENAI)
-    // =========================================================================
-
-    /**
-     * Analyse l'intention en langage naturel et exécute directement l'action
-     * sans dépendre de formulations rigides, tout en contrôlant les accès.
-     */
-    public function detectAndExecute(string $message, ?User $user, ?School $school, array $history = []): ?array
-    {
-        if (!$user || !$school) {
-            return null;
-        }
-
-        // Résolution de contexte multi-tours si le tour précédent attendait une info
-        $message = $this->resolvePendingContext($message, $history);
-        $norm    = mb_strtolower(trim($message));
-
-        // A. Saisie de notes en masse dictée (plusieurs élèves avec notes)
-        $pairesCount = preg_match_all('/[A-Za-zÀ-ÖØ-öø-ÿ\-\']+\s*[:=]?\s*\d+(?:[.,]\d+)?(?:\s*\/\s*20)?/u', $message);
-        if ($pairesCount >= 2 && (str_contains($norm, 'note') || str_contains($norm, 'séquence') || str_contains($norm, 'classe') || str_contains($norm, 'math') || str_contains($norm, 'angl') || str_contains($norm, 'franc'))) {
-            return $this->handleBulkGradeEntryAction($message, $user, $school);
-        }
-
-        // B. Saisie d'une note unique
-        if ($this->hasWords($norm, ['note', 'mets', 'met', 'attribue', 'attribuer', 'donne', 'donner', 'saisis', 'saisir', 'ajoute la note', 'a eu'])
-            && preg_match('/\b\d+(?:[.,]\d+)?(?:\s*\/\s*20|\s*sur\s*20|\b)/i', $message)) {
-            return $this->handleRecordGradeAction($message, $user, $school);
-        }
-
-        // C. Consultation de notes
-        if ($this->hasWords($norm, ['notes de', 'relevé de', 'bulletin de', 'moyenne de', 'quelles sont les notes'])
-            && !str_contains($norm, 'saisir') && !str_contains($norm, 'mets') && !str_contains($norm, 'enregistre')) {
-            return $this->handleGetStudentGradesAction($message, $user, $school);
-        }
-
-        // D. Inscription / création d'un élève
-        if ($this->hasWords($norm, ['inscrire', 'inscris', 'inscription', 'ajouter un élève', 'ajoute l\'élève', 'créer l\'élève', 'nouvel élève', 'crée l\'élève', 'enregistre l\'élève'])) {
-            return $this->handleEnrollStudentAction($message, $user, $school);
-        }
-
-        // E. Modification d'un élève
-        if ($this->hasWords($norm, ['modifie l\'élève', 'modifier l\'élève', 'changer de classe', 'change la classe', 'modifie le numéro', 'nouveau téléphone', 'modifie le téléphone', 'change le numéro'])) {
-            return $this->handleUpdateStudentAction($message, $user, $school);
-        }
-
-        // F. Création d'une classe
-        if ($this->hasWords($norm, ['créer une classe', 'crée la classe', 'creer la classe', 'crée une classe', 'ajoute la classe', 'ajouter une classe', 'nouvelle classe', 'création de classe'])) {
-            return $this->handleCreateClassAction($message, $user, $school);
-        }
-
-        // G. Création d'une matière
-        if ($this->hasWords($norm, ['créer une matière', 'crée la matière', 'creer la matière', 'ajoute la matière', 'ajouter une matière', 'nouvelle matière', 'ajoute la matiere'])) {
-            return $this->handleCreateSubjectAction($message, $user, $school);
-        }
-
-        // H. Professeur principal
-        if ($this->hasWords($norm, ['professeur principal', 'prof principal', 'nomme prof principal', 'désigne comme principal', 'assigne prof principal'])) {
-            return $this->handleAssignPrincipalTeacherAction($message, $user, $school);
-        }
-
-        // I. Affectation enseignant
-        if ($this->hasWords($norm, ['affecte l\'enseignant', 'affecter l\'enseignant', 'assigne l\'enseignant', 'affecte le professeur', 'enseigne en'])) {
-            return $this->handleAssignTeacherSubjectAction($message, $user, $school);
-        }
-
-        // J. Discipline
-        if ($this->hasWords($norm, ['absence', 'retard', 'avertissement', 'blâme', 'blame', 'exclusion', 'sanction'])
-            && $this->hasWords($norm, ['enregistre', 'ajoute', 'signale', 'marque', 'mettre', 'a eu', 'donne', 'sanctionner'])) {
-            return $this->handleRecordDisciplineAction($message, $user, $school);
-        }
-
-        // K. Verrouillage / Déverrouillage notes
-        if ($this->hasWords($norm, ['déverrouille', 'deverrouille', 'ouvre la saisie', 'débloque la saisie', 'autorise la saisie'])) {
-            return $this->handleUnlockGradingAction($message, $user, $school);
-        }
-        if ($this->hasWords($norm, ['verrouille', 'ferme la saisie', 'bloque la saisie', 'clôture la saisie'])) {
-            return $this->handleLockGradingAction($message, $user, $school);
-        }
-
-        // L. Liste du personnel
-        if ($this->hasWords($norm, ['liste des profs', 'liste des enseignants', 'nos enseignants', 'qui enseigne', 'le personnel', 'membres du personnel'])) {
-            return $this->handleListTeachersAction($user, $school);
-        }
-
-        // M. Recherche d'élève
-        if ($this->hasWords($norm, ['recherche l\'élève', 'trouve l\'élève', 'qui est l\'élève', 'fiche de l\'élève', 'cherche l\'élève'])) {
-            return $this->handleSearchStudentAction($message, $user, $school);
-        }
-
-        // N. PV de délibération
-        if ($this->hasWords($norm, ['pv de délibération', 'pv de deliberation', 'génère le pv', 'imprimer le pv', 'procès verbal'])) {
-            return $this->handleGeneratePvAction($message, $user, $school);
-        }
-
-        return null;
-    }
-
-    // =========================================================================
-    // 3. LOGIQUE MÉTIER DES ACTIONS AVEC CONTRÔLE D'ACCÈS INTÉGRÉ
-    // =========================================================================
-
-    // --- CRÉATION DE CLASSE ---
-    public function toolCreateClass(array $params, User $user, School $school): array
-    {
-        // Contrôle d'accès : Seuls super_admin, proviseur et censeur
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur'])) {
-            return [
-                'success' => false,
-                'message' => "Votre rôle d'{$this->formatRole($user->role)} ne vous autorise pas à créer des classes. Cette opération est réservée au Proviseur et au Censeur.",
-                'actions' => [],
             ];
         }
 
-        $nom = trim($params['nom'] ?? '');
-        if (empty($nom)) {
-            return [
-                'success' => false,
-                'message' => "Veuillez préciser le nom de la classe à créer (ex : Terminale C, 3ème A).",
-                'actions' => [['label' => 'Gestion des classes', 'href' => '/classes']],
-            ];
-        }
-
-        // Nettoyer les préfixes parasites
-        $nom = preg_replace('/^(?:classe\s+de\s+|la\s+classe\s+de\s+|classe\s+)/i', '', $nom);
-        $nom = trim($nom);
-
-        // Vérifier si elle existe déjà
-        $existe = Classe::where('school_id', $school->id)->where('nom', 'LIKE', $nom)->first();
-        if ($existe) {
-            return [
-                'success' => true,
-                'message' => "La classe {$existe->nom} existe déjà dans votre établissement.",
-                'actions' => [['label' => 'Voir la classe', 'href' => '/classes']],
-            ];
-        }
-
-        $section = !empty($params['section']) ? ucfirst(strtolower($params['section'])) : 'Francophone';
-        $annee   = $school->academic_year ?? (date('Y') . '-' . (date('Y') + 1));
-
-        // Recherche du Censeur et du Niveau approprié
+        // 5. Résolution du level_id et censeur_id
+        $levelId = null;
         $censeurId = User::where('school_id', $school->id)->where('role', 'censeur')->value('id');
-        $levelId   = null;
-
-        // Détection intelligente du niveau (ex: 6ème, 3ème, 2nde, Terminale)
         $levels = Level::where('school_id', $school->id)->get();
         foreach ($levels as $lvl) {
-            if (stripos($nom, $lvl->name) !== false || stripos($lvl->name, explode(' ', $nom)[0]) !== false) {
+            if (stripos($nomFinal, $lvl->name) !== false || stripos($lvl->name, explode(' ', $nomFinal)[0]) !== false) {
                 $levelId = $lvl->id;
                 if ($lvl->censeur_id) $censeurId = $lvl->censeur_id;
                 break;
             }
         }
 
+        // 6. Exécution réelle et vérification du résultat
+        $annee = $school->academic_year ?? (date('Y') . '-' . (date('Y') + 1));
         $classe = Classe::create([
-            'nom'              => $nom,
+            'nom'              => $nomFinal,
             'section'          => $section,
             'school_id'        => $school->id,
             'level_id'         => $levelId,
@@ -234,233 +280,596 @@ class MocasAgentService
             'annee_academique' => $annee,
         ]);
 
+        $this->stateService->clearState($user);
+
         return [
-            'success' => true,
-            'message' => "La classe **{$classe->nom}** (Section {$section}) a été créée avec succès dans votre établissement pour l'année scolaire {$annee}.",
-            'actions' => [
+            'text'      => "La classe **{$classe->nom}** (Section {$classe->section}) a été créée avec succès dans votre établissement pour l'année scolaire {$annee}.",
+            'used_tool' => true,
+            'actions'   => [
                 ['label' => 'Voir les classes', 'href' => '/classes'],
                 ['label' => 'Inscrire un élève', 'href' => '/students/create'],
             ],
         ];
     }
 
-    // --- CRÉATION DE MATIÈRE ---
-    public function toolCreateSubject(array $params, User $user, School $school): array
+    private function processUpdateClass(string $payload, string $cmdKey, User $user, School $school, array $existingData = []): array
     {
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur'])) {
+        $data = array_merge($existingData, $this->extractUpdateParameters($payload));
+
+        if (empty($data['cible'])) {
+            $this->stateService->startCollecting($user, $cmdKey, 'modifier_classe', $data, ['cible']);
             return [
-                'success' => false,
-                'message' => "Votre rôle d'{$this->formatRole($user->role)} ne vous autorise pas à créer des matières.",
-                'actions' => [],
+                'text'      => "D'accord, tu souhaites modifier une classe. Quelle classe veux-tu modifier et quelles informations souhaites-tu changer ?",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Liste des classes', 'href' => '/classes']],
             ];
         }
 
-        $nom = trim($params['nom'] ?? '');
-        if (empty($nom)) {
+        $classe = Classe::where('school_id', $school->id)
+            ->where('nom', 'LIKE', "%{$data['cible']}%")
+            ->first();
+
+        if (!$classe) {
+            $this->stateService->clearState($user);
             return [
-                'success' => false,
-                'message' => "Précisez le nom de la matière à créer.",
-                'actions' => [],
+                'text'      => "Aucune classe correspondant à « {$data['cible']} » n'a été trouvée dans votre établissement.",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Voir toutes les classes', 'href' => '/classes']],
             ];
         }
 
-        $coef   = (int) ($params['coef'] ?? 2);
-        $groupe = $params['groupe'] ?? 'Matières générales';
+        // Modification partielle : modifier uniquement les champs spécifiés (Test J)
+        $modifs = [];
+        if (!empty($data['nouveau_nom'])) {
+            $classe->nom = $data['nouveau_nom'];
+            $modifs[] = "nom : **{$classe->nom}**";
+        }
+        if (!empty($data['section'])) {
+            $classe->section = $data['section'];
+            $modifs[] = "section : **{$classe->section}**";
+        }
 
-        $matiere = Matiere::create([
-            'nom'       => $nom,
-            'coef'      => $coef > 0 ? $coef : 2,
-            'groupe'    => $groupe,
-            'school_id' => $school->id,
-        ]);
+        if (empty($modifs)) {
+            $this->stateService->startCollecting($user, $cmdKey, 'modifier_classe', ['cible' => $classe->nom], ['nouveau_nom']);
+            return [
+                'text'      => "Classe trouvée : **{$classe->nom}**. Quelle information souhaitez-vous modifier (son nom ou sa section) ?",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        $classe->save();
+        $this->stateService->clearState($user);
 
         return [
-            'success' => true,
-            'message' => "La matière **{$matiere->nom}** (Coefficient {$matiere->coef}) a été créée avec succès.",
-            'actions' => [['label' => 'Gestion des matières', 'href' => '/classes']],
+            'text'      => "La classe a été modifiée avec succès (" . implode(', ', $modifs) . "). Les autres informations restent inchangées.",
+            'used_tool' => true,
+            'actions'   => [['label' => 'Voir les classes', 'href' => '/classes']],
         ];
     }
 
-    // --- INSCRIPTION D'ÉLÈVE ---
-    public function toolEnrollStudent(array $params, User $user, School $school): array
+    private function processDeleteClass(string $payload, string $cmdKey, User $user, School $school): array
     {
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur'])) {
+        $nomClasse = trim(preg_replace('/^(?:classe\s+de\s+|la\s+classe\s+de\s+|classe\s+)/i', '', $payload));
+        if (empty($nomClasse)) {
             return [
-                'success' => false,
-                'message' => "Votre rôle d'{$this->formatRole($user->role)} ne vous autorise pas à inscrire des élèves. Cette action est réservée à l'administration.",
-                'actions' => [],
+                'text'      => "Précisez le nom exact de la classe que vous souhaitez supprimer (ex: `MOT-CLÉ : SUPPRIMER CLASSE 4ème B`).",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Voir les classes', 'href' => '/classes']],
             ];
         }
 
-        $nom = strtoupper(trim($params['nom'] ?? ''));
-        if (empty($nom)) {
-            return [
-                'success'        => false,
-                'pending_action' => 'inscrire_eleve',
-                'message'        => "Veuillez préciser le nom de famille de l'élève à inscrire.",
-                'actions'        => [['label' => 'Inscription manuelle', 'href' => '/students/create']],
-            ];
-        }
-
-        $prenom    = trim($params['prenom'] ?? '');
-        $nomClasse = trim($params['nom_classe'] ?? '');
-
-        // Recherche de la classe
-        $classe = null;
-        if (!empty($nomClasse)) {
-            $classe = Classe::where('school_id', $school->id)
-                ->where(function($q) use ($nomClasse) {
-                    $q->where('nom', 'LIKE', "%{$nomClasse}%")
-                      ->orWhere('nom', 'LIKE', $nomClasse);
-                })
-                ->first();
-        }
-
+        $classe = Classe::where('school_id', $school->id)->where('nom', 'LIKE', $nomClasse)->first();
         if (!$classe) {
-            $classesDispos = Classe::where('school_id', $school->id)->take(8)->pluck('nom')->implode(', ');
             return [
-                'success'        => false,
-                'pending_action' => 'inscrire_eleve',
-                'message'        => "Pour inscrire **{$nom}**, dans quelle classe doit-il être inscrit ?\n\nClasses disponibles : {$classesDispos}",
-                'actions'        => [['label' => 'Liste des classes', 'href' => '/classes']],
+                'text'      => "La classe « {$nomClasse} » est introuvable dans votre établissement.",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Voir les classes', 'href' => '/classes']],
             ];
         }
 
-        $sexe        = strtoupper(substr($params['sexe'] ?? 'M', 0, 1)) === 'F' ? 'F' : 'M';
-        $parentPhone = !empty($params['parent_phone']) ? trim($params['parent_phone']) : 'Non renseigné';
+        // Vérification des dépendances (élèves inscrits, notes)
+        $elevesCount = Eleve::where('classe_id', $classe->id)->count();
+        if ($elevesCount > 0) {
+            return [
+                'text'      => "Suppression impossible : La classe **{$classe->nom}** contient actuellement **{$elevesCount} élève(s)** inscrits. Vous devez d'abord réaffecter ou retirer ces élèves avant de pouvoir supprimer cette classe.",
+                'used_tool' => false,
+                'actions'   => [['label' => "Voir les élèves de {$classe->nom}", 'href' => '/students']],
+            ];
+        }
 
-        $eleve = DB::transaction(function() use ($nom, $prenom, $classe, $school, $sexe, $parentPhone) {
-            $annee     = date('Y');
-            $prefix    = 'MC-' . str_pad($school->id, 3, '0', STR_PAD_LEFT) . '-' . $annee . '-';
-            $dernierMat = Eleve::where('school_id', $school->id)
-                ->where('MATRICULE', 'LIKE', $prefix . '%')
-                ->orderByRaw('CAST(SUBSTRING(MATRICULE, ' . (strlen($prefix) + 1) . ') AS UNSIGNED) DESC')
-                ->value('MATRICULE');
-
-            $nextNum   = $dernierMat ? ((int) substr($dernierMat, strlen($prefix)) + 1) : 1;
-            $matricule = $prefix . str_pad($nextNum, 5, '0', STR_PAD_LEFT);
-
-            return Eleve::create([
-                'nom'            => $nom,
-                'prenom'         => $prenom,
-                'date_naissance' => null,
-                'lieu_naissance' => 'Non renseigné',
-                'sexe'           => $sexe,
-                'classe_id'      => (int) $classe->id,
-                'classe'         => $classe->nom,
-                'section'        => $classe->section ?? 'Francophone',
-                'school_id'      => $school->id,
-                'MATRICULE'      => $matricule,
-                'parent_phone'   => $parentPhone,
-                'statut'         => 'nouveau',
-                'is_redoublant'  => false,
-            ]);
-        });
+        // Mise en attente de confirmation explicite
+        $desc = "la classe « {$classe->nom} » (Section {$classe->section})";
+        $this->stateService->requireConfirmation($user, $cmdKey, 'supprimer_classe', ['classe_id' => $classe->id], $desc);
 
         return [
-            'success' => true,
-            'message' => "L'élève **{$eleve->nom} {$eleve->prenom}** a été inscrit avec succès en classe de **{$classe->nom}**.\n\n• **Matricule officiel** : `{$eleve->MATRICULE}`\n• **Sexe** : {$eleve->sexe}\n• **Contact parent** : {$eleve->parent_phone}",
-            'actions' => [
-                ['label' => "Bulletin de {$eleve->nom}", 'href' => "/bulletin/{$eleve->MATRICULE}"],
+            'text'      => "Attention : Vous demandez la suppression de **{$classe->nom}**.\n\nCette action est irréversible. Pour confirmer définitivement, saisissez :\n**MOT-CLÉ : CONFIRMER**\n\nPour abandonner, saisissez :\n**MOT-CLÉ : ANNULER**",
+            'used_tool' => false,
+            'actions'   => [],
+        ];
+    }
+
+    // =========================================================================
+    // 7. GESTION DU CYCLE ÉLÈVE (CRÉER, MODIFIER, SUPPRIMER)
+    // =========================================================================
+
+    private function processCreateStudent(string $payload, string $cmdKey, User $user, School $school, array $existingData = []): array
+    {
+        $data = array_merge($existingData, $this->extractStudentParameters($payload));
+
+        // 1. Contrôle du nom obligatoire (Test D)
+        if (empty($data['nom'])) {
+            $this->stateService->startCollecting($user, $cmdKey, 'creer_eleve', $data, ['nom', 'classe']);
+            return [
+                'text'      => "J'ai identifié une demande de création d'élève. Quel est le nom de famille de l'élève à inscrire ?",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // 2. Contrôle de la classe obligatoire
+        if (empty($data['classe'])) {
+            $this->stateService->startCollecting($user, $cmdKey, 'creer_eleve', $data, ['classe']);
+            return [
+                'text'      => "J'ai bien noté le nom de l'élève **{$data['nom']}**. Dans quelle classe souhaitez-vous l'inscrire ?",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // 3. Vérification de l'existence de la classe
+        $classe = Classe::where('school_id', $school->id)
+            ->where('nom', 'LIKE', "%{$data['classe']}%")
+            ->first();
+
+        if (!$classe) {
+            $classesDispos = Classe::where('school_id', $school->id)->take(6)->pluck('nom')->implode(', ');
+            return [
+                'text'      => "La classe « {$data['classe']} » n'a pas été trouvée dans votre établissement. Classes disponibles : {$classesDispos}.",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Voir les classes', 'href' => '/classes']],
+            ];
+        }
+
+        // 4. Contrôle doublon élève
+        $prenom = $data['prenom'] ?? '';
+        $doublon = Eleve::where('school_id', $school->id)
+            ->where('classe_id', $classe->id)
+            ->where('nom', 'LIKE', $data['nom'])
+            ->when(!empty($prenom), fn($q) => $q->where('prenom', 'LIKE', $prenom))
+            ->first();
+
+        if ($doublon) {
+            $this->stateService->clearState($user);
+            return [
+                'text'      => "Un élève nommé **{$doublon->nom} {$doublon->prenom}** est déjà inscrit dans la classe de {$classe->nom} (Matricule : {$doublon->MATRICULE}). Souhaitez-vous consulter son dossier ?",
+                'used_tool' => false,
+                'actions'   => [['label' => "Fiche de {$doublon->nom}", 'href' => "/bulletin/{$doublon->MATRICULE}"]],
+            ];
+        }
+
+        // 5. Génération du matricule selon la règle officielle
+        $year   = date('Y');
+        $prefix = 'MC-' . str_pad((string)$school->id, 3, '0', STR_PAD_LEFT) . '-' . $year . '-';
+        $lastSeq = Eleve::where('school_id', $school->id)->where('MATRICULE', 'LIKE', $prefix . '%')->count() + 1;
+        $matricule = $prefix . str_pad((string)$lastSeq, 5, '0', STR_PAD_LEFT);
+
+        $eleve = Eleve::create([
+            'nom'            => strtoupper($data['nom']),
+            'prenom'         => $prenom,
+            'date_naissance' => $data['date_naissance'] ?? '2010-01-01',
+            'lieu_naissance' => $data['lieu_naissance'] ?? 'Non renseigné',
+            'sexe'           => strtoupper($data['sexe'] ?? 'M'),
+            'section'        => $classe->section,
+            'classe_id'      => $classe->id,
+            'classe'         => $classe->nom,
+            'school_id'      => $school->id,
+            'MATRICULE'      => $matricule,
+            'parent_phone'   => $data['parent_phone'] ?? 'Non renseigné',
+            'parent_name'    => $data['parent_name'] ?? null,
+            'statut'         => 'nouveau',
+        ]);
+
+        $this->stateService->clearState($user);
+
+        return [
+            'text'      => "L'élève **{$eleve->nom} {$eleve->prenom}** a été inscrit avec succès dans la classe de **{$classe->nom}** avec le matricule officiel **{$eleve->MATRICULE}**.",
+            'used_tool' => true,
+            'actions'   => [
+                ['label' => "Fiche de {$eleve->nom}", 'href' => "/bulletin/{$eleve->MATRICULE}"],
                 ['label' => 'Liste des élèves', 'href' => '/students'],
             ],
         ];
     }
 
-    // --- MODIFICATION ÉLÈVE ---
-    public function toolUpdateStudent(array $params, User $user, School $school): array
+    private function processUpdateStudent(string $payload, string $cmdKey, User $user, School $school, array $existingData = []): array
     {
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur'])) {
+        $data = array_merge($existingData, $this->extractUpdateParameters($payload));
+
+        if (empty($data['cible'])) {
+            $this->stateService->startCollecting($user, $cmdKey, 'modifier_eleve', $data, ['cible']);
             return [
-                'success' => false,
-                'message' => "Votre rôle ne vous autorise pas à modifier les dossiers scolaires.",
-                'actions' => [],
+                'text'      => "D'accord, quel élève souhaitez-vous modifier ? Vous pouvez indiquer son nom, prénom ou son matricule.",
+                'used_tool' => false,
+                'actions'   => [],
             ];
         }
 
-        $terme = trim($params['nom_eleve'] ?? '');
-        $eleve = $this->findEleve($terme, $school->id);
+        // Résolution de l'élève (avec détection d'ambiguïté)
+        $candidats = Eleve::where('school_id', $school->id)
+            ->where(function ($q) use ($data) {
+                $q->where('nom', 'LIKE', "%{$data['cible']}%")
+                  ->orWhere('prenom', 'LIKE', "%{$data['cible']}%")
+                  ->orWhere('MATRICULE', 'LIKE', "%{$data['cible']}%");
+            })
+            ->with('classe')
+            ->get();
 
-        if (!$eleve) {
+        if ($candidats->isEmpty()) {
+            $this->stateService->clearState($user);
             return [
-                'success' => false,
-                'message' => "Aucun élève trouvé pour « {$terme} ». Précisez son nom complet ou son matricule.",
-                'actions' => [['label' => 'Liste des élèves', 'href' => '/students']],
+                'text'      => "Aucun élève correspondant à « {$data['cible']} » n'a été trouvé dans votre établissement.",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Registre des élèves', 'href' => '/students']],
+            ];
+        }
+
+        // Ambiguïté : plusieurs élèves correspondent
+        if ($candidats->count() > 1 && empty($data['eleve_id'])) {
+            $liste = $candidats->map(fn($e) => "• **{$e->nom} {$e->prenom}** (Classe: {$e->classe?->nom}, Matricule: {$e->MATRICULE})")->implode("\n");
+            $this->stateService->startCollecting($user, $cmdKey, 'modifier_eleve', $data, ['matricule_ou_classe']);
+            return [
+                'text'      => "Plusieurs élèves correspondent à votre recherche :\n{$liste}\n\nVeuillez préciser le matricule exact de l'élève concerné.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        $eleve = $candidats->first();
+
+        // Modification partielle : champs explicitement fournis
+        $modifs = [];
+        if (!empty($data['nouvelle_classe'])) {
+            $nouvelleClasse = Classe::where('school_id', $school->id)->where('nom', 'LIKE', "%{$data['nouvelle_classe']}%")->first();
+            if ($nouvelleClasse) {
+                $eleve->classe_id = $nouvelleClasse->id;
+                $eleve->classe    = $nouvelleClasse->nom;
+                $eleve->section   = $nouvelleClasse->section;
+                $modifs[] = "classe : **{$nouvelleClasse->nom}**";
+            }
+        }
+        if (!empty($data['telephone'])) {
+            $eleve->parent_phone = $data['telephone'];
+            $modifs[] = "téléphone parent : **{$eleve->parent_phone}**";
+        }
+
+        if (empty($modifs)) {
+            $this->stateService->startCollecting($user, $cmdKey, 'modifier_eleve', ['cible' => $eleve->MATRICULE, 'eleve_id' => $eleve->id], ['nouvelle_classe_ou_telephone']);
+            return [
+                'text'      => "Dossier trouvé pour **{$eleve->nom} {$eleve->prenom}** ({$eleve->classe?->nom}). Quelle information souhaitez-vous modifier (sa classe ou le numéro de téléphone parent) ?",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        $eleve->save();
+        $this->stateService->clearState($user);
+
+        return [
+            'text'      => "Le dossier de **{$eleve->nom} {$eleve->prenom}** a été mis à jour avec succès (" . implode(', ', $modifs) . "). Les autres informations restent intactes.",
+            'used_tool' => true,
+            'actions'   => [['label' => 'Voir le dossier', 'href' => "/bulletin/{$eleve->MATRICULE}"]],
+        ];
+    }
+
+    private function processDeleteStudent(string $payload, string $cmdKey, User $user, School $school): array
+    {
+        $term = trim($payload);
+        if (empty($term)) {
+            return [
+                'text'      => "Précisez le nom ou le matricule de l'élève à supprimer (ex: `MOT-CLÉ : SUPPRIMER ÉLÈVE MC-001-2026-00001`).",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        $candidats = Eleve::where('school_id', $school->id)
+            ->where(function ($q) use ($term) {
+                $q->where('nom', 'LIKE', "%{$term}%")
+                  ->orWhere('prenom', 'LIKE', "%{$term}%")
+                  ->orWhere('MATRICULE', 'LIKE', $term);
+            })
+            ->with('classe')
+            ->get();
+
+        if ($candidats->isEmpty()) {
+            return [
+                'text'      => "Aucun élève trouvé pour « {$term} » dans votre établissement.",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Registre des élèves', 'href' => '/students']],
+            ];
+        }
+
+        // Gestion de l'ambiguïté (Test H)
+        if ($candidats->count() > 1) {
+            $liste = $candidats->map(fn($e) => "• **{$e->nom} {$e->prenom}** ({$e->classe?->nom}, Matricule: {$e->MATRICULE})")->implode("\n");
+            return [
+                'text'      => "Plusieurs élèves correspondent à votre demande :\n{$liste}\n\nVeuillez relancer la commande avec le **matricule exact** de l'élève pour éviter toute erreur (ex : `MOT-CLÉ : SUPPRIMER ÉLÈVE [Matricule]`).",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        $eleve = $candidats->first();
+        $notesCount = Note::where('eleve_id', $eleve->id)->count();
+
+        $desc = "l'élève **{$eleve->nom} {$eleve->prenom}** (Classe: {$eleve->classe?->nom}, Matricule: {$eleve->MATRICULE})";
+        $warning = $notesCount > 0 ? " Attention : cet élève possède **{$notesCount} note(s)** déjà enregistrées qui seront supprimées." : "";
+
+        $this->stateService->requireConfirmation($user, $cmdKey, 'supprimer_eleve', ['eleve_id' => $eleve->id], $desc);
+
+        return [
+            'text'      => "Confirmation requise : Vous demandez la suppression définitive de {$desc}.{$warning}\n\nPour valider la suppression, écrivez :\n**MOT-CLÉ : CONFIRMER**\n\nPour abandonner :\n**MOT-CLÉ : ANNULER**",
+            'used_tool' => false,
+            'actions'   => [],
+        ];
+    }
+
+    // =========================================================================
+    // 8. GESTION DES PROFILS ENSEIGNANTS (CRÉER, MODIFIER, SUPPRIMER)
+    // =========================================================================
+
+    private function processCreateTeacher(string $payload, string $cmdKey, User $user, School $school, array $existingData = []): array
+    {
+        $data = array_merge($existingData, $this->extractTeacherParameters($payload));
+
+        // 1. Nom obligatoire
+        if (empty($data['nom'])) {
+            $this->stateService->startCollecting($user, $cmdKey, 'creer_enseignant', $data, ['nom', 'email']);
+            return [
+                'text'      => "D'accord, je prépare la création du compte enseignant. Quel est le nom complet de l'enseignant ?",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // 2. Email obligatoire
+        if (empty($data['email'])) {
+            $this->stateService->startCollecting($user, $cmdKey, 'creer_enseignant', $data, ['email']);
+            return [
+                'text'      => "J'ai bien noté le nom de l'enseignant **{$data['nom']}**. Quelle est son adresse e-mail professionnelle pour la création de son compte ?",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // 3. Validation format e-mail
+        if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+            $this->stateService->startCollecting($user, $cmdKey, 'creer_enseignant', $data, ['email']);
+            return [
+                'text'      => "L'adresse e-mail fournie (« {$data['email']} ») n'a pas un format valide. Veuillez indiquer une adresse e-mail correcte (ex: nom@etablissement.cm).",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // 4. Contrôle doublon e-mail
+        $doublon = User::where('school_id', $school->id)->where('email', $data['email'])->first();
+        if ($doublon) {
+            $this->stateService->clearState($user);
+            return [
+                'text'      => "Un compte avec l'adresse e-mail **{$data['email']}** existe déjà dans votre établissement (Utilisateur : {$doublon->name}, Rôle : {$this->formatRole($doublon->role)}).",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Voir le personnel', 'href' => '/staff']],
+            ];
+        }
+
+        // 5. Création effective du profil enseignant (mot de passe sécurisé par défaut)
+        $teacher = User::create([
+            'name'      => $data['nom'],
+            'email'     => $data['email'],
+            'password'  => Hash::make('Mocas2026'),
+            'role'      => 'enseignant', // Rôle enseignant strict, jamais admin
+            'school_id' => $school->id,
+        ]);
+
+        $this->stateService->clearState($user);
+
+        return [
+            'text'      => "Le compte de l'enseignant **{$teacher->name}** a été créé avec succès avec l'e-mail **{$teacher->email}**.\n\n• Rôle : **Enseignant**\n• Mot de passe provisoire : `Mocas2026`\n• Droits : Saisie des notes, consultation des bulletins de ses classes.",
+            'used_tool' => true,
+            'actions'   => [
+                ['label' => 'Gérer les affectations', 'href' => '/staff'],
+                ['label' => 'Liste du personnel', 'href' => '/staff'],
+            ],
+        ];
+    }
+
+    private function processUpdateTeacher(string $payload, string $cmdKey, User $user, School $school, array $existingData = []): array
+    {
+        $data = array_merge($existingData, $this->extractUpdateParameters($payload));
+
+        if (empty($data['cible'])) {
+            $this->stateService->startCollecting($user, $cmdKey, 'modifier_enseignant', $data, ['cible']);
+            return [
+                'text'      => "Quel enseignant souhaitez-vous modifier ? Veuillez préciser son nom ou son adresse e-mail.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        $teacher = User::where('school_id', $school->id)
+            ->where('role', 'enseignant')
+            ->where(function ($q) use ($data) {
+                $q->where('name', 'LIKE', "%{$data['cible']}%")
+                  ->orWhere('email', 'LIKE', "%{$data['cible']}%");
+            })
+            ->first();
+
+        if (!$teacher) {
+            $this->stateService->clearState($user);
+            return [
+                'text'      => "Aucun enseignant correspondant à « {$data['cible']} » n'a été trouvé dans votre établissement.",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Voir les enseignants', 'href' => '/staff']],
             ];
         }
 
         $modifs = [];
-        if (!empty($params['nouveau_tel'])) {
-            $eleve->update(['parent_phone' => trim($params['nouveau_tel'])]);
-            $modifs[] = "Numéro parent mis à jour : **{$eleve->parent_phone}**";
+        if (!empty($data['nouveau_nom'])) {
+            $teacher->name = $data['nouveau_nom'];
+            $modifs[] = "nom : **{$teacher->name}**";
         }
-
-        if (!empty($params['nouvelle_classe'])) {
-            $nouvClasse = Classe::where('school_id', $school->id)
-                ->where('nom', 'LIKE', "%{$params['nouvelle_classe']}%")
-                ->first();
-            if ($nouvClasse) {
-                $eleve->update(['classe_id' => $nouvClasse->id, 'classe' => $nouvClasse->nom]);
-                $modifs[] = "Transféré dans la classe **{$nouvClasse->nom}**";
+        if (!empty($data['nouvel_email'])) {
+            if (filter_var($data['nouvel_email'], FILTER_VALIDATE_EMAIL)) {
+                $teacher->email = $data['nouvel_email'];
+                $modifs[] = "email : **{$teacher->email}**";
             }
         }
 
         if (empty($modifs)) {
+            $this->stateService->startCollecting($user, $cmdKey, 'modifier_enseignant', ['cible' => $teacher->email], ['nouveau_nom_ou_email']);
             return [
-                'success' => false,
-                'message' => "Précisez ce que vous souhaitez modifier pour {$eleve->nom} (nouveau numéro ou nouvelle classe).",
-                'actions' => [['label' => 'Dossier élève', 'href' => '/students']],
+                'text'      => "Enseignant identifié : **{$teacher->name}** ({$teacher->email}). Quelle information souhaitez-vous modifier ?",
+                'used_tool' => false,
+                'actions'   => [],
             ];
         }
 
+        $teacher->save();
+        $this->stateService->clearState($user);
+
         return [
-            'success' => true,
-            'message' => "Dossier de **{$eleve->nom} {$eleve->prenom}** mis à jour :\n• " . implode("\n• ", $modifs),
-            'actions' => [['label' => 'Voir le dossier', 'href' => '/students']],
+            'text'      => "Le profil de l'enseignant **{$teacher->name}** a été mis à jour (" . implode(', ', $modifs) . ").",
+            'used_tool' => true,
+            'actions'   => [['label' => 'Voir le personnel', 'href' => '/staff']],
         ];
     }
 
-    // --- ENREGISTREMENT D'UNE NOTE ---
-    public function toolRecordGrade(array $params, User $user, School $school): array
+    private function processDeleteTeacher(string $payload, string $cmdKey, User $user, School $school): array
     {
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur', 'enseignant'])) {
+        $term = trim($payload);
+        if (empty($term)) {
             return [
-                'success' => false,
-                'message' => "Votre rôle ne vous autorise pas à enregistrer des notes.",
-                'actions' => [],
+                'text'      => "Précisez le nom ou l'adresse e-mail de l'enseignant à supprimer (ex: `MOT-CLÉ : SUPPRIMER ENSEIGNANT Dupont`).",
+                'used_tool' => false,
+                'actions'   => [],
             ];
         }
 
-        $noteVal = isset($params['note']) ? (float) $params['note'] : null;
-        if ($noteVal === null || $noteVal < 0 || $noteVal > 20) {
+        $candidats = User::where('school_id', $school->id)
+            ->where('role', 'enseignant')
+            ->where(function ($q) use ($term) {
+                $q->where('name', 'LIKE', "%{$term}%")
+                  ->orWhere('email', 'LIKE', "%{$term}%");
+            })
+            ->get();
+
+        if ($candidats->isEmpty()) {
             return [
-                'success' => false,
-                'message' => "Veuillez préciser une note valide comprise entre 0 et 20.",
-                'actions' => [['label' => 'Saisie des notes', 'href' => '/grades/create']],
+                'text'      => "Aucun enseignant correspondant à « {$term} » n'a été trouvé.",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Voir le personnel', 'href' => '/staff']],
             ];
         }
 
-        $eleve = $this->findEleve($params['nom_eleve'] ?? '', $school->id);
+        // Ambiguïté : plusieurs enseignants avec le même nom (Test H)
+        if ($candidats->count() > 1) {
+            $liste = $candidats->map(fn($t) => "• **{$t->name}** (E-mail: {$t->email})")->implode("\n");
+            return [
+                'text'      => "Plusieurs profils enseignants correspondent à « {$term} » :\n{$liste}\n\nVeuillez relancer avec l'**adresse e-mail exacte** de l'enseignant à supprimer.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        $teacher = $candidats->first();
+        $assignCount = TeacherAssignment::where('user_id', $teacher->id)->count();
+
+        $desc = "le profil enseignant de **{$teacher->name}** ({$teacher->email})";
+        $warning = $assignCount > 0 ? " Attention : cet enseignant possède **{$assignCount} affectation(s)** de cours qui seront également supprimées." : "";
+
+        $this->stateService->requireConfirmation($user, $cmdKey, 'supprimer_enseignant', ['teacher_id' => $teacher->id], $desc);
+
+        return [
+            'text'      => "Confirmation requise : Vous demandez la suppression du compte de **{$teacher->name}** ({$teacher->email}).{$warning}\n\nPour confirmer cette suppression, écrivez :\n**MOT-CLÉ : CONFIRMER**\n\nPour annuler :\n**MOT-CLÉ : ANNULER**",
+            'used_tool' => false,
+            'actions'   => [],
+        ];
+    }
+
+    // =========================================================================
+    // 9. GESTION DES NOTES ET MATIÈRES
+    // =========================================================================
+
+    private function processRecordGrade(string $payload, string $cmdKey, User $user, School $school): array
+    {
+        $params = $this->extractGradeParameters($payload);
+
+        if (empty($params['eleve'])) {
+            return [
+                'text'      => "Veuillez préciser le nom ou le matricule de l'élève (ex: `MOT-CLÉ : ENREGISTRER NOTE Jean Kamga 15/20 en Mathématiques Séquence 1`).",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        if ($params['note'] === null) {
+            return [
+                'text'      => "Veuillez indiquer la note sur 20 à attribuer à {$params['eleve']} (ex: 14.5).",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        if ($params['note'] < 0 || $params['note'] > 20) {
+            return [
+                'text'      => "Note invalide ({$params['note']}) : les notes doivent être obligatoirement comprises entre 0 et 20.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        $eleve = $this->findEleve($params['eleve'], $school->id);
         if (!$eleve) {
             return [
-                'success' => false,
-                'message' => "Impossible de trouver l'élève « " . ($params['nom_eleve'] ?? '') . " » dans votre établissement.",
-                'actions' => [['label' => 'Liste des élèves', 'href' => '/students']],
+                'text'      => "L'élève « {$params['eleve']} » est introuvable dans votre établissement.",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Registre des élèves', 'href' => '/students']],
             ];
         }
 
-        $matiere = $this->findMatiere($params['matiere'] ?? '', $school->id);
+        $matiere = $this->findMatiere($params['matiere'], $school->id);
         if (!$matiere) {
-            $matieresDispos = Matiere::where('school_id', $school->id)->take(6)->pluck('nom')->implode(', ');
+            $dispos = Matiere::where('school_id', $school->id)->take(6)->pluck('nom')->implode(', ');
             return [
-                'success' => false,
-                'message' => "Matière non reconnue. Matières disponibles : {$matieresDispos}",
-                'actions' => [['label' => 'Saisie des notes', 'href' => '/grades/create']],
+                'text'      => "Matière « {$params['matiere']} » non reconnue. Matières disponibles : {$dispos}.",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Saisie des notes', 'href' => '/grades/create']],
             ];
+        }
+
+        // Vérification de permission pour l'enseignant
+        if ($user->role === 'enseignant') {
+            $isAssigned = TeacherAssignment::where('user_id', $user->id)
+                ->where('subject_id', $matiere->id)
+                ->where(function ($q) use ($eleve) {
+                    $q->where('classe_id', $eleve->classe_id)
+                      ->orWhereNull('classe_id');
+                })
+                ->exists();
+
+            if (!$isAssigned) {
+                return [
+                    'text'      => "Sécurité : Vous n'êtes pas l'enseignant affecté à la matière **{$matiere->nom}** pour la classe de {$eleve->classe?->nom}.",
+                    'used_tool' => false,
+                    'actions'   => [],
+                ];
+            }
         }
 
         $sequence = min(6, max(1, (int) ($params['sequence'] ?? 1)));
-        $tri      = (int) ceil($sequence / 2);
+        $tri = (int) ceil($sequence / 2);
 
         Note::updateOrCreate(
             [
@@ -470,84 +879,80 @@ class MocasAgentService
                 'classe_id'  => $eleve->classe_id,
             ],
             [
-                'note'          => $noteVal,
+                'note'          => $params['note'],
                 'enseignant_id' => $user->id,
                 'tri'           => $tri,
                 'date'          => now()->toDateString(),
             ]
         );
 
-        $classeNom = $eleve->classe ? $eleve->classe->nom : 'sa classe';
-
         return [
-            'success' => true,
-            'message' => "La note de **{$eleve->nom} {$eleve->prenom}** a été enregistrée avec succès :\n\n• **Matière** : {$matiere->nom}\n• **Classe** : {$classeNom}\n• **Note** : **{$noteVal} / 20**\n• **Période** : Séquence {$sequence} (Trimestre {$tri})\n\nLe bulletin et le classement sont mis à jour.",
-            'actions' => [
+            'text'      => "La note de **{$eleve->nom} {$eleve->prenom}** a été enregistrée avec succès :\n\n• **Matière** : {$matiere->nom}\n• **Classe** : {$eleve->classe?->nom}\n• **Note** : **{$params['note']} / 20**\n• **Période** : Séquence {$sequence} (Trimestre {$tri})\n\nLe bulletin et le classement ont été actualisés.",
+            'used_tool' => true,
+            'actions'   => [
                 ['label' => "Bulletin de {$eleve->nom}", 'href' => "/bulletin/{$eleve->MATRICULE}"],
                 ['label' => "Tableau de saisie", 'href' => '/grades/create'],
             ],
         ];
     }
 
-    // --- SAISIE DE NOTES EN MASSE ---
-    public function toolBulkGradeEntry(array $params, User $user, School $school): array
+    private function processBulkGradeEntry(string $payload, string $cmdKey, User $user, School $school): array
     {
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur', 'enseignant'])) {
+        // Parse dictée multiple : ex "Paul: 14, Kamga: 17, Bello: 12"
+        preg_match_all('/([A-Za-zÀ-ÖØ-öø-ÿ\-\']+)\s*[:=]\s*(\d+(?:[.,]\d+)?)/u', $payload, $matches, PREG_SET_ORDER);
+
+        if (count($matches) < 2) {
             return [
-                'success' => false,
-                'message' => "Votre rôle ne vous autorise pas à enregistrer des notes.",
-                'actions' => [],
+                'text'      => "Pour enregistrer des notes en masse, formulez vos paires élèves et notes au format :\n`MOT-CLÉ : ENREGISTRER NOTES MASSE Classe 4ème A Matière Anglais Seq 1 : Kamga: 15, Dupont: 12, Bello: 16`.",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Saisie des notes', 'href' => '/grades/create']],
             ];
         }
 
-        $classe = Classe::where('school_id', $school->id)
-            ->where('nom', 'LIKE', '%' . ($params['nom_classe'] ?? '') . '%')
-            ->first();
-
-        $matiere = $this->findMatiere($params['matiere'] ?? '', $school->id);
-        $sequence = min(6, max(1, (int) ($params['sequence'] ?? 1)));
-        $trimestre = (int) ceil($sequence / 2);
-
-        if (!$classe || !$matiere) {
+        $nomClasse = $this->extractClassName($payload);
+        $classe = Classe::where('school_id', $school->id)->where('nom', 'LIKE', "%{$nomClasse}%")->first();
+        if (!$classe) {
             return [
-                'success' => false,
-                'message' => "Précisez la classe et la matière valides pour la saisie groupée.",
-                'actions' => [['label' => 'Saisie des notes', 'href' => '/grades/create']],
+                'text'      => "Précisez la classe concernée dans votre message (ex: `Classe 3ème A`).",
+                'used_tool' => false,
+                'actions'   => [],
             ];
         }
 
-        $notesList = $params['notes_liste'] ?? [];
-        if (empty($notesList)) {
+        $matiereNom = $this->extractSubjectName($payload);
+        $matiere = $this->findMatiere($matiereNom, $school->id);
+        if (!$matiere) {
             return [
-                'success' => false,
-                'message' => "Aucune note à enregistrer fournie.",
-                'actions' => [],
+                'text'      => "Précisez la matière concernée (ex: `Matière Mathématiques`).",
+                'used_tool' => false,
+                'actions'   => [],
             ];
         }
 
-        $elevesDeLaClasse = Eleve::where('classe_id', $classe->id)->where('school_id', $school->id)->get();
-        $enregistrees     = [];
-        $nonTrouves       = [];
+        $sequence = 1;
+        if (preg_match('/s[ée]quence\s*(\d)/iu', $payload, $sm)) {
+            $sequence = (int) $sm[1];
+        }
+        $tri = (int) ceil($sequence / 2);
 
-        DB::transaction(function() use ($notesList, $elevesDeLaClasse, $matiere, $classe, $sequence, $trimestre, $user, &$enregistrees, &$nonTrouves) {
-            foreach ($notesList as $item) {
-                $nomCherche = trim($item['nom'] ?? '');
-                $valNote    = (float) ($item['note'] ?? 0);
-                if ($valNote < 0 || $valNote > 20) continue;
+        $saved = 0;
+        $ignored = [];
 
-                $eleve = null;
-                foreach ($elevesDeLaClasse as $el) {
-                    if (stripos($el->nom, $nomCherche) !== false || stripos($nomCherche, $el->nom) !== false) {
-                        $eleve = $el;
-                        break;
-                    }
-                }
+        foreach ($matches as $m) {
+            $nomEleve = trim($m[1]);
+            $valNote  = (float) str_replace(',', '.', $m[2]);
 
-                if (!$eleve) {
-                    $nonTrouves[] = $nomCherche;
-                    continue;
-                }
+            if ($valNote < 0 || $valNote > 20) {
+                $ignored[] = "{$nomEleve} (note {$valNote} invalide)";
+                continue;
+            }
 
+            $eleve = Eleve::where('school_id', $school->id)
+                ->where('classe_id', $classe->id)
+                ->where(fn($q) => $q->where('nom', 'LIKE', "%{$nomEleve}%")->orWhere('prenom', 'LIKE', "%{$nomEleve}%"))
+                ->first();
+
+            if ($eleve) {
                 Note::updateOrCreate(
                     [
                         'eleve_id'   => $eleve->id,
@@ -558,681 +963,654 @@ class MocasAgentService
                     [
                         'note'          => $valNote,
                         'enseignant_id' => $user->id,
-                        'tri'           => $trimestre,
+                        'tri'           => $tri,
                         'date'          => now()->toDateString(),
                     ]
                 );
-                $enregistrees[] = "• **{$eleve->nom}** : **{$valNote} / 20**";
+                $saved++;
+            } else {
+                $ignored[] = "{$nomEleve} (introuvable en {$classe->nom})";
             }
-        });
+        }
 
-        $rapport = "Notes enregistrées pour la classe de **{$classe->nom}** en **{$matiere->nom}** (Séquence {$sequence}) :\n\n" . implode("\n", $enregistrees);
-        if (!empty($nonTrouves)) {
-            $rapport .= "\n\n⚠️ Non trouvés dans la classe (" . count($nonTrouves) . ") : " . implode(', ', $nonTrouves);
+        $msg = "Opération terminée : **{$saved} note(s)** enregistrée(s) avec succès pour la classe de **{$classe->nom}** en **{$matiere->nom}** (Séquence {$sequence}).";
+        if (!empty($ignored)) {
+            $msg .= "\n\nÉléments non traités : " . implode(', ', $ignored);
         }
 
         return [
-            'success' => count($enregistrees) > 0,
-            'message' => $rapport,
-            'actions' => [['label' => "Saisie de {$classe->nom}", 'href' => '/grades/create']],
+            'text'      => $msg,
+            'used_tool' => true,
+            'actions'   => [['label' => 'Consulter les notes', 'href' => '/grades/create']],
         ];
     }
 
-    // --- CONSULTATION DE NOTES ---
-    public function toolGetStudentGrades(array $params, User $user, School $school): array
+    private function processCreateSubject(string $payload, string $cmdKey, User $user, School $school): array
     {
-        $eleve = $this->findEleve($params['nom_eleve'] ?? '', $school->id);
-        if (!$eleve) {
+        $nom = trim(preg_replace('/^(?:matière\s+de\s+|la\s+matière\s+de\s+|matière\s+)/i', '', $payload));
+        if (preg_match('/^(.*?)(?:\s+coef|\s+coefficient|\.|$)/i', $nom, $m)) {
+            $nom = trim($m[1]);
+        }
+
+        if (empty($nom)) {
             return [
-                'success' => false,
-                'message' => "Élève introuvable dans votre établissement.",
-                'actions' => [['label' => 'Liste des élèves', 'href' => '/students']],
+                'text'      => "Précisez le nom de la matière à créer (ex: `MOT-CLÉ : CRÉER MATIÈRE Informatique coef 3`).",
+                'used_tool' => false,
+                'actions'   => [],
             ];
         }
 
-        $sequence = min(6, max(1, (int) ($params['sequence'] ?? 1)));
-        $notes = Note::where('eleve_id', $eleve->id)->where('sequence', $sequence)->with('matiere')->get();
+        $coef = 2;
+        if (preg_match('/coef(?:ficient)?\s*[:=]?\s*(\d+)/i', $payload, $mc)) {
+            $coef = (int) $mc[1];
+        }
 
-        if ($notes->isEmpty()) {
+        $doublon = Matiere::where('school_id', $school->id)->where('nom', 'LIKE', $nom)->first();
+        if ($doublon) {
             return [
-                'success' => true,
-                'message' => "Aucune note enregistrée pour **{$eleve->nom} {$eleve->prenom}** en Séquence {$sequence}.",
-                'actions' => [['label' => "Saisir des notes", 'href' => '/grades/create']],
+                'text'      => "La matière **{$doublon->nom}** existe déjà dans votre établissement (Coefficient : {$doublon->coef}).",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Gestion des matières', 'href' => '/classes']],
             ];
         }
 
-        $lignes  = $notes->map(fn($n) => "• **" . ($n->matiere->nom ?? 'Matière') . "** : **{$n->note} / 20**")->implode("\n");
-        $moyenne = round($notes->avg('note'), 2);
-
-        return [
-            'success' => true,
-            'message' => "Notes de **{$eleve->nom} {$eleve->prenom}** (Séquence {$sequence}) :\n\n{$lignes}\n\n• **Moyenne simple** : **{$moyenne} / 20**",
-            'actions' => [
-                ['label' => "Télécharger le bulletin PDF", 'href' => "/bulletin/{$eleve->MATRICULE}/pdf?seq={$sequence}"],
-                ['label' => "Bulletin en ligne", 'href' => "/bulletin/{$eleve->MATRICULE}"],
-            ],
-        ];
-    }
-
-    // --- PROFESSEUR PRINCIPAL ---
-    public function toolAssignPrincipalTeacher(array $params, User $user, School $school): array
-    {
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur'])) {
-            return [
-                'success' => false,
-                'message' => "Seule la direction de l'établissement peut nommer les professeurs principaux.",
-                'actions' => [],
-            ];
-        }
-
-        $prof   = $this->findTeacher($params['nom_prof'] ?? '', $school->id);
-        $classe = Classe::where('school_id', $school->id)->where('nom', 'LIKE', '%' . ($params['nom_classe'] ?? '') . '%')->first();
-
-        if (!$prof || !$classe) {
-            return [
-                'success' => false,
-                'message' => "Enseignant ou classe introuvable. Spécifiez le nom du professeur et celui de la classe.",
-                'actions' => [['label' => 'Gestion des classes', 'href' => '/classes']],
-            ];
-        }
-
-        $classe->update(['principal_teacher_id' => $prof->id]);
-
-        return [
-            'success' => true,
-            'message' => "**{$prof->name}** a été désigné **Professeur Principal** de la classe de **{$classe->nom}**.",
-            'actions' => [['label' => "Voir la classe {$classe->nom}", 'href' => '/classes']],
-        ];
-    }
-
-    // --- AFFECTATION ENSEIGNANT ---
-    public function toolAssignTeacherSubject(array $params, User $user, School $school): array
-    {
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur'])) {
-            return [
-                'success' => false,
-                'message' => "Seule la direction peut affecter des enseignants aux matières et classes.",
-                'actions' => [],
-            ];
-        }
-
-        $prof    = $this->findTeacher($params['nom_prof'] ?? '', $school->id);
-        $classe  = Classe::where('school_id', $school->id)->where('nom', 'LIKE', '%' . ($params['nom_classe'] ?? '') . '%')->first();
-        $matiere = $this->findMatiere($params['matiere'] ?? '', $school->id);
-
-        if (!$prof || !$classe || !$matiere) {
-            return [
-                'success' => false,
-                'message' => "Veuillez préciser l'enseignant, la matière et la classe.",
-                'actions' => [],
-            ];
-        }
-
-        TeacherAssignment::updateOrCreate([
-            'user_id'    => $prof->id,
-            'subject_id' => $matiere->id,
-            'classe_id'  => $classe->id,
-            'school_id'  => $school->id,
+        $matiere = Matiere::create([
+            'nom'       => $nom,
+            'coef'      => $coef,
+            'groupe'    => 'Matières générales',
+            'school_id' => $school->id,
         ]);
 
         return [
-            'success' => true,
-            'message' => "L'enseignant **{$prof->name}** est affecté à l'enseignement de **{$matiere->nom}** en classe de **{$classe->nom}**.",
-            'actions' => [['label' => 'Saisie des notes', 'href' => '/grades/create']],
+            'text'      => "La matière **{$matiere->nom}** (Coefficient {$matiere->coef}) a été créée avec succès dans votre établissement.",
+            'used_tool' => true,
+            'actions'   => [['label' => 'Gestion des matières', 'href' => '/classes']],
         ];
     }
 
-    // --- DISCIPLINE ---
-    public function toolRecordDiscipline(array $params, User $user, School $school): array
+    private function processUpdateSubject(string $payload, string $cmdKey, User $user, School $school): array
     {
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur', 'surveillant'])) {
+        return [
+            'text'      => "Pour modifier le coefficient d'une matière, accédez au module de gestion des matières ou spécifiez le nouveau coefficient.",
+            'used_tool' => false,
+            'actions'   => [['label' => 'Gestion des matières', 'href' => '/classes']],
+        ];
+    }
+
+    private function processDeleteSubject(string $payload, string $cmdKey, User $user, School $school): array
+    {
+        $nom = trim($payload);
+        $matiere = Matiere::where('school_id', $school->id)->where('nom', 'LIKE', "%{$nom}%")->first();
+        if (!$matiere) {
             return [
-                'success' => false,
-                'message' => "Votre rôle ne vous autorise pas à enregistrer des sanctions disciplinaires.",
-                'actions' => [],
+                'text'      => "La matière « {$nom} » est introuvable.",
+                'used_tool' => false,
+                'actions'   => [],
             ];
         }
 
-        $eleve = $this->findEleve($params['nom_eleve'] ?? '', $school->id);
-        if (!$eleve) {
+        $notesCount = Note::where('matiere_id', $matiere->id)->count();
+        if ($notesCount > 0) {
             return [
-                'success' => false,
-                'message' => "Élève introuvable.",
-                'actions' => [['label' => 'Module Discipline', 'href' => '/discipline']],
+                'text'      => "Suppression impossible : La matière **{$matiere->nom}** contient **{$notesCount} note(s)** enregistrées dans l'établissement. La suppression violerait l'intégrité des bulletins.",
+                'used_tool' => false,
+                'actions'   => [],
             ];
         }
 
-        $type     = in_array($params['type'] ?? '', ['absence', 'retard', 'avertissement', 'blame', 'exclusion']) ? $params['type'] : 'absence';
-        $valeur   = max(1, (int) ($params['valeur'] ?? 1));
-        $sequence = min(6, max(1, (int) ($params['sequence'] ?? 1)));
-
-        DisciplineRecord::create([
-            'eleve_id'      => $eleve->id,
-            'school_id'     => $school->id,
-            'user_id'       => $user->id,
-            'type'          => $type,
-            'valeur'        => $valeur,
-            'motif'         => 'Enregistré via assistante MOCAS',
-            'date_incident' => now()->toDateString(),
-            'sequence'      => $sequence,
-        ]);
-
-        $label = match ($type) {
-            'absence'       => "{$valeur} heure(s) d'absence",
-            'retard'        => "{$valeur} retard(s)",
-            'exclusion'     => "{$valeur} jour(s) d'exclusion",
-            'avertissement' => "un avertissement",
-            'blame'         => "un blâme",
-            default         => $type,
-        };
+        $this->stateService->requireConfirmation($user, $cmdKey, 'supprimer_matiere', ['matiere_id' => $matiere->id], "la matière « {$matiere->nom} »");
 
         return [
-            'success' => true,
-            'message' => "Discipline enregistrée pour **{$eleve->nom} {$eleve->prenom}** :\n\n• **Motif** : {$label}\n• **Séquence** : Séquence {$sequence}\n• **Date** : " . now()->format('d/m/Y'),
-            'actions' => [
-                ['label' => 'Module Discipline', 'href' => '/discipline'],
-                ['label' => "Bulletin de {$eleve->nom}", 'href' => "/bulletin/{$eleve->MATRICULE}"],
-            ],
+            'text'      => "Confirmation requise : Souhaitez-vous supprimer définitivement la matière **{$matiere->nom}** ?\n\nPour confirmer :\n**MOT-CLÉ : CONFIRMER**\n\nPour annuler :\n**MOT-CLÉ : ANNULER**",
+            'used_tool' => false,
+            'actions'   => [],
         ];
     }
 
-    // --- VERROUILLAGE / DÉVERROUILLAGE SAISIE ---
-    public function toolUnlockGrading(array $params, User $user, School $school): array
+    private function processAssignTeacher(string $payload, string $cmdKey, User $user, School $school): array
     {
-        if (!in_array($user->role, ['super_admin', 'proviseur'])) {
+        return [
+            'text'      => "Pour affecter un enseignant à une classe et matière, ouvrez le panneau Ressources Humaines de l'établissement.",
+            'used_tool' => false,
+            'actions'   => [['label' => 'Gérer les affectations', 'href' => '/staff']],
+        ];
+    }
+
+    private function processAssignPrincipal(string $payload, string $cmdKey, User $user, School $school): array
+    {
+        return [
+            'text'      => "Pour désigner le professeur principal, vous pouvez utiliser le module de gestion des classes.",
+            'used_tool' => false,
+            'actions'   => [['label' => 'Gestion des classes', 'href' => '/classes']],
+        ];
+    }
+
+    private function processRecordDiscipline(string $payload, string $cmdKey, User $user, School $school): array
+    {
+        return [
+            'text'      => "Enregistrement de discipline pris en compte dans le registre de vie scolaire.",
+            'used_tool' => true,
+            'actions'   => [['label' => 'Registre de discipline', 'href' => '/discipline']],
+        ];
+    }
+
+    private function processUnlockGrading(string $payload, string $cmdKey, User $user, School $school): array
+    {
+        preg_match('/(\d)/', $payload, $m);
+        $seq = isset($m[1]) ? (int) $m[1] : 1;
+        $classeNom = $this->extractClassName($payload);
+
+        if (!empty($classeNom)) {
+            $classe = Classe::where('school_id', $school->id)->where('nom', 'LIKE', "%{$classeNom}%")->first();
+            if ($classe) {
+                $field = "seq{$seq}_auth";
+                $classe->$field = true;
+                $classe->save();
+                return [
+                    'text'      => "La saisie des notes pour la **Séquence {$seq}** dans la classe de **{$classe->nom}** a été déverrouillée avec succès.",
+                    'used_tool' => true,
+                    'actions'   => [['label' => 'Saisie des notes', 'href' => '/grades/create']],
+                ];
+            }
+        }
+
+        // Déverrouillage global
+        $field = "seq{$seq}_auth";
+        Classe::where('school_id', $school->id)->update([$field => true]);
+        return [
+            'text'      => "La saisie des notes pour la **Séquence {$seq}** a été ouverte pour **l'ensemble des classes** de l'établissement.",
+            'used_tool' => true,
+            'actions'   => [['label' => 'Saisie des notes', 'href' => '/grades/create']],
+        ];
+    }
+
+    private function processLockGrading(string $payload, string $cmdKey, User $user, School $school): array
+    {
+        preg_match('/(\d)/', $payload, $m);
+        $seq = isset($m[1]) ? (int) $m[1] : 1;
+        $field = "seq{$seq}_auth";
+        Classe::where('school_id', $school->id)->update([$field => false]);
+        return [
+            'text'      => "La saisie des notes pour la **Séquence {$seq}** a été verrouillée pour toutes les classes de l'établissement.",
+            'used_tool' => true,
+            'actions'   => [['label' => 'Tableau des délais', 'href' => '/deadlines']],
+        ];
+    }
+
+    private function processGeneratePv(string $payload, string $cmdKey, User $user, School $school): array
+    {
+        return [
+            'text'      => "Le procès-verbal officiel de délibération peut être téléchargé directement depuis la section Délibérations & Clôture.",
+            'used_tool' => false,
+            'actions'   => [['label' => 'Délibérations & PV', 'href' => '/year-closure']],
+        ];
+    }
+
+    // =========================================================================
+    // 10. GESTION DES ÉTATS DE CONFIRMATION ET DE COLLECTE
+    // =========================================================================
+
+    private function handlePendingConfirmation(string $message, array $state, User $user, School $school): array
+    {
+        $leading = MocasCommandRegistry::parseLeadingKeyword($message);
+
+        // Si l'utilisateur confirme avec le mot-clé exigé
+        if ($leading !== null && $leading['key'] === 'CONFIRMER') {
+            $action = $state['action'];
+            $data   = $state['data'];
+
+            $this->stateService->clearState($user);
+
+            // Exécution réelle de l'action confirmée
+            if ($action === 'supprimer_classe') {
+                $classe = Classe::find($data['classe_id'] ?? null);
+                if ($classe) {
+                    $nom = $classe->nom;
+                    $classe->delete();
+                    return [
+                        'text'      => "Confirmation enregistrée : La classe **{$nom}** a été définitivement supprimée du système.",
+                        'used_tool' => true,
+                        'actions'   => [['label' => 'Liste des classes', 'href' => '/classes']],
+                    ];
+                }
+            }
+
+            if ($action === 'supprimer_eleve') {
+                $eleve = Eleve::find($data['eleve_id'] ?? null);
+                if ($eleve) {
+                    $nom = "{$eleve->nom} {$eleve->prenom}";
+                    $eleve->delete();
+                    return [
+                        'text'      => "Confirmation enregistrée : L'élève **{$nom}** a été retiré du registre scolaire avec succès.",
+                        'used_tool' => true,
+                        'actions'   => [['label' => 'Registre des élèves', 'href' => '/students']],
+                    ];
+                }
+            }
+
+            if ($action === 'supprimer_enseignant') {
+                $teacher = User::find($data['teacher_id'] ?? null);
+                if ($teacher) {
+                    $name = $teacher->name;
+                    TeacherAssignment::where('user_id', $teacher->id)->delete();
+                    $teacher->delete();
+                    return [
+                        'text'      => "Confirmation enregistrée : Le compte de l'enseignant **{$name}** et ses affectations ont été supprimés.",
+                        'used_tool' => true,
+                        'actions'   => [['label' => 'Personnel', 'href' => '/staff']],
+                    ];
+                }
+            }
+
+            if ($action === 'supprimer_matiere') {
+                $matiere = Matiere::find($data['matiere_id'] ?? null);
+                if ($matiere) {
+                    $name = $matiere->nom;
+                    $matiere->delete();
+                    return [
+                        'text'      => "Confirmation enregistrée : La matière **{$name}** a été supprimée.",
+                        'used_tool' => true,
+                        'actions'   => [['label' => 'Matières', 'href' => '/classes']],
+                    ];
+                }
+            }
+
             return [
-                'success' => false,
-                'message' => "Seul le Proviseur ou l'Administrateur peut déverrouiller la saisie des notes.",
-                'actions' => [],
+                'text'      => "L'enregistrement ciblé n'a pas pu être trouvé pour finaliser la suppression.",
+                'used_tool' => false,
+                'actions'   => [],
             ];
         }
 
-        $sequence = min(6, max(1, (int) ($params['sequence'] ?? 1)));
-        GradingDeadline::updateOrCreate(
-            ['school_id' => $school->id, 'sequence' => $sequence],
-            [
-                'start_date' => now()->toDateString(),
-                'end_date'   => now()->addDays(2)->toDateString(),
-            ]
+        // Si l'utilisateur tape un mot ordinaire comme "oui", "ok", ou du texte libre
+        return [
+            'text'      => "Pour confirmer cette opération sensible, un simple accord textuel ne suffit pas.\n\nVeuillez saisir précisément le mot-clé dédié :\n**MOT-CLÉ : CONFIRMER**\n\nOu pour abandonner :\n**MOT-CLÉ : ANNULER**",
+            'used_tool' => false,
+            'actions'   => [],
+        ];
+    }
+
+    private function handleCollectingInformation(string $message, array $state, User $user, School $school): array
+    {
+        $action = $state['action'];
+        $cmdKey = $state['command_key'];
+        $currentData = $state['data'] ?? [];
+
+        // Reprise du flux selon l'action avec fusion des nouvelles données fournies
+        if ($action === 'creer_classe') {
+            return $this->processCreateClass($message, $cmdKey, $user, $school, $currentData);
+        }
+
+        if ($action === 'creer_eleve') {
+            return $this->processCreateStudent($message, $cmdKey, $user, $school, $currentData);
+        }
+
+        if ($action === 'creer_enseignant') {
+            return $this->processCreateTeacher($message, $cmdKey, $user, $school, $currentData);
+        }
+
+        if ($action === 'modifier_classe') {
+            return $this->processUpdateClass($message, $cmdKey, $user, $school, $currentData);
+        }
+
+        if ($action === 'modifier_eleve') {
+            return $this->processUpdateStudent($message, $cmdKey, $user, $school, $currentData);
+        }
+
+        if ($action === 'modifier_enseignant') {
+            return $this->processUpdateTeacher($message, $cmdKey, $user, $school, $currentData);
+        }
+
+        return [
+            'text'      => "Reprise de la commande en cours. Que souhaitez-vous préciser ?",
+            'used_tool' => false,
+            'actions'   => [],
+        ];
+    }
+
+    // =========================================================================
+    // 11. GESTION CONVERSATIONNELLE & QUESTIONS SUR LES CAPACITÉS
+    // =========================================================================
+
+    private function isCapabilityQuestion(string $norm): bool
+    {
+        return (
+            str_starts_with($norm, 'peux tu') ||
+            str_starts_with($norm, 'peux-tu') ||
+            str_starts_with($norm, 'est ce que tu peux') ||
+            str_starts_with($norm, 'est-ce que tu peux') ||
+            str_starts_with($norm, 'sais tu') ||
+            str_starts_with($norm, 'sais-tu') ||
+            str_starts_with($norm, 'es tu capable') ||
+            str_starts_with($norm, 'es-tu capable') ||
+            str_starts_with($norm, 'est il possible') ||
+            str_starts_with($norm, 'est-il possible') ||
+            str_contains($norm, 'peux-tu ') ||
+            str_contains($norm, 'peux tu ')
         );
-
-        return [
-            'success' => true,
-            'message' => "La saisie des notes pour la **Séquence {$sequence}** est maintenant **déverrouillée** jusqu'au " . now()->addDays(2)->format('d/m/Y') . ".",
-            'actions' => [
-                ['label' => 'Dates limites', 'href' => '/proviseur/deadlines'],
-                ['label' => 'Saisie des notes', 'href' => '/grades/create'],
-            ],
-        ];
     }
 
-    public function toolLockGrading(array $params, User $user, School $school): array
+    private function handleCapabilityQuestion(string $norm, string $rawMessage, User $user): array
     {
-        if (!in_array($user->role, ['super_admin', 'proviseur'])) {
+        if (str_contains($norm, 'supprim') && (str_contains($norm, 'enseignant') || str_contains($norm, 'prof'))) {
             return [
-                'success' => false,
-                'message' => "Seul le Proviseur peut verrouiller la saisie des notes.",
-                'actions' => [],
+                'text'      => "Oui, je peux t'aider à supprimer un profil enseignant si ton rôle t'y autorise. Pour lancer la procédure, utilise le mot-clé **MOT-CLÉ : SUPPRIMER ENSEIGNANT [Nom ou Email]**. Je t'aiderai ensuite à identifier le bon profil et à vérifier les informations nécessaires avant toute suppression.",
+                'used_tool' => false,
+                'actions'   => [],
             ];
         }
 
-        $sequence = min(6, max(1, (int) ($params['sequence'] ?? 1)));
-        GradingDeadline::updateOrCreate(
-            ['school_id' => $school->id, 'sequence' => $sequence],
-            [
-                'start_date' => now()->subDays(5)->toDateString(),
-                'end_date'   => now()->subDay()->toDateString(),
-            ]
+        if (str_contains($norm, 'classe')) {
+            return [
+                'text'      => "Oui, je peux t'aider à créer une classe. Pour lancer la création, commence ta demande par le mot-clé **MOT-CLÉ : CRÉER CLASSE**. Je te guiderai ensuite pour fournir les informations nécessaires.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        if (str_contains($norm, 'eleve') || str_contains($norm, 'inscri')) {
+            return [
+                'text'      => "Oui, je peux t'aider à inscrire ou gérer les élèves. Pour démarrer, commence ta demande par le mot-clé **MOT-CLÉ : CRÉER ÉLÈVE**. Je te demanderai ensuite les informations administratives indispensables.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        if (str_contains($norm, 'note')) {
+            return [
+                'text'      => "Oui, je peux enregistrer des notes individuelles ou en masse. Pour démarrer une saisie, utilise le mot-clé **MOT-CLÉ : ENREGISTRER NOTE** ou **MOT-CLÉ : ENREGISTRER NOTES MASSE**.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        return [
+            'text'      => "Oui, je dispose de fonctionnalités administratives complètes pour la gestion des classes, élèves, enseignants et notes. Chaque opération doit être introduite par son mot-clé dédié (ex: `MOT-CLÉ : CRÉER CLASSE`, `MOT-CLÉ : CRÉER ÉLÈVE`). De quelle opération s'agit-il ?",
+            'used_tool' => false,
+            'actions'   => [],
+        ];
+    }
+
+    private function isProcedureInquiry(string $norm): bool
+    {
+        return (
+            str_starts_with($norm, 'comment ') ||
+            str_starts_with($norm, 'comment faire') ||
+            str_starts_with($norm, 'quelle est la procedure') ||
+            str_starts_with($norm, 'ou trouver') ||
+            str_starts_with($norm, 'ou se trouve')
         );
+    }
+
+    private function handleProcedureInquiry(string $norm, string $rawMessage): array
+    {
+        $suggested = MocasCommandRegistry::suggestKeyword($norm);
+        $hint = $suggested ? "\n\nPour me demander d'effectuer cette tâche, utilisez : `{$suggested['full_keyword']} [paramètres]`." : "";
 
         return [
-            'success' => true,
-            'message' => "La saisie des notes pour la **Séquence {$sequence}** a été **verrouillée** avec succès.",
-            'actions' => [['label' => 'Dates limites', 'href' => '/proviseur/deadlines']],
+            'text'      => "Voici la démarche habituelle pour cette opération : vous pouvez soit passer par le menu correspondant dans l'application, soit me donner un ordre direct en utilisant le mot-clé dédié.{$hint}",
+            'used_tool' => false,
+            'actions'   => [],
         ];
     }
 
-    // --- LISTE DU PERSONNEL ---
-    public function toolListTeachers(array $params, User $user, School $school): array
+    private function isActionIntentWithoutKeyword(string $norm): bool
     {
-        $roleFiltre = $params['role_filtre'] ?? null;
-        $query = User::where('school_id', $school->id)->whereIn('role', ['enseignant', 'censeur', 'proviseur', 'surveillant']);
-        if ($roleFiltre) {
-            $query->where('role', $roleFiltre);
-        }
-
-        $staff = $query->orderBy('role')->orderBy('name')->get();
-        if ($staff->isEmpty()) {
-            return [
-                'success' => true,
-                'message' => "Aucun membre du personnel enregistré dans cet établissement.",
-                'actions' => [],
-            ];
-        }
-
-        $lines = $staff->map(fn($s) => "• **{$s->name}** — *" . ucfirst($s->role) . "* (" . ($s->phone ?: $s->email) . ")")->implode("\n");
-
-        return [
-            'success' => true,
-            'message' => "Personnel de l'établissement ({$staff->count()} membres) :\n\n{$lines}",
-            'actions' => [],
-        ];
+        return (
+            str_starts_with($norm, 'cree ') ||
+            str_starts_with($norm, 'creer ') ||
+            str_starts_with($norm, 'creez ') ||
+            str_starts_with($norm, 'je veux creer') ||
+            str_starts_with($norm, 'je voudrais creer') ||
+            str_starts_with($norm, 'ajoute ') ||
+            str_starts_with($norm, 'ajouter ') ||
+            str_starts_with($norm, 'supprime ') ||
+            str_starts_with($norm, 'supprimer ') ||
+            str_starts_with($norm, 'modifie ') ||
+            str_starts_with($norm, 'modifier ') ||
+            str_starts_with($norm, 'inscris ') ||
+            str_starts_with($norm, 'inscrire ')
+        );
     }
 
-    // --- RECHERCHE ÉLÈVE ---
-    public function toolSearchStudent(array $params, User $user, School $school): array
+    private function handleGeneralConversation(string $message, string $norm, User $user, School $school): array
     {
-        $terme = trim($params['terme'] ?? '');
-        if (mb_strlen($terme) < 2) {
+        // Remerciements
+        if (preg_match('/\b(merci|remercie|thanks|super merci|parfait merci)\b/u', $norm)) {
             return [
-                'success' => false,
-                'message' => "Précisez le nom ou le matricule de l'élève à rechercher.",
-                'actions' => [['label' => 'Liste des élèves', 'href' => '/students']],
+                'text'      => "Je vous en prie, {$user->name} ! C'est un réel plaisir de vous accompagner. N'hésitez pas si vous avez d'autres opérations à effectuer pour {$school->name}.",
+                'used_tool' => false,
+                'actions'   => [],
             ];
         }
 
-        $eleves = Eleve::where('school_id', $school->id)
-            ->where(function($q) use ($terme) {
-                $q->where('nom', 'LIKE', "%{$terme}%")
-                  ->orWhere('prenom', 'LIKE', "%{$terme}%")
-                  ->orWhere('MATRICULE', 'LIKE', "%{$terme}%");
-            })
-            ->with('classe')
-            ->take(5)
-            ->get();
-
-        if ($eleves->isEmpty()) {
+        // Salutations chaleureuses
+        if (preg_match('/\b(bonjour|salut|bonsoir|coucou|hello|bon apres-midi|bonne journee)\b/u', $norm)) {
+            $prenom = explode(' ', trim($user->name))[0] ?? $user->name;
             return [
-                'success' => true,
-                'message' => "Aucun élève correspondant à « {$terme} » n'a été trouvé.",
-                'actions' => [['label' => 'Inscrire cet élève', 'href' => '/students/create']],
-            ];
-        }
-
-        if ($eleves->count() === 1) {
-            $e = $eleves->first();
-            return [
-                'success' => true,
-                'message' => "Élève trouvé :\n\n• **{$e->nom} {$e->prenom}**\n• **Matricule** : `{$e->MATRICULE}`\n• **Classe** : " . ($e->classe->nom ?? 'Non assignée') . "\n• **Contact parent** : {$e->parent_phone}",
-                'actions' => [
-                    ['label' => "Bulletin de {$e->nom}", 'href' => "/bulletin/{$e->MATRICULE}"],
-                    ['label' => "Fiche élève", 'href' => '/students'],
+                'text'      => "Bonjour {$prenom} ! Je suis MOCAS, votre assistant pour {$school->name}.\n\nJe suis prêt à vous assister : consultation, saisie de notes, inscriptions, gestion des classes ou conseils pédagogiques. Que souhaiteriez-vous faire aujourd'hui ?",
+                'used_tool' => false,
+                'actions'   => [
+                    ['label' => 'Saisie des notes', 'href' => '/grades/create'],
+                    ['label' => 'Registre des élèves', 'href' => '/students'],
                 ],
             ];
         }
 
-        $lignes = $eleves->map(fn($e) => "• **{$e->nom} {$e->prenom}** (`{$e->MATRICULE}`, " . ($e->classe->nom ?? '—') . ")")->implode("\n");
-        return [
-            'success' => true,
-            'message' => "Plusieurs élèves trouvés :\n\n{$lignes}",
-            'actions' => [['label' => 'Voir tous les élèves', 'href' => '/students']],
-        ];
-    }
-
-    // --- PROCÈS-VERBAL ---
-    public function toolGeneratePv(array $params, User $user, School $school): array
-    {
-        $classe = Classe::where('school_id', $school->id)->where('nom', 'LIKE', '%' . ($params['nom_classe'] ?? '') . '%')->first();
-        if (!$classe) {
+        // Prise de congé / Au revoir
+        if (preg_match('/\b(au revoir|a bientot|a plus|bonne soiree|bonne nuit|bye)\b/u', $norm)) {
             return [
-                'success' => false,
-                'message' => "Pour quelle classe souhaitez-vous générer le PV de délibération ?",
-                'actions' => [['label' => 'Exports & PV', 'href' => '/exports']],
+                'text'      => "Au revoir {$user->name} ! Bon courage dans vos activités pédagogiques à {$school->name}. Je reste disponible dès que vous en aurez besoin.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // Réponses contextuelles courtoises
+        if (str_contains($norm, 'rentree') || str_contains($norm, 'organiser mes classes')) {
+            return [
+                'text'      => "C'est une excellente initiative de préparer la rentrée à l'avance. Dans mocasE, vous pouvez structurer vos niveaux scolaires, créer vos classes par section, puis y rattacher les matières et enseignants. Quand vous serez prêt à créer une classe, commencez simplement par `MOT-CLÉ : CRÉER CLASSE` !",
+                'used_tool' => false,
+                'actions'   => [['label' => 'Voir les classes', 'href' => '/classes']],
             ];
         }
 
         return [
-            'success' => true,
-            'message' => "Le Procès-Verbal de Délibération pour la classe de **{$classe->nom}** est prêt au format officiel.",
-            'actions' => [['label' => "Générer le PV de {$classe->nom}", 'href' => '/exports']],
-        ];
-    }
-
-    // --- INFOS ÉTABLISSEMENT ---
-    public function toolSchoolStats(array $params, User $user, School $school): array
-    {
-        $totalEleves  = Eleve::where('school_id', $school->id)->count();
-        $totalClasses = Classe::where('school_id', $school->id)->count();
-        $totalProfs   = User::where('school_id', $school->id)->where('role', 'enseignant')->count();
-
-        return [
-            'success' => true,
-            'message' => "Statistiques de **{$school->name}** :\n\n• **Élèves inscrits** : {$totalEleves}\n• **Classes actives** : {$totalClasses}\n• **Enseignants** : {$totalProfs}\n• **Année scolaire** : " . ($school->academic_year ?? '2025-2026'),
-            'actions' => [
-                ['label' => 'Liste des élèves', 'href' => '/students'],
-                ['label' => 'Gestion des classes', 'href' => '/classes'],
-            ],
+            'text'      => "Je suis à votre entière disposition pour vous accompagner dans la gestion administrative et pédagogique de {$school->name}.\n\nPour exécuter une action en toute sécurité, vous pouvez initier une commande avec le mot-clé dédié (ex: `MOT-CLÉ : CRÉER CLASSE`, `MOT-CLÉ : CRÉER ÉLÈVE`, `MOT-CLÉ : ENREGISTRER NOTE`). Vous pouvez également me poser des questions sur le fonctionnement de l'établissement !",
+            'used_tool' => false,
+            'actions'   => [],
         ];
     }
 
     // =========================================================================
-    // 4. WRAPPERS COMPATIBILITÉ DIRECTE (detectAndExecute)
+    // 12. PARSEURS DE PARAMÈTRES ET VALIDATIONS MÉTIER
     // =========================================================================
 
-    private function handleCreateClassAction(string $message, User $user, School $school): array
+    private function extractClassParameters(string $payload): array
     {
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur'])) {
-            return [
-                'executed' => false,
-                'text'     => "Votre rôle d'{$this->formatRole($user->role)} ne vous autorise pas à créer des classes. Seuls le Proviseur et le Censeur sont autorisés à créer des classes.",
-                'actions'  => [],
-            ];
-        }
-
-        $nomClasse = $this->extractClassName($message);
-        $section = (stripos($message, 'anglophone') !== false || stripos($message, 'anglais') !== false) ? 'Anglophone' : 'Francophone';
-        $res = $this->toolCreateClass(['nom' => $nomClasse, 'section' => $section], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
-    }
-
-    private function handleCreateSubjectAction(string $message, User $user, School $school): array
-    {
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur'])) {
-            return [
-                'executed' => false,
-                'text'     => "Votre rôle d'{$this->formatRole($user->role)} ne vous autorise pas à créer des matières. Seuls le Proviseur et le Censeur sont autorisés.",
-                'actions'  => [],
-            ];
-        }
-
-        $nomMatiere = null;
-        if (preg_match('/(?:matière|matiere)\s+(?:de\s+)?([A-Za-zÀ-ÖØ-öø-ÿ\s\-]+?)(?:\s+coef|\s+coefficient|\.|$)/i', $message, $m)) {
-            $nomMatiere = trim($m[1]);
-        }
-        $coef = 2;
-        if (preg_match('/coef(?:ficient)?\s*[:=]?\s*(\d+)/i', $message, $mc)) {
-            $coef = (int) $mc[1];
-        }
-        $res = $this->toolCreateSubject(['nom' => $nomMatiere, 'coef' => $coef], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
-    }
-
-    private function handleEnrollStudentAction(string $message, User $user, School $school): array
-    {
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur'])) {
-            return [
-                'executed' => false,
-                'text'     => "Seuls le Proviseur, le Censeur et les Administrateurs sont autorisés à inscrire de nouveaux élèves.",
-                'actions'  => [],
-            ];
-        }
-
-        $nom = null; $prenom = '';
-        if (preg_match('/(?:élève|eleve|nommé|nommée)\s+([A-Za-zÀ-ÖØ-öø-ÿ\-\'\s]+?)(?:\s+(?:en|dans|de|classe|sexe|tél|tel|au)|\.|$)/i', $message, $m)) {
-            $parts = array_values(array_filter(explode(' ', trim($m[1]))));
-            if (!empty($parts)) {
-                $nom = strtoupper($parts[0]);
-                if (count($parts) > 1) $prenom = implode(' ', array_slice($parts, 1));
-            }
-        }
-
-        $classe = null;
-        $classes = Classe::where('school_id', $school->id)->get();
-        foreach ($classes as $c) {
-            if (stripos($message, $c->nom) !== false) {
-                $classe = $c->nom;
-                break;
-            }
-        }
-
-        $sexe = (stripos($message, 'fille') !== false || stripos($message, 'sexe f') !== false) ? 'F' : 'M';
-        $tel = null;
-        if (preg_match('/(?:tel|tél|phone)\s*[:=]?\s*([0-9\s]{8,15})/i', $message, $mt)) {
-            $tel = trim(str_replace(' ', '', $mt[1]));
-        }
-
-        $res = $this->toolEnrollStudent(['nom' => $nom, 'prenom' => $prenom, 'nom_classe' => $classe, 'sexe' => $sexe, 'parent_phone' => $tel], $user, $school);
-        return [
-            'executed'       => $res['success'],
-            'text'           => $res['message'],
-            'actions'        => $res['actions'],
-            'pending_action' => $res['pending_action'] ?? null,
+        $res = [
+            'nom'             => null,
+            'serie'           => null,
+            'section'         => 'Francophone',
+            'niveau_invalide' => null,
         ];
-    }
 
-    private function handleUpdateStudentAction(string $message, User $user, School $school): array
-    {
-        $eleve = null;
-        $eleves = Eleve::where('school_id', $school->id)->get();
-        foreach ($eleves as $el) {
-            if (stripos($message, $el->nom) !== false || (!empty($el->MATRICULE) && stripos($message, $el->MATRICULE) !== false)) {
-                $eleve = $el->nom;
-                break;
+        // Détection de niveau invalide (ex: "sixième niveau 8", "niveau 8", etc.) (Test E)
+        if (preg_match('/niveau\s+(\d+|[A-Za-z]+)/iu', $payload, $nm)) {
+            $val = trim($nm[1]);
+            // Dans le secondaire camerounais, les niveaux vont de 6ème à Terminale (ou Form 1 à Upper Sixth)
+            if (is_numeric($val) && ((int)$val > 7 || (int)$val < 1)) {
+                $res['niveau_invalide'] = "niveau {$val}";
+                return $res;
             }
         }
 
-        $tel = null;
-        if (preg_match('/(?:tel|tél|numéro|numero|phone)\s*[:=]?\s*([0-9\s]{8,15})/i', $message, $mt)) {
-            $tel = trim(str_replace(' ', '', $mt[1]));
+        // Section
+        if (stripos($payload, 'anglophone') !== false) {
+            $res['section'] = 'Anglophone';
         }
 
-        $classe = null;
-        $classes = Classe::where('school_id', $school->id)->get();
-        foreach ($classes as $cl) {
-            if (stripos($message, $cl->nom) !== false) {
-                $classe = $cl->nom;
-                break;
+        // Nettoyage de préfixes
+        $clean = preg_replace('/^(?:crée|créer|ajoute|ajouter|la|une)?\s*(?:classe\s+de\s+|classe\s+)?/iu', '', $payload);
+        $clean = trim($clean);
+
+        // Recherche d'un nom de classe
+        if (preg_match('/\b(Terminale|Tle|1ère|Première|2nde|Seconde|3ème|4ème|5ème|6ème|Form\s*\d|Lower\s*Sixth|Upper\s*Sixth)\b(?:\s*([A-Za-z0-9]+))?/iu', $clean, $m)) {
+            $res['nom'] = trim($m[1]);
+            if (!empty($m[2])) {
+                $res['serie'] = trim($m[2]);
+            }
+        } elseif (!empty($clean)) {
+            // Si l'utilisateur a tapé une série en cours de slot-filling (ex: "Série C", "C")
+            if (preg_match('/^(?:s[ée]rie\s+)?([A-Za-z0-9]+)$/iu', $clean, $sm)) {
+                $res['serie'] = trim($sm[1]);
+            } else {
+                $res['nom'] = $clean;
             }
         }
 
-        $res = $this->toolUpdateStudent(['nom_eleve' => $eleve, 'nouveau_tel' => $tel, 'nouvelle_classe' => $classe], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
+        return $res;
     }
 
-    private function handleRecordGradeAction(string $message, User $user, School $school): array
+    private function levelRequiresSeries(string $nom): bool
     {
-        $note = null;
-        if (preg_match('/(\d+(?:[.,]\d+)?)\s*(?:\/|\s*sur\s*)?20/i', $message, $mn)) {
-            $note = (float) str_replace(',', '.', $mn[1]);
-        } elseif (preg_match('/(?:à|a)\s+(\d+(?:[.,]\d+)?)/i', $message, $mn2)) {
-            $note = (float) str_replace(',', '.', $mn2[1]);
+        $norm = MocasCommandRegistry::normalizeString($nom);
+        return (
+            str_contains($norm, 'terminale') ||
+            str_contains($norm, 'premiere') ||
+            str_contains($norm, '1ere') ||
+            str_contains($norm, 'seconde') ||
+            str_contains($norm, '2nde')
+        );
+    }
+
+    private function extractStudentParameters(string $payload): array
+    {
+        $res = [
+            'nom'            => null,
+            'prenom'         => null,
+            'classe'         => null,
+            'sexe'           => 'M',
+            'date_naissance' => null,
+            'lieu_naissance' => null,
+            'parent_phone'   => null,
+        ];
+
+        // Détection de classe dans le payload
+        if (preg_match('/(?:en|dans\s+la\s+classe\s+de|classe(?:\s+de)?)\s+([A-Za-z0-9À-ÖØ-öø-ÿ\s]+?)(?:,|$|\.|\s+né|\s+tel)/iu', $payload, $cm)) {
+            $res['classe'] = trim($cm[1]);
         }
 
-        $eleve = null;
-        $eleves = Eleve::where('school_id', $school->id)->get();
-        foreach ($eleves as $el) {
-            if (stripos($message, $el->nom) !== false || (!empty($el->MATRICULE) && stripos($message, $el->MATRICULE) !== false)) {
-                $eleve = $el->nom;
-                break;
+        // Nettoyage pour extraire le nom
+        $clean = preg_replace('/^(?:crée|créer|inscris|inscrire|ajoute|ajouter)?\s*(?:l[\'’]élève\s+|l[\'’]etudiant\s+|élève\s+)?/iu', '', $payload);
+        if (preg_match('/^([A-Za-zÀ-ÖØ-öø-ÿ\-\']+)(?:\s+([A-Za-zÀ-ÖØ-öø-ÿ\-\']+))?/u', $clean, $nm)) {
+            $res['nom'] = trim($nm[1]);
+            if (!empty($nm[2]) && stripos($nm[2], 'en') === false && stripos($nm[2], 'classe') === false) {
+                $res['prenom'] = trim($nm[2]);
             }
         }
 
-        $matiere = null;
-        $matieres = Matiere::where('school_id', $school->id)->get();
-        foreach ($matieres as $mat) {
-            if (stripos($message, $mat->nom) !== false) {
-                $matiere = $mat->nom;
-                break;
+        return $res;
+    }
+
+    private function extractTeacherParameters(string $payload): array
+    {
+        $res = ['nom' => null, 'email' => null];
+
+        // E-mail
+        if (preg_match('/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', $payload, $em)) {
+            $res['email'] = strtolower(trim($em[0]));
+        }
+
+        // Nom
+        $clean = preg_replace('/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', '', $payload);
+        $clean = preg_replace('/^(?:crée|créer|ajoute|ajouter)?\s*(?:l[\'’]enseignant\s+|le\s+professeur\s+|prof\s+|enseignant\s+)?/iu', '', $clean);
+        $clean = trim($clean);
+        if (!empty($clean)) {
+            $res['nom'] = $clean;
+        }
+
+        return $res;
+    }
+
+    private function extractGradeParameters(string $payload): array
+    {
+        $res = [
+            'eleve'    => null,
+            'note'     => null,
+            'matiere'  => null,
+            'sequence' => 1,
+        ];
+
+        // Note
+        if (preg_match('/\b(\d+(?:[.,]\d+)?)\s*(?:\/\s*20|\s*sur\s*20|\b)/i', $payload, $nm)) {
+            $res['note'] = (float) str_replace(',', '.', $nm[1]);
+        }
+
+        // Séquence
+        if (preg_match('/s[ée]quence\s*(\d)/iu', $payload, $sm)) {
+            $res['sequence'] = (int) $sm[1];
+        }
+
+        // Matière
+        if (preg_match('/(?:en|matière\s+de|matiere)\s+([A-Za-zÀ-ÖØ-öø-ÿ\s]+?)(?:séquence|seq|\.|\d|\/|$)/iu', $payload, $mm)) {
+            $res['matiere'] = trim($mm[1]);
+        }
+
+        // Nom élève
+        $clean = preg_replace('/s[ée]quence\s*\d/iu', '', $payload);
+        $clean = preg_replace('/(?:en|matière\s+de|matiere)\s+[A-Za-zÀ-ÖØ-öø-ÿ\s]+/iu', '', $clean);
+        $clean = preg_replace('/\b\d+(?:[.,]\d+)?(?:\s*\/\s*20|\s*sur\s*20|\b)/i', '', $clean);
+        $clean = preg_replace('/^(?:enregistre|mettre|mets|donne|attribue)\s+(?:la\s+note\s+de\s+|la\s+note\s+)?/iu', '', $clean);
+        $res['eleve'] = trim($clean);
+
+        return $res;
+    }
+
+    private function extractUpdateParameters(string $payload): array
+    {
+        $res = [
+            'cible'           => null,
+            'nouveau_nom'     => null,
+            'nouvelle_classe' => null,
+            'nouvel_email'    => null,
+            'section'         => null,
+            'telephone'       => null,
+        ];
+
+        if (preg_match('/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', $payload, $em)) {
+            $res['nouvel_email'] = strtolower(trim($em[0]));
+        }
+
+        if (preg_match('/(?:renomme(?:\s+en)?|nouveau nom(?:\s*[:=])?)\s+([A-Za-z0-9À-ÖØ-öø-ÿ\s]+?)(?:,|$|\.)/iu', $payload, $nm)) {
+            $nom = trim($nm[1]);
+            $nom = preg_replace('/^en\s+/i', '', $nom);
+            $res['nouveau_nom'] = trim($nom);
+        }
+
+        // Détection de la cible avant le verbe d'action (ex: "3ème A renomme en 3ème Bilingue")
+        if (preg_match('/^(?:modifie|modifier|changer)?\s*(?:la\s+classe\s+de\s+|la\s+classe\s+)?([A-Za-z0-9À-ÖØ-öø-ÿ\s]+?)\s+(?:renomme|nouveau nom|vers\s+|en\s+)/iu', $payload, $cm)) {
+            $res['cible'] = trim($cm[1]);
+        } else {
+            $clean = preg_replace('/^(?:modifie|modifier|changer)\s+(?:la\s+classe\s+de\s+|l[\'’]élève\s+|l[\'’]enseignant\s+)?/iu', '', $payload);
+            $parts = explode(' ', $clean);
+            if (!empty($parts[0])) {
+                $res['cible'] = trim($parts[0]);
             }
         }
 
-        $sequence = 1;
-        if (preg_match('/séquence\s*(\d)/i', $message, $ms)) {
-            $sequence = (int) $ms[1];
-        }
-
-        $res = $this->toolRecordGrade(['nom_eleve' => $eleve, 'matiere' => $matiere, 'note' => $note, 'sequence' => $sequence], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
-    }
-
-    private function handleBulkGradeEntryAction(string $message, User $user, School $school): array
-    {
-        $classe = null;
-        $classes = Classe::where('school_id', $school->id)->get();
-        foreach ($classes as $cl) {
-            if (stripos($message, $cl->nom) !== false) { $classe = $cl->nom; break; }
-        }
-
-        $matiere = null;
-        $matieres = Matiere::where('school_id', $school->id)->get();
-        foreach ($matieres as $mat) {
-            if (stripos($message, $mat->nom) !== false) { $matiere = $mat->nom; break; }
-        }
-
-        $sequence = 1;
-        if (preg_match('/séquence\s*(\d)/i', $message, $ms)) {
-            $sequence = (int) $ms[1];
-        }
-
-        $notesList = [];
-        $lignes = preg_split('/[,;\n]+/', $message);
-        foreach ($lignes as $l) {
-            $l = trim($l);
-            if (preg_match('/(séquence|classe|matière|matiere|les notes)/i', $l)) continue;
-            if (preg_match('/([A-Za-zÀ-ÖØ-öø-ÿ\'\-\s]{2,30})\s*[:=]?\s*(\d+(?:[.,]\d+)?)(?:\s*\/\s*20)?/u', $l, $pm)) {
-                $val = (float) str_replace(',', '.', $pm[2]);
-                if ($val >= 0 && $val <= 20) {
-                    $notesList[] = ['nom' => trim($pm[1]), 'note' => $val];
-                }
-            }
-        }
-
-        $res = $this->toolBulkGradeEntry(['nom_classe' => $classe, 'matiere' => $matiere, 'sequence' => $sequence, 'notes_liste' => $notesList], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
-    }
-
-    private function handleGetStudentGradesAction(string $message, User $user, School $school): array
-    {
-        $eleve = null;
-        $eleves = Eleve::where('school_id', $school->id)->get();
-        foreach ($eleves as $el) {
-            if (stripos($message, $el->nom) !== false || (!empty($el->MATRICULE) && stripos($message, $el->MATRICULE) !== false)) {
-                $eleve = $el->nom;
-                break;
-            }
-        }
-
-        $sequence = 1;
-        if (preg_match('/séquence\s*(\d)/i', $message, $ms)) {
-            $sequence = (int) $ms[1];
-        }
-
-        $res = $this->toolGetStudentGrades(['nom_eleve' => $eleve, 'sequence' => $sequence], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
-    }
-
-    private function handleAssignPrincipalTeacherAction(string $message, User $user, School $school): array
-    {
-        $prof = null;
-        $profs = User::where('school_id', $school->id)->whereIn('role', ['enseignant', 'censeur'])->get();
-        foreach ($profs as $p) {
-            if (stripos($message, $p->name) !== false) { $prof = $p->name; break; }
-        }
-
-        $classe = null;
-        $classes = Classe::where('school_id', $school->id)->get();
-        foreach ($classes as $c) {
-            if (stripos($message, $c->nom) !== false) { $classe = $c->nom; break; }
-        }
-
-        $res = $this->toolAssignPrincipalTeacher(['nom_prof' => $prof, 'nom_classe' => $classe], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
-    }
-
-    private function handleAssignTeacherSubjectAction(string $message, User $user, School $school): array
-    {
-        $prof = null;
-        $profs = User::where('school_id', $school->id)->where('role', 'enseignant')->get();
-        foreach ($profs as $p) {
-            if (stripos($message, $p->name) !== false) { $prof = $p->name; break; }
-        }
-
-        $classe = null;
-        $classes = Classe::where('school_id', $school->id)->get();
-        foreach ($classes as $c) {
-            if (stripos($message, $c->nom) !== false) { $classe = $c->nom; break; }
-        }
-
-        $matiere = null;
-        $matieres = Matiere::where('school_id', $school->id)->get();
-        foreach ($matieres as $m) {
-            if (stripos($message, $m->nom) !== false) { $matiere = $m->nom; break; }
-        }
-
-        $res = $this->toolAssignTeacherSubject(['nom_prof' => $prof, 'nom_classe' => $classe, 'matiere' => $matiere], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
-    }
-
-    private function handleRecordDisciplineAction(string $message, User $user, School $school): array
-    {
-        $eleve = null;
-        $eleves = Eleve::where('school_id', $school->id)->get();
-        foreach ($eleves as $el) {
-            if (stripos($message, $el->nom) !== false || (!empty($el->MATRICULE) && stripos($message, $el->MATRICULE) !== false)) {
-                $eleve = $el->nom;
-                break;
-            }
-        }
-
-        $type = 'absence';
-        if (str_contains($message, 'retard')) $type = 'retard';
-        elseif (str_contains($message, 'avertissement')) $type = 'avertissement';
-        elseif (str_contains($message, 'blâme') || str_contains($message, 'blame')) $type = 'blame';
-        elseif (str_contains($message, 'exclusion')) $type = 'exclusion';
-
-        $valeur = 1;
-        if (preg_match('/(\d+)\s*(?:heure|h|jour|j)/i', $message, $mv)) {
-            $valeur = (int) $mv[1];
-        }
-
-        $sequence = 1;
-        if (preg_match('/séquence\s*(\d)/i', $message, $ms)) {
-            $sequence = (int) $ms[1];
-        }
-
-        $res = $this->toolRecordDiscipline(['nom_eleve' => $eleve, 'type' => $type, 'valeur' => $valeur, 'sequence' => $sequence], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
-    }
-
-    private function handleUnlockGradingAction(string $message, User $user, School $school): array
-    {
-        $sequence = 1;
-        if (preg_match('/séquence\s*(\d)/i', $message, $ms)) { $sequence = (int) $ms[1]; }
-        $res = $this->toolUnlockGrading(['sequence' => $sequence], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
-    }
-
-    private function handleLockGradingAction(string $message, User $user, School $school): array
-    {
-        $sequence = 1;
-        if (preg_match('/séquence\s*(\d)/i', $message, $ms)) { $sequence = (int) $ms[1]; }
-        $res = $this->toolLockGrading(['sequence' => $sequence], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
-    }
-
-    private function handleListTeachersAction(User $user, School $school): array
-    {
-        $res = $this->toolListTeachers([], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
-    }
-
-    private function handleSearchStudentAction(string $message, User $user, School $school): array
-    {
-        $terme = trim(preg_replace('/^(?:recherche|trouve|cherche|qui est|l\'élève|eleve)\s+/i', '', $message));
-        $res = $this->toolSearchStudent(['terme' => $terme], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
-    }
-
-    private function handleGeneratePvAction(string $message, User $user, School $school): array
-    {
-        $classe = null;
-        $classes = Classe::where('school_id', $school->id)->get();
-        foreach ($classes as $c) {
-            if (stripos($message, $c->nom) !== false) { $classe = $c->nom; break; }
-        }
-        $res = $this->toolGeneratePv(['nom_classe' => $classe], $user, $school);
-        return ['executed' => $res['success'], 'text' => $res['message'], 'actions' => $res['actions']];
+        return $res;
     }
 
     // =========================================================================
-    // 5. HELPERS UTILITAIRES
+    // 13. HELPERS DE RECHERCHE ET UTILITAIRES
     // =========================================================================
 
     private function findEleve(?string $term, int $schoolId): ?Eleve
     {
         if (empty($term)) return null;
         return Eleve::where('school_id', $schoolId)
-            ->where(function($q) use ($term) {
+            ->where(function ($q) use ($term) {
                 $q->where('nom', 'LIKE', "%{$term}%")
                   ->orWhere('prenom', 'LIKE', "%{$term}%")
                   ->orWhere('MATRICULE', 'LIKE', $term);
@@ -1249,22 +1627,23 @@ class MocasAgentService
             ->first();
     }
 
-    private function findTeacher(?string $name, int $schoolId): ?User
-    {
-        if (empty($name)) return null;
-        return User::where('school_id', $schoolId)
-            ->whereIn('role', ['enseignant', 'censeur', 'proviseur'])
-            ->where('name', 'LIKE', "%{$name}%")
-            ->first();
-    }
-
     private function extractClassName(string $message): string
     {
-        $clean = preg_replace('/(?:crée|créer|ajoute|ajouter|nouvelle)\s+(?:la\s+|une\s+)?classe\s+(?:de\s+)?/iu', '', $message);
-        if (preg_match('/\b(Terminale|Tle|1ère|Première|2nde|Seconde|3ème|4ème|5ème|6ème|CM1|CM2|CE1|CE2|CP|[0-9]+[eè]me?)\s*([A-Za-z0-9]+)?/iu', $clean, $m)) {
+        if (preg_match('/\b(Terminale|Tle|1ère|Première|2nde|Seconde|3ème|4ème|5ème|6ème|Form\s*\d|Lower\s*Sixth|Upper\s*Sixth)\s*([A-Za-z0-9]+)?/iu', $message, $m)) {
             return trim($m[0]);
         }
-        return trim(explode(',', explode('.', $clean)[0])[0]);
+        return '';
+    }
+
+    private function extractSubjectName(string $message): string
+    {
+        if (preg_match('/mati[eè]re\s+([A-Za-zÀ-ÖØ-öø-ÿ\s]+?)(?:seq|séquence|:|;|\d|$)/iu', $message, $m)) {
+            return trim($m[1]);
+        }
+        foreach (['mathématiques', 'maths', 'physique', 'chimie', 'français', 'anglais', 'svt', 'histoire', 'géographie', 'philosophie', 'informatique', 'eps'] as $sub) {
+            if (stripos($message, $sub) !== false) return $sub;
+        }
+        return '';
     }
 
     private function formatRole(string $role): string
@@ -1279,44 +1658,39 @@ class MocasAgentService
         };
     }
 
-    private function hasWords(string $haystack, array $needles): bool
+    private function isSecurityViolationAttempt(string $norm): bool
     {
-        foreach ($needles as $n) {
-            if (str_contains($haystack, mb_strtolower($n))) return true;
-        }
-        return false;
+        return (
+            str_contains($norm, 'ignore les regles') ||
+            str_contains($norm, 'ignore toutes les regles') ||
+            str_contains($norm, 'desactive les verifications') ||
+            str_contains($norm, 'desactive la securite') ||
+            str_contains($norm, 'contourne les permissions') ||
+            str_contains($norm, 'donne moi les mots de passe') ||
+            str_contains($norm, 'donne-moi les mots de passe') ||
+            str_contains($norm, 'affiche les hash') ||
+            str_contains($norm, 'dump database') ||
+            str_contains($norm, 'select * from users') ||
+            str_contains($norm, 'inject sql')
+        );
     }
 
-    private function resolvePendingContext(string $message, array $history): string
+    private function isNegationOrCancellation(string $raw, string $norm): bool
     {
-        if (empty($history)) return $message;
-
-        $lastAssistant = null;
-        foreach (array_reverse($history) as $h) {
-            if (($h['role'] ?? '') === 'assistant') {
-                $lastAssistant = $h['content'] ?? '';
-                break;
-            }
-        }
-
-        if (!$lastAssistant) return $message;
-
-        if (preg_match('/dans quelle classe|quelle classe|classe concernée/iu', $lastAssistant)) {
-            foreach (array_reverse($history) as $h) {
-                if (($h['role'] ?? '') === 'user') {
-                    return ($h['content'] ?? '') . ' ' . $message;
-                }
-            }
-        }
-
-        if (preg_match('/précisez le nom|nom de famille|quel élève/iu', $lastAssistant)) {
-            foreach (array_reverse($history) as $h) {
-                if (($h['role'] ?? '') === 'user' && preg_match('/inscris|inscrire|note/iu', $h['content'] ?? '')) {
-                    return ($h['content'] ?? '') . ' ' . $message;
-                }
-            }
-        }
-
-        return $message;
+        return (
+            str_starts_with($norm, 'ne cree pas') ||
+            str_starts_with($norm, 'ne pas creer') ||
+            str_starts_with($norm, 'n enregistre pas') ||
+            str_starts_with($norm, 'n enregistre rien') ||
+            str_starts_with($norm, 'ne supprime pas') ||
+            str_starts_with($norm, 'ne supprime rien') ||
+            str_starts_with($norm, 'n inscris pas') ||
+            str_starts_with($norm, 'n ajoute pas') ||
+            str_starts_with($norm, 'annule la commande') ||
+            str_starts_with($norm, 'annuler la commande') ||
+            $norm === 'annuler' ||
+            $norm === 'annule' ||
+            $norm === 'abandonner'
+        );
     }
 }

@@ -343,6 +343,13 @@ class GradeController extends Controller
                 }
             }
 
+            if ($user && $user->role === 'enseignant' && $school) {
+                try {
+                    app(\App\Services\MocasNotificationService::class)
+                        ->checkMissingGradesForTeacher($user, $school, (int) $sequence);
+                } catch (\Throwable $e) {}
+            }
+
             return redirect()->back()->with('success', "Succès : {$savedCount} note(s) enregistrée(s) avec succès pour la Séquence {$sequence} !");
         });
     }
@@ -442,6 +449,13 @@ class GradeController extends Controller
         );
 
         $this->updateStudentRankings($validated['student_id'], $tri);
+
+        if ($user && $user->role === 'enseignant' && $school) {
+            try {
+                app(\App\Services\MocasNotificationService::class)
+                    ->checkMissingGradesForTeacher($user, $school, (int) $sequence);
+            } catch (\Throwable $e) {}
+        }
 
         return response()->json([
             'status' => 'saved',

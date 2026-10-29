@@ -112,13 +112,24 @@ class HandleInertiaRequests extends Middleware
                 'location' => $request->url(),
             ],
             'flash' => [
-                'success'       => fn() => $request->session()->get('success'),
-                'error'         => fn() => $request->session()->get('error'),
-                'warning'       => fn() => $request->session()->get('warning'),
-                'info'          => fn() => $request->session()->get('info'),
-                'import_errors' => fn() => $request->session()->get('import_errors'),
+                'success'         => fn() => $request->session()->get('success'),
+                'error'           => fn() => $request->session()->get('error'),
+                'warning'         => fn() => $request->session()->get('warning'),
+                'info'            => fn() => $request->session()->get('info'),
+                'import_errors'   => fn() => $request->session()->get('import_errors'),
                 'import_warnings' => fn() => $request->session()->get('import_warnings'),
             ],
+            'mocas_unread_count' => function () use ($request) {
+                if ($request->user()) {
+                    try {
+                        return app(\App\Services\MocasNotificationService::class)
+                            ->countUnread($request->user());
+                    } catch (\Throwable $e) {
+                        return 0;
+                    }
+                }
+                return 0;
+            },
         ];
     }
 }

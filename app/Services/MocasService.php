@@ -58,44 +58,31 @@ class MocasService
 
         $systemPrompt = $this->buildSystemPrompt($user, $school, $mocasMode);
 
-        // ── Cycle agentique avec OpenAI Function Calling ─────────────────────
-        if (!empty($this->openAiKey) && $user && $school) {
-            $result = $this->callOpenAiWithTools($systemPrompt, $msg, $conversationHistory, $user, $school);
-            if ($result['success']) {
-                return $this->formatResult($result, 'openai');
-            }
-            Log::warning('MOCAS: OpenAI tool-call échoué', ['error' => $result['error'] ?? '?']);
-        }
-
-        // ── Exécution agentique directe / sémantique (si pas de clé OpenAI ou en secours) ──
-        // Si l'utilisateur demande une action métier réelle (création classe, élève, note, etc.),
-        // l'agent exécute l'opération directement avec vérification stricte des accès du rôle.
+        // ── 1. Traitement prioritaire par l'Agent MOCAS (Mots-clés, validations & machine à états) ──
         if ($user && $school) {
-            $agentExecution = $this->agentService->detectAndExecute($msg, $user, $school, $conversationHistory);
-            if ($agentExecution !== null) {
-                return [
-                    'text'           => $agentExecution['text'],
-                    'used_tool'      => true,
-                    'tokens_used'    => 0,
-                    'actions'        => $agentExecution['actions'] ?? [],
-                    'error'          => false,
-                    'provider'       => 'mocas_agent',
-                    'pending_action' => $agentExecution['pending_action'] ?? null,
-                ];
-            }
+            $agentResult = $this->agentService->process($msg, $user, $school, $conversationHistory);
+            // Si l'agent a pris en charge le message (ordre avec mot-clé, question de capacité,
+            // slot-filling, confirmation, ou rejet de mot-clé manquant), on retourne immédiatement son résultat.
+            return [
+                'text'           => $agentResult['text'],
+                'used_tool'      => $agentResult['used_tool'] ?? false,
+                'tokens_used'    => 0,
+                'actions'        => $agentResult['actions'] ?? [],
+                'error'          => false,
+                'provider'       => 'mocas_agent',
+                'pending_action' => $agentResult['pending_action'] ?? null,
+            ];
         }
 
-        // ── Fallback Gemini (conversation seule, sans tool calling natif) ────
+        // ── 2. Mode visiteur public (sans utilisateur/école) ────────────────
         if (!empty($this->geminiKey)) {
-            $contextData = $this->fetchContextData($msg, $user, $school);
-            $res = $this->callGemini($systemPrompt, $msg, $conversationHistory, $contextData);
+            $res = $this->callGemini($systemPrompt, $msg, $conversationHistory, []);
             if ($res['success']) {
                 return $this->formatResult($res, 'gemini');
             }
-            Log::warning('MOCAS: Gemini échoué', ['error' => $res['error'] ?? '?']);
         }
 
-        // ── Moteur local de secours ──────────────────────────────────────────
+        // ── 3. Moteur local de secours ──────────────────────────────────────
         $fallback = $this->intelligentFallback($msg, $user, $school, $mocasMode);
         return [
             'text'        => $fallback,

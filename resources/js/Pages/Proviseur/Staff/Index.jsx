@@ -1,4 +1,4 @@
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+﻿import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm, usePage, router } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -6,6 +6,17 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [editingStaff, setEditingStaff]       = useState(null);
     const [passwordModal, setPasswordModal]     = useState(null); // { id, name }
+    const [search, setSearch] = useState('');
+
+    const filteredStaff = staff.filter((m) => {
+        if (!search.trim()) return true;
+        const q = search.toLowerCase().trim();
+        return (
+            (m.name || '').toLowerCase().includes(q) ||
+            (m.email || '').toLowerCase().includes(q) ||
+            (m.role || '').toLowerCase().includes(q)
+        );
+    });
 
     const pwForm = useForm({ password: '', password_confirmation: '' });
 
@@ -115,8 +126,33 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
                     </div>
                 </div>
 
+                {/* Barre de recherche filtrante */}
+                <div className="mb-6">
+                    <div className="relative max-w-sm">
+                        <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <input
+                            type="text"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Rechercher par nom, email, rôle…"
+                            className="w-full pl-10 pr-8 py-2.5 text-sm bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] shadow-sm transition-all"
+                        />
+                        {search && (
+                            <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer">
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                            </button>
+                        )}
+                    </div>
+                    {search && (
+                        <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                            {filteredStaff.length} membre{filteredStaff.length !== 1 ? 's' : ''} trouvé{filteredStaff.length !== 1 ? 's' : ''} pour « {search} »
+                        </p>
+                    )}
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {staff.map((member) => (
+                    {filteredStaff.map((member) => (
                         <div key={member.id} className="bg-white dark:bg-[var(--dark-bg)] p-8 rounded-[3rem] border border-gray-100 dark:border-white/5 shadow-sm hover:shadow-2xl transition-all group overflow-hidden relative">
                             <div className="flex justify-between items-start mb-6">
                                 <div className="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-xl" style={{ backgroundColor: 'color-mix(in srgb, var(--primary-color), transparent 90%)', color: 'var(--primary-color)' }}>
