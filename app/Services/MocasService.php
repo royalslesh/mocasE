@@ -68,6 +68,9 @@ class MocasService
             $toolResults = $this->extractContextualSchoolData($cleanMessage, $user, $school);
         }
 
+        // Actions concrètes directes (liens vers les formulaires et ressources applicatives)
+        $suggestedActions = $this->generateSuggestedActions($cleanMessage, $user, $school);
+
         // 2. Construction du prompt système enrichi et naturel
         $systemPrompt = $this->buildSystemPrompt($user, $school, $mocasMode);
 
@@ -79,6 +82,7 @@ class MocasService
                     'text'        => $openAiRes['text'],
                     'used_tool'   => !empty($toolResults),
                     'tokens_used' => $openAiRes['tokens_used'],
+                    'actions'     => $suggestedActions,
                     'error'       => false,
                     'provider'    => 'openai',
                 ];
@@ -94,6 +98,7 @@ class MocasService
                     'text'        => $geminiRes['text'],
                     'used_tool'   => !empty($toolResults),
                     'tokens_used' => $geminiRes['tokens_used'],
+                    'actions'     => $suggestedActions,
                     'error'       => false,
                     'provider'    => 'gemini',
                 ];
@@ -108,6 +113,7 @@ class MocasService
             'text'        => $fallbackAnswer,
             'used_tool'   => !empty($toolResults),
             'tokens_used' => 0,
+            'actions'     => $suggestedActions,
             'error'       => false,
             'provider'    => 'native_kb',
         ];
@@ -439,6 +445,79 @@ PROMPT;
         return $clean;
     }
 
+    /**
+     * Génère des boutons d'actions concrets et cliquables selon l'intention utilisateur.
+     */
+    private function generateSuggestedActions(string $message, ?User $user, ?School $school): array
+    {
+        $actions = [];
+        $norm = mb_strtolower($message);
+
+        // Action : Saisie des notes
+        if ($this->containsAny($norm, ['note', 'saisie', 'noter', 'enregistrer note'])) {
+            $actions[] = ['label' => 'Accéder à la Saisie des Notes', 'href' => '/grades/create'];
+        }
+
+        // Action : Bulletins et PV
+        if ($this->containsAny($norm, ['bulletin', 'pv', 'délibération', 'deliberation', 'imprimer', 'relevé', 'export'])) {
+            $actions[] = ['label' => 'Générer les Bulletins & PV (PDF)', 'href' => '/exports'];
+        }
+
+        // Action : Inscription et Import élèves
+        if ($this->containsAny($norm, ['inscrire', 'inscription', 'ajouter élève', 'créer élève', 'nouvel élève'])) {
+            $actions[] = ['label' => 'Inscrire un élève', 'href' => '/students/create'];
+        }
+        if ($this->containsAny($norm, ['import', 'excel', 'csv', 'liste élève', 'importer'])) {
+            $actions[] = ['label' => 'Importer une liste Excel', 'href' => '/students/import'];
+        }
+
+        // Action : Discipline
+        if ($this->containsAny($norm, ['discipline', 'absence', 'retard', 'blâme', 'avertissement', 'exclusion'])) {
+            $actions[] = ['label' => 'Gestion de la Discipline', 'href' => '/discipline'];
+        }
+
+        // Action : Dates limites et déverrouillage
+        if ($this->containsAny($norm, ['date limite', 'deadline', 'déverrouill', 'bloqué', 'verrouill'])) {
+            $actions[] = ['label' => 'Gérer les Dates Limites', 'href' => '/proviseur/deadlines'];
+        }
+
+        // Action : Emplois du temps
+        if ($this->containsAny($norm, ['emploi du temps', 'planning', 'horaire', 'cours'])) {
+            $actions[] = ['label' => 'Emplois du Temps', 'href' => '/proviseur/timetables'];
+        }
+
+        // Action : Liste générale des élèves
+        if ($this->containsAny($norm, ['élèves', 'eleves', 'effectif', 'recherche élève'])) {
+            $actions[] = ['label' => 'Liste des Élèves', 'href' => '/students'];
+        }
+
+        // Recherche d'un élève précis dans l'établissement pour lien direct
+        if ($school && mb_strlen($message) >= 3) {
+            $words = array_filter(explode(' ', $message), fn($w) => mb_strlen($w) >= 3);
+            foreach ($words as $word) {
+                if (in_array(mb_strtolower($word), ['les', 'des', 'une', 'qui', 'pour', 'dans', 'avec', 'note', 'bulletin'])) continue;
+                $found = Eleve::where('school_id', $school->id)
+                    ->where(function($q) use ($word) {
+                        $q->where('nom', 'LIKE', "%{$word}%")
+                          ->orWhere('prenom', 'LIKE', "%{$word}%")
+                          ->orWhere('MATRICULE', 'LIKE', "%{$word}%");
+                    })
+                    ->first();
+
+                if ($found) {
+                    $actions[] = [
+                        'label' => "Bulletin de {$found->nom} ({$found->MATRICULE})",
+                        'href'  => "/bulletin/{$found->MATRICULE}",
+                    ];
+                    break;
+                }
+            }
+        }
+
+        // Limiter à 3 actions maximum les plus pertinentes
+        return array_slice($actions, 0, 3);
+    }
+
     private function containsAny(string $haystack, array $needles): bool
     {
         foreach ($needles as $needle) {
@@ -453,6 +532,7 @@ PROMPT;
             'text'        => $message,
             'used_tool'   => false,
             'tokens_used' => 0,
+            'actions'     => [],
             'error'       => true,
             'provider'    => 'none',
         ];

@@ -89,6 +89,7 @@ class MocasController extends Controller
             'mode'        => $mode,
             'used_tool'   => $result['used_tool'],
             'tokens_used' => $result['tokens_used'],
+            'actions'     => $result['actions'] ?? [],
             'error'       => $result['error'],
         ]);
     }
