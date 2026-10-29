@@ -209,6 +209,9 @@ export default function MOCAS() {
     const [inputValue, setInputValue] = useState('');
     const [messages, setMessages] = useState([]);
     const [sessionHistory, setSessionHistory] = useState([]);
+    const [unreadCount, setUnreadCount] = useState(mocas_unread_count || 0);
+    const [notifications, setNotifications] = useState([]);
+    const [notifLoaded, setNotifLoaded] = useState(false);
 
     const chatEndRef = useRef(null);
     const recognitionRef = useRef(null);
