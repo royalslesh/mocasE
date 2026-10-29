@@ -2,7 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import ThemeToggle from '@/Components/ThemeToggle';
 import { ModernModalProvider } from '@/Components/ModernModal';
-import AIAssistant from '@/Components/AIAssistant';
+import MOCAS from '@/Components/MOCAS';
 
 export default function AuthenticatedLayout({ header, children }) {
     const { auth, school_name, theme_color, active_school_id, school_logo, linked_schools = [] } = usePage().props;
@@ -564,8 +564,8 @@ export default function AuthenticatedLayout({ header, children }) {
                 </button>
             </div>
 
-            {/* Guide & Assistant IA Natif (Texte & Voix) */}
-            <AIAssistant />
+            {/* MOCAS — Assistante IA Native */}
+            <MOCAS />
 
         </div>
         </ModernModalProvider>

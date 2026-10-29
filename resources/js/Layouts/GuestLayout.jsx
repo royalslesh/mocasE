@@ -1,5 +1,6 @@
 import ThemeToggle from '@/Components/ThemeToggle';
 import FloatingSupplies from '@/Components/FloatingSupplies';
+import MOCAS from '@/Components/MOCAS';
 import { Link, usePage } from '@inertiajs/react';
 
 export default function GuestLayout({ header, children, variant = 'wide' }) {
@@ -103,6 +104,9 @@ export default function GuestLayout({ header, children, variant = 'wide' }) {
                     </p>
                 </div>
             </footer>
+
+            {/* MOCAS — Assistante IA Native */}
+            <MOCAS />
         </div>
     );
 }

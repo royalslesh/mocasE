@@ -42,6 +42,19 @@ class HandleInertiaRequests extends Middleware
                     'status' => $request->user()->status,
                 ] : null,
             ],
+            'mocas_access' => function () use ($request) {
+                $user = $request->user();
+                if (!$user) {
+                    return ['mode' => 'public', 'can_use_advanced' => false, 'expires_at' => null, 'days_remaining' => null];
+                }
+                $school = null;
+                if ($user->school_id) {
+                    $school = \App\Models\School::find($user->school_id);
+                } elseif (session('active_school_id')) {
+                    $school = \App\Models\School::find(session('active_school_id'));
+                }
+                return app(\App\Services\MocasAccessService::class)->resolveAccess($user, $school);
+            },
             'linked_schools' => function () use ($request) {
                 $user = $request->user();
                 if (!$user || !$user->email || $user->role === 'super_admin') {

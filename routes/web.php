@@ -27,6 +27,21 @@ Route::get('/bulletin/{matricule}', [VisitorController::class, 'showBulletin'])-
 // Téléchargement PDF public du bulletin (parents, sans authentification)
 Route::get('/bulletin/{matricule}/pdf', [VisitorController::class, 'downloadBulletinPdf'])->name('visitor.bulletin.pdf');
 
+
+// ═══════════════════════════════════════════════════════════════
+// MOCAS — Assistant IA natif (public + authentifié + super admin)
+// ═══════════════════════════════════════════════════════════════
+
+// Endpoint public MOCAS (visiteurs non authentifiés)
+Route::post('/mocas/chat', [\App\Http\Controllers\MocasController::class, 'chat'])
+    ->name('mocas.chat')
+    ->middleware('throttle:30,1');
+
+Route::get('/mocas/status', [\App\Http\Controllers\MocasController::class, 'status'])
+    ->name('mocas.status')
+    ->middleware('throttle:60,1');
+
+
 Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -38,6 +53,12 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         // These actions are ALWAYS available to Super Admin (regardless of consent):
         // - Suspending/unsuspending a school (toggle)
         // - Toggling consent status
+        
+        // MOCAS — Gestion accès par établissement (Super Admin)
+        Route::post('/super-admin/schools/{school}/mocas/trial', [\App\Http\Controllers\MocasController::class, 'startTrial'])->name('mocas.trial');
+        Route::post('/super-admin/schools/{school}/mocas/activate', [\App\Http\Controllers\MocasController::class, 'activatePaid'])->name('mocas.activate');
+        Route::post('/super-admin/schools/{school}/mocas/restrict', [\App\Http\Controllers\MocasController::class, 'restrict'])->name('mocas.restrict');
+
         Route::post('/super-admin/schools/{school}/toggle', [SuperAdminController::class, 'toggleSchoolStatus'])->name('superadmin.schools.toggle');
         Route::post('/super-admin/schools/{school}/consent/toggle', [SuperAdminController::class, 'toggleSuperAdminConsent'])->name('superadmin.schools.consent.toggle');
         Route::post('/super-admin/schools/{school}/change-proviseur', [SuperAdminController::class, 'changeProviseur'])->name('superadmin.schools.change_proviseur');

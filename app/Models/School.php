@@ -34,6 +34,14 @@ class School extends Model
         'super_admin_consent',
         'is_grades_submission_open',
         'is_report_cards_visible',
+        'mocas_mode',
+        'mocas_trial_starts_at',
+        'mocas_trial_ends_at',
+        'mocas_activated_at',
+        'mocas_activated_by',
+        'mocas_expires_at',
+        'mocas_total_queries',
+        'mocas_monthly_limit',
     ];
 
     protected $casts = [
@@ -44,6 +52,10 @@ class School extends Model
         'super_admin_consent' => 'boolean',
         'is_grades_submission_open' => 'boolean',
         'is_report_cards_visible' => 'boolean',
+        'mocas_trial_starts_at' => 'datetime',
+        'mocas_trial_ends_at'   => 'datetime',
+        'mocas_activated_at'    => 'datetime',
+        'mocas_expires_at'      => 'datetime',
     ];
 
     protected $appends = [
