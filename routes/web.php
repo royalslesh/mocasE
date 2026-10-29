@@ -28,9 +28,9 @@ Route::get('/bulletin/{matricule}', [VisitorController::class, 'showBulletin'])-
 Route::get('/bulletin/{matricule}/pdf', [VisitorController::class, 'downloadBulletinPdf'])->name('visitor.bulletin.pdf');
 
 
-// ═══════════════════════════════════════════════════════════════
+// =================================================================
 // MOCAS — Assistant IA natif (public + authentifié + super admin)
-// ═══════════════════════════════════════════════════════════════
+// =================================================================
 
 // Endpoint public MOCAS (visiteurs non authentifiés)
 Route::post('/mocas/chat', [\App\Http\Controllers\MocasController::class, 'chat'])
@@ -91,12 +91,12 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
 
     // Academic Management (Proviseur & Censeur)
     Route::middleware(['role:super_admin,proviseur,censeur'])->group(function () {
-        // Importation en masse d'�l�ves par classe
+        // Importation en masse d'élèves par classe
         Route::get('/students/import', [\App\Http\Controllers\StudentImportController::class, 'showImport'])->name('students.import');
         Route::post('/students/import', [\App\Http\Controllers\StudentImportController::class, 'processImport'])->name('students.import.process');
         Route::get('/students/import/template', [\App\Http\Controllers\StudentImportController::class, 'downloadTemplate'])->name('students.import.template');
 
-        Route::resource('students', StudentController::class);
+        Route::resource('students', StudentController::class)->except(['index']);
         Route::post('/students/{student}/reinstate', [StudentController::class, 'reinstate'])->name('students.reinstate');
         Route::resource('subjects', SubjectController::class);
         Route::resource('levels', LevelController::class);
@@ -107,6 +107,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
 
     // Enseignant Routes
     Route::middleware(['role:super_admin,proviseur,censeur,enseignant'])->group(function () {
+        Route::get('/students', [StudentController::class, 'index'])->name('students.index');
         Route::get('/grades/create', [GradeController::class, 'create'])->name('grades.create');
         Route::post('/grades', [GradeController::class, 'store'])->name('grades.store');
         Route::post('/grades/single', [GradeController::class, 'storeSingle'])->name('grades.single');
@@ -138,7 +139,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         Route::post('/staff', [\App\Http\Controllers\ProviseurController::class, 'storeStaff'])->name('proviseur.staff.store');
         Route::put('/staff/{user}', [\App\Http\Controllers\ProviseurController::class, 'updateStaff'])->name('proviseur.staff.update');
         Route::delete('/staff/{user}', [\App\Http\Controllers\ProviseurController::class, 'destroyStaff'])->name('proviseur.staff.destroy');
-        // Mise ÃƒÂ  jour mot de passe du personnel
+        // Mise ÃÆÂÂ  jour mot de passe du personnel
         Route::put('/staff/{user}/password', [\App\Http\Controllers\ProviseurController::class, 'updatePassword'])->name('proviseur.staff.password');
         
         // Deadlines & Extensions

@@ -55,6 +55,11 @@ class ProviseurController extends Controller
      */
     public function storeStaff(Request $request)
     {
+        $schoolId = auth()->user()->school_id;
+        if (auth()->user()->role === User::ROLE_SUPER_ADMIN && session('active_school_id')) {
+            $schoolId = session('active_school_id');
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => [
@@ -71,11 +76,6 @@ class ProviseurController extends Controller
             'assignments.*.classe_ids' => 'array',
             'assignments.*.classe_ids.*' => 'exists:classes,id',
         ]);
-
-        $schoolId = auth()->user()->school_id;
-        if (auth()->user()->role === User::ROLE_SUPER_ADMIN && session('active_school_id')) {
-            $schoolId = session('active_school_id');
-        }
 
         $level = null;
         if ($request->role === User::ROLE_CENSEUR && $request->level_id) {
@@ -124,6 +124,11 @@ class ProviseurController extends Controller
 
     public function updateStaff(Request $request, User $user)
     {
+        $schoolId = auth()->user()->school_id;
+        if (auth()->user()->role === User::ROLE_SUPER_ADMIN && session('active_school_id')) {
+            $schoolId = session('active_school_id');
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => [
@@ -140,11 +145,6 @@ class ProviseurController extends Controller
             'assignments.*.classe_ids' => 'array',
             'assignments.*.classe_ids.*' => 'exists:classes,id',
         ]);
-
-        $schoolId = auth()->user()->school_id;
-        if (auth()->user()->role === User::ROLE_SUPER_ADMIN && session('active_school_id')) {
-            $schoolId = session('active_school_id');
-        }
 
         // Handle Censeur Level Swap
         if ($request->role === User::ROLE_CENSEUR) {

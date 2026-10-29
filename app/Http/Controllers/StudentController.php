@@ -62,6 +62,22 @@ class StudentController extends Controller
                 $q->select('id')->from('classes')->whereIn('level_id', $managedLevelIds);
             });
             $classesQuery->whereIn('level_id', $managedLevelIds);
+        } elseif ($user->role === 'enseignant') {
+            $hasGlobal = \App\Models\TeacherAssignment::where('user_id', $user->id)
+                ->where('school_id', $schoolId)
+                ->whereNull('classe_id')
+                ->exists();
+
+            if (!$hasGlobal) {
+                $teacherClasseIds = \App\Models\TeacherAssignment::where('user_id', $user->id)
+                    ->where('school_id', $schoolId)
+                    ->pluck('classe_id')
+                    ->filter()
+                    ->unique();
+
+                $query->whereIn('classe_id', $teacherClasseIds);
+                $classesQuery->whereIn('id', $teacherClasseIds);
+            }
         }
 
         return Inertia::render('Students/Index', [

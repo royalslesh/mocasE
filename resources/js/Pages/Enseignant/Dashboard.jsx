@@ -1,13 +1,13 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, usePage } from '@inertiajs/react';
 
-export default function EnseignantDashboard({ auth, assignments, students_count }) {
+export default function EnseignantDashboard({ auth, assignments = [], students_count = 0 }) {
     const { school_name } = usePage().props;
 
     // Group assignments by class
-    const groupedAssignments = assignments.reduce((acc, assignment) => {
-        if (!assignment.classe) return acc;
-        
+    const groupedAssignments = (assignments || []).reduce((acc, assignment) => {
+        if (!assignment || !assignment.classe) return acc;
+
         const classId = assignment.classe.id;
         if (!acc[classId]) {
             acc[classId] = {
@@ -15,7 +15,12 @@ export default function EnseignantDashboard({ auth, assignments, students_count 
                 subjects: []
             };
         }
-        acc[classId].subjects.push(assignment.subject);
+        if (assignment.subject) {
+            // Éviter les doublons de matière par classe
+            if (!acc[classId].subjects.some(s => s.id === assignment.subject.id)) {
+                acc[classId].subjects.push(assignment.subject);
+            }
+        }
         return acc;
     }, {});
 
@@ -41,7 +46,7 @@ export default function EnseignantDashboard({ auth, assignments, students_count 
                     <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-8">
                         <div className="space-y-6">
                             <div className="flex items-center gap-3">
-                                <span className="px-3 py-1 bg-white/10 backdrop-blur-md border border-white/10 rounded-full text-[9px] font-black text-white uppercase tracking-widest">Connecte</span>
+                                <span className="px-3 py-1 bg-white/10 backdrop-blur-md border border-white/10 rounded-full text-[9px] font-black text-white uppercase tracking-widest">Connecté</span>
                                 <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
                             </div>
                             <h1 className="text-4xl md:text-5xl font-black text-white tracking-tighter leading-none">
@@ -49,7 +54,7 @@ export default function EnseignantDashboard({ auth, assignments, students_count 
                                 <span style={{ color: 'var(--primary-color)' }}>{auth.user.name}</span>
                             </h1>
                             <p className="text-gray-400 text-base font-medium leading-relaxed max-w-md">
-                                Bienvenue sur votre espace enseignant de <span className="text-white font-bold">{school_name || "l'etablissement"}</span>.
+                                Bienvenue sur votre espace enseignant de <span className="text-white font-bold">{school_name || "l'établissement"}</span>.
                             </p>
                         </div>
 
@@ -60,7 +65,7 @@ export default function EnseignantDashboard({ auth, assignments, students_count 
                             </div>
                             <div className="p-6 rounded-3xl bg-white/5 border border-white/10 text-center min-w-[120px]">
                                 <p className="text-3xl font-black text-white mb-1">{students_count}</p>
-                                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Eleves</p>
+                                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Élèves</p>
                             </div>
                         </div>
                     </div>
@@ -68,12 +73,12 @@ export default function EnseignantDashboard({ auth, assignments, students_count 
 
                 {/* Mes Classes */}
                 <div>
-                    <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight mb-6">Mes Classes Assignees</h3>
-                    
+                    <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight mb-6">Mes Classes Assignées</h3>
+
                     {classesArray.length === 0 ? (
                         <div className="bg-white dark:bg-[var(--dark-bg)] rounded-[2rem] p-12 text-center border border-gray-100 dark:border-white/5">
-                            <p className="text-gray-400 font-bold uppercase tracking-widest text-sm">Aucune classe ne vous a ete assignee pour le moment.</p>
-                            <p className="text-gray-500 text-xs mt-2">Veuillez contacter l'administration.</p>
+                            <p className="text-gray-400 font-bold uppercase tracking-widest text-sm">Aucune classe ne vous a été assignée pour le moment.</p>
+                            <p className="text-gray-500 text-xs mt-2">Veuillez contacter l'administration de l'établissement.</p>
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -92,13 +97,13 @@ export default function EnseignantDashboard({ auth, assignments, students_count 
                                             {item.subjects.map(sub => (
                                                 <div key={sub.id} className="flex items-center gap-2 text-sm font-bold text-gray-600 dark:text-gray-300">
                                                     <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: 'var(--primary-color)' }}></div>
-                                                    {sub.nom} (Coef {sub.coefficient})
+                                                    {sub.nom} (Coef {sub.coefficient || sub.coef || 1})
                                                 </div>
                                             ))}
                                         </div>
                                     </div>
-                                    
-                                    <Link 
+
+                                    <Link
                                         href={route('grades.create', { classe_id: item.classe.id })}
                                         className="w-full py-3 px-4 rounded-xl text-center text-sm font-black text-white uppercase tracking-widest transition-all hover:opacity-90 shadow-lg"
                                         style={{ backgroundColor: 'var(--primary-color)' }}

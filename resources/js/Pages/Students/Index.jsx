@@ -84,6 +84,7 @@ export default function Index({ auth, students, classes = [] }) {
                                 Importer par Classe
                             </Link>
                         )}
+                        {['super_admin', 'proviseur', 'censeur'].includes(auth.user.role) && (
                         <Link
                             href={route('students.create')}
                             className="inline-flex items-center px-4 sm:px-8 py-2.5 sm:py-4 text-white font-black text-[10px] sm:text-xs uppercase tracking-wider rounded-xl sm:rounded-2xl shadow-xl transition-all active:scale-95 hover:translate-y-[-2px]"
@@ -92,6 +93,7 @@ export default function Index({ auth, students, classes = [] }) {
                             <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5 sm:mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M12 4v16m8-8H4"></path></svg>
                             Nouvel Élève
                         </Link>
+                        )}
                     </div>
                 </div>
             }
@@ -384,7 +386,7 @@ export default function Index({ auth, students, classes = [] }) {
                                                         <svg className="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09a10.116 10.116 0 001.033-5.064c0-5.592-4.529-10.121-10.121-10.121H1c.365 0 .717.154.966.425a1.442 1.442 0 010 2.05L1 7.293V1h6.293L8.586 2.293a1 1 0 01.707-.293H12c5.523 0 10 4.477 10 10s-4.477 10-10 10z"></path></svg>
                                                     </div>
                                                     <p className="text-gray-400 font-bold uppercase tracking-widest text-xs">Aucun élève enregistré pour le moment</p>
-                                                    <Link href={route('students.create')} className="mt-6 font-black hover:underline" style={{ color: 'var(--primary-color)' }}>Inscrire le premier élève →</Link>
+                                                    {['super_admin', 'proviseur', 'censeur'].includes(auth.user.role) && <Link href={route('students.create')} className="mt-6 font-black hover:underline" style={{ color: 'var(--primary-color)' }}>Inscrire le premier élève →</Link>}
                                                 </div>
                                             </td>
                                         </tr>

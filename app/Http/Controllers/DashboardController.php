@@ -6,6 +6,7 @@ use App\Models\Eleve;
 use App\Models\Classe;
 use App\Models\Matiere;
 use App\Models\School;
+use App\Models\TeacherAssignment;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -52,18 +53,44 @@ class DashboardController extends Controller
                 ->whereNotIn('role', ['etudiant', 'super_admin'])
                 ->count();
         }
+
         if ($user->role === 'enseignant') {
-            $assignments = \App\Models\TeacherAssignment::where('user_id', $user->id)
+            $rawAssignments = TeacherAssignment::where('user_id', $user->id)
                 ->where('school_id', $schoolId)
                 ->with(['subject', 'classe.level'])
                 ->get();
 
+            $expandedAssignments = collect();
+
+            foreach ($rawAssignments as $assignment) {
+                if ($assignment->classe_id && $assignment->classe) {
+                    $expandedAssignments->push($assignment);
+                } elseif (!$assignment->classe_id && $assignment->subject) {
+                    // Affectation générale à la matière : rattacher toutes les classes ayant cette matière
+                    $classes = Classe::where('school_id', $schoolId)
+                        ->whereHas('matieres', fn($q) => $q->where('matieres.id', $assignment->subject_id))
+                        ->with('level')
+                        ->get();
+
+                    if ($classes->isEmpty()) {
+                        $classes = Classe::where('school_id', $schoolId)->with('level')->get();
+                    }
+
+                    foreach ($classes as $cls) {
+                        $clone = clone $assignment;
+                        $clone->classe = $cls;
+                        $clone->classe_id = $cls->id;
+                        $expandedAssignments->push($clone);
+                    }
+                }
+            }
+
             // Total students across their assigned classes
-            $classeIds = $assignments->pluck('classe_id')->filter()->unique();
-            $studentsCount = \App\Models\Eleve::whereIn('classe_id', $classeIds)->count();
+            $classeIds = $expandedAssignments->pluck('classe_id')->filter()->unique();
+            $studentsCount = count($classeIds) > 0 ? Eleve::whereIn('classe_id', $classeIds)->count() : 0;
 
             return Inertia::render('Enseignant/Dashboard', [
-                'assignments' => $assignments,
+                'assignments' => $expandedAssignments->values(),
                 'students_count' => $studentsCount,
             ]);
         }

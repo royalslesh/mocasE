@@ -27,29 +27,61 @@ class GradeController extends Controller
 
         // Charger les classes de l'école avec leurs matières (relation pivot matiere_classe) et leurs élèves
         if ($user->role === 'enseignant') {
-            // Pour un enseignant, récupérer uniquement ses affectations valides
+            // Pour un enseignant, récupérer toutes ses affectations
             $assignments = TeacherAssignment::where('user_id', $user->id)
+                ->where('school_id', $schoolId)
                 ->with(['classe.matieres', 'subject'])
                 ->get();
 
-            // Salles uniques de cet enseignant (filtrer rigoureusement les affectations sans classe)
-            $classes = $assignments->pluck('classe')->filter()->unique('id')->values();
-
-            // Mapper les matières autorisées par classe pour l'enseignant
+            $teacherClasses = collect();
             $teacherSubjectMap = [];
+
             foreach ($assignments as $a) {
-                if ($a->classe_id && $a->subject && $a->classe) {
+                if (!$a->subject) continue;
+
+                if ($a->classe_id && $a->classe) {
+                    $teacherClasses->push($a->classe);
                     $classeMatiere = $a->classe->matieres ? $a->classe->matieres->firstWhere('id', $a->subject_id) : null;
                     $coef = ($classeMatiere && $classeMatiere->pivot && $classeMatiere->pivot->coefficient)
                         ? (float) $classeMatiere->pivot->coefficient
                         : (float) ($a->subject->coef ?? 1.0);
 
-                    $teacherSubjectMap[$a->classe_id][] = [
+                    $teacherSubjectMap[$a->classe_id][$a->subject->id] = [
                         'id' => $a->subject->id,
                         'nom' => $a->subject->nom,
                         'coefficient' => $coef,
                     ];
+                } elseif (!$a->classe_id) {
+                    // Affectation générale à la matière pour toutes les classes de l'école
+                    $schoolClasses = Classe::where('school_id', $schoolId)
+                        ->whereHas('matieres', fn($q) => $q->where('matieres.id', $a->subject_id))
+                        ->with('matieres')
+                        ->get();
+
+                    if ($schoolClasses->isEmpty()) {
+                        $schoolClasses = Classe::where('school_id', $schoolId)->with('matieres')->get();
+                    }
+
+                    foreach ($schoolClasses as $sc) {
+                        $teacherClasses->push($sc);
+                        $classeMatiere = $sc->matieres ? $sc->matieres->firstWhere('id', $a->subject_id) : null;
+                        $coef = ($classeMatiere && $classeMatiere->pivot && $classeMatiere->pivot->coefficient)
+                            ? (float) $classeMatiere->pivot->coefficient
+                            : (float) ($a->subject->coef ?? 1.0);
+
+                        $teacherSubjectMap[$sc->id][$a->subject->id] = [
+                            'id' => $a->subject->id,
+                            'nom' => $a->subject->nom,
+                            'coefficient' => $coef,
+                        ];
+                    }
                 }
+            }
+
+            $classes = $teacherClasses->unique('id')->values();
+            // Transformer les associations en tableaux indexés
+            foreach ($teacherSubjectMap as $cid => $subs) {
+                $teacherSubjectMap[$cid] = array_values($subs);
             }
         } else {
             // Proviseur, Censeur, Super Admin : toutes les classes de leur périmètre
@@ -258,8 +290,11 @@ class GradeController extends Controller
         // Vérification d'affectation pour l'enseignant
         if ($user->role === 'enseignant') {
             $hasAssignment = TeacherAssignment::where('user_id', $user->id)
-                ->where('classe_id', $request->classe_id)
                 ->where('subject_id', $request->matiere_id)
+                ->where(function ($q) use ($request) {
+                    $q->where('classe_id', $request->classe_id)
+                      ->orWhereNull('classe_id');
+                })
                 ->exists();
 
             if (!$hasAssignment) {
@@ -362,8 +397,11 @@ class GradeController extends Controller
         // Vérification d'affectation pour l'enseignant
         if ($user->role === 'enseignant') {
             $hasAssignment = TeacherAssignment::where('user_id', $user->id)
-                ->where('classe_id', $validated['classe_id'])
                 ->where('subject_id', $validated['matiere_id'])
+                ->where(function ($q) use ($validated) {
+                    $q->where('classe_id', $validated['classe_id'])
+                      ->orWhereNull('classe_id');
+                })
                 ->exists();
 
             if (!$hasAssignment) {
