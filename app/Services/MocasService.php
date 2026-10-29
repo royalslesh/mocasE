@@ -68,9 +68,9 @@ class MocasService
         // Si l'utilisateur exprime une intention d'action (ex: inscrire un élève, enregistrer une absence,
         // déverrouiller une séquence, rechercher un dossier), l'agent vérifie les droits et exécute en DB.
         if ($user && $school) {
-            $agentExecution = $this->agentService->detectAndExecute($cleanMessage, $user, $school);
+            $agentExecution = $this->agentService->detectAndExecute($cleanMessage, $user, $school, $conversationHistory);
             if ($agentExecution !== null) {
-                return [
+                $agentResult = [
                     'text'        => $agentExecution['text'],
                     'used_tool'   => true,
                     'tokens_used' => 0,
@@ -78,6 +78,11 @@ class MocasService
                     'error'       => false,
                     'provider'    => 'mocas_agent',
                 ];
+                // Propager le pending_action si présent (mode conversationnel)
+                if (!empty($agentExecution['pending_action'])) {
+                    $agentResult['pending_action'] = $agentExecution['pending_action'];
+                }
+                return $agentResult;
             }
         }
 

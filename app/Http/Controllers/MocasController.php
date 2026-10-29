@@ -84,14 +84,21 @@ class MocasController extends Controller
             $this->mocasAccessService->incrementQueryCount($school);
         }
 
-        return response()->json([
+        $jsonResponse = [
             'text'        => $result['text'],
             'mode'        => $mode,
             'used_tool'   => $result['used_tool'],
             'tokens_used' => $result['tokens_used'],
             'actions'     => $result['actions'] ?? [],
             'error'       => $result['error'],
-        ]);
+        ];
+
+        // Propager le pending_action si l'agent en a détecté un
+        if (!empty($result['pending_action'])) {
+            $jsonResponse['pending_action'] = $result['pending_action'];
+        }
+
+        return response()->json($jsonResponse);
     }
 
     /**

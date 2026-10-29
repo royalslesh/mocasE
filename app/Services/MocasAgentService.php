@@ -36,10 +36,17 @@ class MocasAgentService
     /**
      * Analyse l'intention et exécute immédiatement l'action appropriée.
      */
-    public function detectAndExecute(string $message, ?User $user, ?School $school): ?array
+    public function detectAndExecute(string $message, ?User $user, ?School $school, array $history = []): ?array
     {
         if (!$user || !$school) {
             return null;
+        }
+
+        // Résolution de contexte conversationnel : si le dernier message assistant contenait
+        // une action en attente, enrichis le message actuel avec le contexte manquant
+        $enrichedMessage = $this->resolvePendingContext($message, $history);
+        if ($enrichedMessage !== $message) {
+            $message = $enrichedMessage;
         }
 
         $norm = mb_strtolower(trim($message));
@@ -110,6 +117,14 @@ class MocasAgentService
         // 12. ACTION : Génération de Procès-Verbal (PV) de délibération
         if ($this->matchPattern($norm, ['pv de délibération', 'pv de deliberation', 'génère le pv', 'procès verbal'])) {
             return $this->handleGeneratePvAction($message, $user, $school);
+        }
+
+        // 13. ACTION : Saisie en masse de notes dictées en langage naturel
+        // Ex: "Les notes de 3ème A en Maths séquence 1: KAMGA 14, ONDOA 16, MBARGA 12"
+        // Détecte au moins 2 paires NOM+note dans le message, ou intention explicite de saisie groupée
+        $pairesCount = preg_match_all('/[A-Za-zÀ-ÖØ-öø-ÿ]+\s+\d+(?:[.,]\d+)?(?:\s*\/\s*20)?/i', $message);
+        if ($pairesCount >= 2 || ($this->matchPattern($norm, ['les notes de', 'notes pour la classe', 'saisie de notes', 'dictée']) && $pairesCount >= 1)) {
+            return $this->handleBulkGradeEntryAction($message, $user, $school);
         }
 
         return null;
@@ -224,9 +239,10 @@ class MocasAgentService
                 ],
             ];
         } catch (\Throwable $e) {
+            Log::error('MOCAS: erreur saisie note', ['error' => $e->getMessage(), 'school_id' => $school->id]);
             return [
                 'executed' => false,
-                'text'     => "Impossible d'enregistrer la note : {$e->getMessage()}",
+                'text'     => "MOCAS a rencontré une difficulté technique lors de l'enregistrement de la note. L'action n'a pas été effectuée. Veuillez réessayer ou utiliser l'interface de saisie directement.",
                 'actions'  => [['label' => 'Saisie des notes', 'href' => '/grades/create']],
             ];
         }
@@ -302,10 +318,14 @@ class MocasAgentService
             ];
         }
 
-        // Extraction du nom de la classe (ex: "Terminale D", "4ème B", "6ème 2")
+        // Extraction du nom de la classe — capte "Terminale C", "3ème A", "2nde B"...
+        // Retire les préfixes parasites : "classe de", "crée la classe de", "nouvelle classe"
         $nomClasse = null;
-        if (preg_match('/(?:classe\s+de\s+|classe\s+|crée\s+la\s+|ajoute\s+la\s+)([0-9A-Za-zÀ-ÖØ-öø-ÿèéê\s\.\-]+?)(?:\s+section|\s+niveau|\.|$)/i', $message, $m)) {
-            $nomClasse = trim($m[1]);
+        $msgClean = preg_replace('/(?:crée\s+la\s+classe\s+de\s+|creer\s+la\s+classe\s+de\s+|ajoute\s+la\s+classe\s+de\s+|créer\s+une\s+classe\s+de\s+|nouvelle\s+classe\s+de\s+|classe\s+de\s+|la\s+classe\s+)/i', '', $message);
+        if (preg_match('/\b(Terminale|Tle|1ère?|Première|2nde?|Seconde|3ème?|4ème?|5ème?|6ème?|CM[12]|CE[12]|CP|[0-9]+[eè]me?)\s*([A-Z0-9][A-Za-z0-9]*)?/i', $msgClean, $m)) {
+            $nomClasse = trim($m[0]);
+        } elseif (preg_match('/(?:crée?\s+(?:la\s+)?|ajoute?\s+(?:la\s+)?|nouvelle\s+)(.+?)(?:\s+section|\s+anglophone|\s+francophone|,|\.|$)/i', $message, $m2)) {
+            $nomClasse = trim($m2[1]);
         }
 
         if (empty($nomClasse)) {
@@ -333,12 +353,24 @@ class MocasAgentService
         }
 
         try {
-            $nouvelleClasse = Classe::create([
+            // Chercher un censeur de l'établissement pour satisfaire la contrainte NOT NULL
+            $censeurId = User::where('school_id', $school->id)
+                ->where('role', 'censeur')
+                ->value('id');
+
+            $anneeAcad = $school->academic_year ?? $school->annee_academique ?? (date('Y') . '-' . (date('Y') + 1));
+
+            $createData = [
                 'nom'              => $nomClasse,
                 'section'          => $section,
                 'school_id'        => $school->id,
-                'annee_academique' => $school->academic_year ?? (date('Y') . '-' . (date('Y') + 1)),
-            ]);
+                'annee_academique' => $anneeAcad,
+            ];
+            if ($censeurId) {
+                $createData['censeur_id'] = $censeurId;
+            }
+
+            $nouvelleClasse = Classe::create($createData);
 
             return [
                 'executed' => true,
@@ -349,9 +381,10 @@ class MocasAgentService
                 ],
             ];
         } catch (\Throwable $e) {
+            Log::error('MOCAS: erreur création classe', ['error' => $e->getMessage(), 'school_id' => $school->id]);
             return [
                 'executed' => false,
-                'text'     => "Erreur lors de la création de la classe : {$e->getMessage()}",
+                'text'     => "MOCAS a rencontré une difficulté technique lors de la création de la classe. L'action n'a pas été effectuée. Veuillez réessayer ou utiliser l'interface de gestion des classes.",
                 'actions'  => [['label' => 'Gestion des classes', 'href' => '/classes']],
             ];
         }
@@ -577,10 +610,11 @@ class MocasAgentService
                 ],
             ];
         } catch (\Throwable $e) {
+            Log::error('MOCAS: erreur inscription élève', ['error' => $e->getMessage(), 'school_id' => $school->id]);
             return [
                 'executed' => false,
-                'text'     => "Échec de l'inscription : {$e->getMessage()}",
-                'actions'  => [['label' => 'Inscription manuelle', 'href' => '/students/create']],
+                'text'     => "MOCAS a rencontré une difficulté technique lors de l'inscription de l'élève. L'action n'a pas été effectuée. Veuillez réessayer ou utiliser le formulaire d'inscription directement.",
+                'actions'  => [['label' => 'Formulaire d\'inscription', 'href' => '/students/create']],
             ];
         }
     }
@@ -720,9 +754,10 @@ class MocasAgentService
                 ],
             ];
         } catch (\Throwable $e) {
+            Log::error('MOCAS: erreur discipline', ['error' => $e->getMessage(), 'school_id' => $school->id]);
             return [
                 'executed' => false,
-                'text'     => "Erreur d'enregistrement disciplinaire : {$e->getMessage()}",
+                'text'     => "MOCAS a rencontré une difficulté technique lors de l'enregistrement de la sanction disciplinaire. L'action n'a pas été effectuée. Veuillez réessayer ou utiliser le module Discipline directement.",
                 'actions'  => [['label' => 'Discipline', 'href' => '/discipline']],
             ];
         }
@@ -874,6 +909,256 @@ class MocasAgentService
             'text'     => "Le Procès-Verbal (PV) de Délibération pour la classe de **{$classe->nom}** est prêt à être imprimé ou téléchargé au format A4 Paysage officiel.",
             'actions'  => [
                 ['label' => "Générer le PV de {$classe->nom}", 'href' => "/exports"],
+            ],
+        ];
+    }
+
+    /**
+     * Résout le contexte d'une action en attente à partir de l'historique conversationnel.
+     * Si le dernier message assistant mentionne une action pending (classe, matière, élève manquant),
+     * enrichit le message actuel avec les informations du contexte précédent.
+     */
+    private function resolvePendingContext(string $message, array $history): string
+    {
+        if (empty($history)) {
+            return $message;
+        }
+
+        // Récupérer le dernier message de l'assistant
+        $lastAssistant = null;
+        foreach (array_reverse($history) as $h) {
+            if (($h['role'] ?? '') === 'assistant') {
+                $lastAssistant = $h['content'] ?? '';
+                break;
+            }
+        }
+
+        if (!$lastAssistant) {
+            return $message;
+        }
+
+        // Détecter les contextes en attente courants dans le dernier message assistant
+
+        // Contexte : classe en attente (l'assistant a demandé la classe)
+        if (preg_match('/dans quelle classe|quelle classe|classe concernée|classe cible/i', $lastAssistant)) {
+            // Le message actuel devrait contenir le nom de la classe
+            // Tenter de récupérer la matière et l'action depuis l'historique précédent
+            $contextUser = null;
+            foreach (array_reverse($history) as $h) {
+                if (($h['role'] ?? '') === 'user') {
+                    $contextUser = $h['content'] ?? '';
+                    break;
+                }
+            }
+            if ($contextUser) {
+                // Fusionner : message précédent (contexte matière/séquence) + message actuel (classe)
+                return $contextUser . ' ' . $message;
+            }
+        }
+
+        // Contexte : matière en attente (l'assistant a demandé la matière)
+        if (preg_match('/quelle matière|matière concernée|pour quelle matière/i', $lastAssistant)) {
+            $contextUser = null;
+            foreach (array_reverse($history) as $h) {
+                if (($h['role'] ?? '') === 'user') {
+                    $contextUser = $h['content'] ?? '';
+                    break;
+                }
+            }
+            if ($contextUser) {
+                return $contextUser . ' ' . $message;
+            }
+        }
+
+        // Contexte : nom d'élève en attente (l'assistant a demandé le nom de l'élève)
+        if (preg_match('/précisez le nom|nom complet|son nom|quel élève/i', $lastAssistant)) {
+            // Récupérer l'action en attente (inscription, note, etc.) depuis l'historique
+            foreach (array_reverse($history) as $h) {
+                if (($h['role'] ?? '') === 'user') {
+                    $prevMsg = $h['content'] ?? '';
+                    // Si le message précédent contenait une intention d'action, fusionner
+                    if (preg_match('/(inscris|note|absence|retard)/i', $prevMsg)) {
+                        return $prevMsg . ' élève ' . $message;
+                    }
+                    break;
+                }
+            }
+        }
+
+        // Contexte : informations d'inscription incomplètes
+        if (preg_match('/pour que je procède à l\'inscription|veuillez préciser le nom de l\'élève/i', $lastAssistant)) {
+            // Chercher le premier message user avec "inscris" et compléter
+            foreach (array_reverse($history) as $h) {
+                if (($h['role'] ?? '') === 'user' && preg_match('/inscris|inscrire/i', $h['content'] ?? '')) {
+                    return ($h['content'] ?? '') . ' ' . $message;
+                }
+            }
+        }
+
+        return $message;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 13. SAISIE DE NOTES EN MASSE PAR DICTÉE NATURELLE
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Saisie groupée de notes dictées en langage naturel.
+     * Exemple : "Les notes de 3ème A en Maths séquence 2 : KAMGA 14, ONDOA 16/20, MBARGA 12"
+     */
+    private function handleBulkGradeEntryAction(string $message, User $user, School $school): array
+    {
+        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur', 'enseignant'])) {
+            return [
+                'executed' => false,
+                'text'     => "Votre rôle ne vous autorise pas à enregistrer des notes.",
+                'actions'  => [],
+            ];
+        }
+
+        // Extraction de la séquence
+        $sequence = 1;
+        if (preg_match('/séquence\s*(\d)/i', $message, $ms)) {
+            $sequence = min(6, max(1, (int) $ms[1]));
+        }
+        $trimestre = (int) ceil($sequence / 2);
+
+        // Détection de la classe dans le message
+        $classes = Classe::where('school_id', $school->id)->get();
+        $classeTrouvee = null;
+        foreach ($classes as $cl) {
+            if (stripos($message, $cl->nom) !== false) {
+                $classeTrouvee = $cl;
+                break;
+            }
+        }
+
+        // Détection de la matière dans le message
+        $matieres = Matiere::where('school_id', $school->id)->get();
+        $matiereTrouvee = null;
+        foreach ($matieres as $mat) {
+            if (stripos($message, $mat->nom) !== false) {
+                $matiereTrouvee = $mat;
+                break;
+            }
+        }
+
+        // Paramètres manquants — demander une par une
+        if (!$classeTrouvee && !$matiereTrouvee) {
+            $classesNoms = $classes->take(8)->pluck('nom')->implode(', ');
+            return [
+                'executed'       => false,
+                'pending_action' => 'bulk_grade_entry',
+                'text'           => "Pour enregistrer les notes en masse, précisez la **classe** et la **matière** concernées.\n\n*Exemple : « Les notes de **3ème A** en **Mathématiques** séquence 1 : KAMGA 14, ONDOA 16, MBARGA 12 »*\n\nClasses disponibles : {$classesNoms}",
+                'actions'        => [['label' => 'Saisie des notes', 'href' => '/grades/create']],
+            ];
+        }
+
+        if (!$classeTrouvee) {
+            $classesNoms = $classes->take(8)->pluck('nom')->implode(', ');
+            return [
+                'executed'       => false,
+                'pending_action' => 'bulk_grade_entry',
+                'text'           => "Matière **{$matiereTrouvee->nom}** identifiée. Dans quelle classe souhaitez-vous enregistrer ces notes ?\n\nClasses disponibles : {$classesNoms}",
+                'actions'        => [],
+            ];
+        }
+
+        if (!$matiereTrouvee) {
+            $matieresDispo = $matieres->take(8)->pluck('nom')->implode(', ');
+            return [
+                'executed'       => false,
+                'pending_action' => 'bulk_grade_entry',
+                'text'           => "Classe **{$classeTrouvee->nom}** identifiée. Pour quelle matière souhaitez-vous enregistrer des notes ?\n\nMatières disponibles : {$matieresDispo}",
+                'actions'        => [],
+            ];
+        }
+
+        // Extraction des paires NOM note à partir du message
+        // Formats acceptés : "KAMGA 14", "ONDOA 16/20", "MBARGA: 12", "Ateba=18"
+        $lignesBrutes = preg_split('/[,;\n]+/', $message);
+        $pairesExtraites = [];
+        foreach ($lignesBrutes as $ligne) {
+            $ligne = trim($ligne);
+            // Ignorer les lignes d'introduction (classe, matière, séquence)
+            if (preg_match('/(séquence|classe|matière|matiere|notes de|les notes)/i', $ligne)) continue;
+            // Extraire NOM + note : accepte "NOM 14", "NOM 14/20", "NOM: 14", "NOM=14"
+            if (preg_match('/([A-Za-zÀ-ÖØ-öø-ÿ\'\-\s]{2,30})\s*[=:]\s*(\d+(?:[.,]\d+)?)(?:\s*\/\s*20)?/i', $ligne, $pm)) {
+                $pairesExtraites[] = ['nom' => strtoupper(trim($pm[1])), 'note' => (float) str_replace(',', '.', $pm[2])];
+            } elseif (preg_match('/([A-Za-zÀ-ÖØ-öø-ÿ\'\-]+(?:\s+[A-Za-zÀ-ÖØ-öø-ÿ\'\-]+)?)\s+(\d+(?:[.,]\d+)?)(?:\s*\/\s*20)?/i', $ligne, $pm2)) {
+                $note = (float) str_replace(',', '.', $pm2[2]);
+                if ($note >= 0 && $note <= 20) {
+                    $pairesExtraites[] = ['nom' => strtoupper(trim($pm2[1])), 'note' => $note];
+                }
+            }
+        }
+
+        if (empty($pairesExtraites)) {
+            return [
+                'executed' => false,
+                'text'     => "Je n'ai pas pu extraire de notes dans votre message. Dictez les notes sous la forme :\n\n« Les notes de **{$classeTrouvee->nom}** en **{$matiereTrouvee->nom}** séquence {$sequence} : NOM1 note1, NOM2 note2, NOM3 note3 »\n\n*Exemple : KAMGA 14, ONDOA 16, MBARGA 12, ATEBA 18*",
+                'actions'  => [['label' => 'Saisie manuelle', 'href' => '/grades/create']],
+            ];
+        }
+
+        // Récupérer tous les élèves de la classe
+        $elevesDeLaClasse = Eleve::where('classe_id', $classeTrouvee->id)
+            ->where('school_id', $school->id)
+            ->get();
+
+        $notesEnregistrees = [];
+        $elevesNonTrouves = [];
+
+        DB::transaction(function () use ($pairesExtraites, $elevesDeLaClasse, $matiereTrouvee, $classeTrouvee, $sequence, $trimestre, $user, &$notesEnregistrees, &$elevesNonTrouves) {
+            foreach ($pairesExtraites as $paire) {
+                // Recherche souple par nom (partiel, sans accents)
+                $eleveTrouve = null;
+                foreach ($elevesDeLaClasse as $el) {
+                    $nomNorm  = mb_strtolower(preg_replace('/[^a-zA-Z\s]/u', '', $el->nom));
+                    $cherchNorm = mb_strtolower(preg_replace('/[^a-zA-Z\s]/u', '', $paire['nom']));
+                    if (str_contains($nomNorm, $cherchNorm) || str_contains($cherchNorm, $nomNorm)) {
+                        $eleveTrouve = $el;
+                        break;
+                    }
+                }
+
+                if (!$eleveTrouve) {
+                    $elevesNonTrouves[] = $paire['nom'];
+                    continue;
+                }
+
+                Note::updateOrCreate(
+                    [
+                        'eleve_id'   => $eleveTrouve->id,
+                        'matiere_id' => $matiereTrouvee->id,
+                        'sequence'   => $sequence,
+                        'classe_id'  => $classeTrouvee->id,
+                    ],
+                    [
+                        'note'          => $paire['note'],
+                        'enseignant_id' => $user->id,
+                        'tri'           => $trimestre,
+                        'date'          => now()->toDateString(),
+                    ]
+                );
+                $notesEnregistrees[] = "**{$eleveTrouve->nom}** : {$paire['note']}/20";
+            }
+        });
+
+        $rapport = "Notes enregistrées en **{$matiereTrouvee->nom}** — **{$classeTrouvee->nom}** (Séquence {$sequence}) :\n\n";
+        $rapport .= implode("\n", array_map(fn($n) => "✓ {$n}", $notesEnregistrees));
+
+        if (!empty($elevesNonTrouves)) {
+            $rapport .= "\n\n⚠️ **Élèves non trouvés dans la classe** (" . count($elevesNonTrouves) . ") : " . implode(', ', $elevesNonTrouves) . "\n\nVérifiez l'orthographe ou consultez la liste de la classe.";
+        }
+
+        $rapport .= "\n\n**" . count($notesEnregistrees) . " note(s) enregistrée(s)** sur " . count($pairesExtraites) . " élève(s) dictés.";
+
+        return [
+            'executed' => count($notesEnregistrees) > 0,
+            'text'     => $rapport,
+            'actions'  => [
+                ['label' => "Voir les notes de {$classeTrouvee->nom}", 'href' => '/grades/create'],
             ],
         ];
     }

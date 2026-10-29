@@ -394,10 +394,13 @@ export default function MOCAS() {
             });
 
             // Mise à jour de l'historique conversationnel
+            // Si pending_action est présent, le message assistant inclut le texte brut pour que
+            // resolvePendingContext puisse détecter le contexte (question posée) au tour suivant.
+            const assistantHistoryEntry = { role: 'assistant', content: replyText };
             setSessionHistory(prev => [
                 ...prev,
                 { role: 'user', content: query },
-                { role: 'model', content: replyText },
+                assistantHistoryEntry,
             ].slice(-10));
 
             if (!isMuted && !data.error && replyText) {
