@@ -60,7 +60,8 @@ class MocasAgentService
      */
     public function process(string $message, User $user, School $school, array $history = []): array
     {
-        $trimmed = trim($message);
+        $voiceNormalized = $this->normalizeVoiceInput($message);
+        $trimmed = trim($voiceNormalized);
         $norm    = MocasCommandRegistry::normalizeString($trimmed);
 
         // ── 1. CONTRÔLE DE SÉCURITÉ & ANTI-CONTOURNEMENT ───────────────────────
@@ -80,6 +81,28 @@ class MocasAgentService
                 'used_tool' => false,
                 'actions'   => [],
             ];
+        }
+
+        // ── 2b. CONTRÔLE VOCAL DU SON (Silence / Parle) ─────────────────────────
+        if (preg_match('/^(?:silence|tais[\s\-]toi|arrete\s+de\s+parler|arr[eê]te\s+de\s+parler|coupe\s+(?:la\s+voix|le\s+son)|stop\s+la\s+voix)$/iu', $norm)) {
+            return [
+                'text'      => "🔇 Entendu, je me tais et je coupe la lecture vocale. Vous pouvez la réactiver à tout moment en disant *« Active la voix »* ou en cliquant sur l'icône de haut-parleur.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        if (preg_match('/^(?:active\s+(?:la\s+voix|le\s+son)|remets\s+le\s+son|parle|lis[\s\-]moi\s+les\s+reponses)$/iu', $norm)) {
+            return [
+                'text'      => "🔊 La synthèse vocale est activée ! Je lirai désormais mes réponses à haute voix.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // ── 2c. GUIDE & FORMATION SUR LES COMMANDES VOCALES ─────────────────────
+        if ($this->isVoiceCommandInquiry($norm)) {
+            return $this->handleVoiceCommandsGuide($user, $school);
         }
 
         // ── 3. COMMANDE EN COURS (MACHINE À ÉTATS MULTI-TOURS) ─────────────────
@@ -1275,8 +1298,8 @@ class MocasAgentService
 
         // Mode NLU : Accepter les confirmations naturelles souples ("oui", "ok", "confirmer", "non", "annuler")
         $normMsg = MocasCommandRegistry::normalizeString($message);
-        $isNaturalCancel  = (bool) preg_match('/\b(non|no|annuler?|abandonner?|stop|laisse tomber|pas maintenant)\b/u', $normMsg);
-        $isNaturalConfirm = !$isNaturalCancel && (bool) preg_match('/\b(oui|ok|confirmer?|vas-?y|yes|d accord|valider?|execute|go|c est bon|c bon|parfait)\b/u', $normMsg);
+        $isNaturalCancel  = (bool) preg_match('/\b(non|no|annuler?|abandonner?|stop|arrete[rz]?|arr[eê]te[rz]?|laisse tomber|pas maintenant|pas question|refuse[rz]?)\b/u', $normMsg);
+        $isNaturalConfirm = !$isNaturalCancel && (bool) preg_match('/\b(oui|ok|confirmer?|je confirme|confirme|vas-?y|yes|d accord|d\'accord|valider?|execute|go|c est bon|c bon|parfait|tout a fait|exactement|absolument|bien sur)\b/u', $normMsg);
 
         if ($isNaturalCancel) {
             $this->stateService->clearState($user);
@@ -1567,17 +1590,17 @@ class MocasAgentService
         }
 
         // ── CONSULTATION ──────────────────────────────────────────────────────
-        if (preg_match('/\b(montre[rz]?|montrer|affich[eé][rz]?|afficher|liste[rz]?|lister|voi[rz]?|voir|combien|quel|quelle|quels|quelles|consulter?|cherch[eé][rz]?|chercher|trouv[eé][rz]?|trouver|donne.moi)\b/u', $norm)) {
-            if (preg_match('/\b(note|bulletin|moyenne|classement|rang)\b/u', $norm)) {
+        if (preg_match('/\b(montre[rz]?|montrer|affich[eé][rz]?|afficher|liste[rz]?|lister|voi[rz]?|voir|combien|quel|quelle|quels|quelles|consulter?|cherch[eé][rz]?|chercher|trouv[eé][rz]?|trouver|donne[\s\-]moi)\b/u', $norm)) {
+            if (preg_match('/\b(notes?|bulletins?|moyennes?|classements?|rangs?)\b/u', $norm)) {
                 return ['action' => 'consulter_notes', 'raw_intent' => 'consultation notes'];
             }
-            if (preg_match('/\b(eleve|etudiant|apprenant|effectif)\b/u', $norm)) {
+            if (preg_match('/\b(eleves?|etudiants?|apprenants?|effectifs?)\b/u', $norm)) {
                 return ['action' => 'consulter_eleves', 'raw_intent' => 'consultation élèves'];
             }
-            if (preg_match('/\b(classe|salle|section)\b/u', $norm)) {
+            if (preg_match('/\b(classes?|salles?|sections?)\b/u', $norm)) {
                 return ['action' => 'consulter_classes', 'raw_intent' => 'consultation classes'];
             }
-            if (preg_match('/\b(matiere|discipline|cours)\b/u', $norm)) {
+            if (preg_match('/\b(matieres?|disciplines?|cours)\b/u', $norm)) {
                 return ['action' => 'consulter_matieres', 'raw_intent' => 'consultation matières'];
             }
         }
@@ -2161,7 +2184,7 @@ class MocasAgentService
         $clean = trim($clean);
 
         // Recherche d'un nom de classe
-        if (preg_match('/\b(Terminale|Tle|1ère|Première|2nde|Seconde|3ème|4ème|5ème|6ème|Form\s*\d|Lower\s*Sixth|Upper\s*Sixth)\b(?:\s*([A-Za-z0-9]+))?/iu', $clean, $m)) {
+        if (preg_match('/\b(Terminale|Tle|1ère|1ere|Première|2nde|2de|Seconde|3ème|3eme|4ème|4eme|5ème|5eme|6ème|6eme|Form\s*\d|Lower\s*Sixth|Upper\s*Sixth)\b(?:\s*(?:s[ée]rie\s+)?([A-Za-z0-9]+))?/iu', $clean, $m)) {
             $res['nom'] = trim($m[1]);
             if (!empty($m[2])) {
                 $res['serie'] = trim($m[2]);
@@ -2268,6 +2291,7 @@ class MocasAgentService
         $clean = preg_replace('/(?:en|matière\s+de|matiere)\s+[A-Za-zÀ-ÖØ-öø-ÿ\s]+/iu', '', $clean);
         $clean = preg_replace('/\b\d+(?:[.,]\d+)?(?:\s*\/\s*20|\s*sur\s*20|\b)/i', '', $clean);
         $clean = preg_replace('/^(?:enregistre|mettre|mets|donne|attribue)\s+(?:la\s+note\s+de\s+|la\s+note\s+)?/iu', '', $clean);
+        $clean = preg_replace('/\b(?:pour|de|de\s+l[\'’]élève|à|a)\b/iu', '', $clean);
         $res['eleve'] = trim($clean);
 
         return $res;
@@ -2475,7 +2499,148 @@ class MocasAgentService
             str_starts_with($norm, 'annuler la commande') ||
             $norm === 'annuler' ||
             $norm === 'annule' ||
-            $norm === 'abandonner'
+            $norm === 'abandonner' ||
+            $norm === 'arrete' ||
+            $norm === 'arreter' ||
+            $norm === 'arrete tout' ||
+            $norm === 'stop' ||
+            $norm === 'laisse tomber' ||
+            $norm === 'non annule' ||
+            $norm === 'non merci'
         );
+    }
+
+    /**
+     * Normalise les commandes vocales et le langage parlé naturel.
+     */
+    public function normalizeVoiceInput(string $message): string
+    {
+        $trimmed = trim($message);
+
+        // Si le message commence déjà par un mot-clé strict, ne pas altérer
+        if (MocasCommandRegistry::parseLeadingKeyword($trimmed) !== null) {
+            return $trimmed;
+        }
+
+        // 1. Suppression des amorces vocales (wake words) en début de message
+        $withoutWake = preg_replace('/^(?:(?:ok|dis|bonjour|salut|hey|s\'?il te pla[iî]t|stp)\s+)?mocas(?:[\s,:!?-]+|\s+peux[\s\-]tu|\s+est[\s\-]ce que tu peux|\s+veux[\s\-]tu|\s+s\'?il te pla[iî]t)?\s*/iu', '', $trimmed);
+
+        if (empty(trim($withoutWake))) {
+            return $trimmed;
+        }
+
+        $res = $withoutWake;
+
+        // 2. Normalisation des classes et niveaux oraux
+        $classVoiceReplacements = [
+            '/\b(sixi[eè]me|6\s*e\b|6\s*eme\b)/iu'       => '6ème',
+            '/\b(cinqui[eè]me|5\s*e\b|5\s*eme\b)/iu'     => '5ème',
+            '/\b(quatri[eè]me|4\s*e\b|4\s*eme\b)/iu'     => '4ème',
+            '/\b(troisi[eè]me|3\s*e\b|3\s*eme\b)/iu'     => '3ème',
+            '/\b(seconde|2\s*nde\b|2\s*de\b)/iu'         => '2nde',
+            '/\b(premi[eè]re|1\s*[eè]re\b|1\s*ere\b)/iu' => '1ère',
+            '/\b(terminale|terminal)\b/iu'               => 'Terminale',
+            '/\bform\s*one\b/iu'                         => 'Form 1',
+            '/\bform\s*two\b/iu'                         => 'Form 2',
+            '/\bform\s*three\b/iu'                       => 'Form 3',
+            '/\bform\s*four\b/iu'                        => 'Form 4',
+            '/\bform\s*five\b/iu'                        => 'Form 5',
+            '/\blower\s*sixth\b/iu'                      => 'Lower Sixth',
+            '/\bupper\s*sixth\b/iu'                      => 'Upper Sixth',
+        ];
+        foreach ($classVoiceReplacements as $pattern => $replacement) {
+            $res = preg_replace($pattern, $replacement, $res);
+        }
+
+        // 3. Normalisation des notes orales courantes
+        $frenchSpokenNumbers = [
+            'zéro' => 0, 'zero' => 0, 'un' => 1, 'deux' => 2, 'trois' => 3, 'quatre' => 4,
+            'cinq' => 5, 'six' => 6, 'sept' => 7, 'huit' => 8, 'neuf' => 9, 'dix' => 10,
+            'onze' => 11, 'douze' => 12, 'treize' => 13, 'quatorze' => 14, 'quinze' => 15,
+            'seize' => 16, 'dix-sept' => 17, 'dix sept' => 17, 'dix-huit' => 18, 'dix huit' => 18,
+            'dix-neuf' => 19, 'dix neuf' => 19, 'vingt' => 20
+        ];
+
+        foreach ($frenchSpokenNumbers as $word => $val) {
+            $res = preg_replace('/\bnote(?:\s+de)?\s+' . preg_quote($word, '/') . '(?:\s+sur\s+20|\s+sur\s+vingt)?\b/iu', "note {$val}", $res);
+        }
+
+        // Demi : "14 et demi" -> "14.5"
+        $res = preg_replace('/(\b\d{1,2})\s+et\s+demi(?:e)?\b/iu', '$1.5', $res);
+        // "virgule cinq" / "virgule 5"
+        $res = preg_replace('/(\b\d{1,2})\s+virgule\s+cinq\b/iu', '$1.5', $res);
+        $res = preg_replace('/(\b\d{1,2})\s+virgule\s+(\d+)\b/iu', '$1.$2', $res);
+
+        return trim($res);
+    }
+
+    /**
+     * Détecte si la demande porte sur les commandes ou le fonctionnement vocal.
+     */
+    private function isVoiceCommandInquiry(string $norm): bool
+    {
+        return (
+            str_contains($norm, 'commande vocale') ||
+            str_contains($norm, 'commandes vocales') ||
+            str_contains($norm, 'guide vocal') ||
+            str_contains($norm, 'aide vocale') ||
+            str_contains($norm, 'controle vocal') ||
+            str_contains($norm, 'reconnaissance vocale') ||
+            str_contains($norm, 'synthese vocale') ||
+            str_contains($norm, 'parler a mocas') ||
+            str_contains($norm, 'te parler') ||
+            str_contains($norm, 'a la voix') ||
+            str_contains($norm, 'par la voix') ||
+            str_contains($norm, 'avec la voix') ||
+            (str_contains($norm, 'micro') && (str_contains($norm, 'utiliser') || str_contains($norm, 'comment') || str_contains($norm, 'fonctionne')))
+        );
+    }
+
+    /**
+     * Retourne le guide complet de formation et d'utilisation des commandes vocales.
+     */
+    private function handleVoiceCommandsGuide(User $user, School $school): array
+    {
+        $roleLabel = $this->formatRole($user->role);
+        $civility = $user->civility ?? 'Monsieur';
+        if ($user->sexe === 'F') $civility = 'Madame';
+
+        $text = "🎙️ **Guide d'Utilisation des Commandes Vocales MOCAS**\n\n"
+              . "Bonjour {$civility} ! Vous pouvez piloter mocasE entièrement à la voix grâce au microphone de votre appareil. Cliquez sur l'icône **Microphone** en bas du volet de discussion, ou utilisez l'amorce vocale *« Mocas, ... »*.\n\n"
+              . "Voici les principales commandes vocales adaptées à votre profil ({$roleLabel}) :\n\n"
+              . "🏫 **1. Classes & Niveaux**\n"
+              . "- *« Mocas, crée la classe de 6ème A »*\n"
+              . "- *« Crée une classe de Terminale C »*\n"
+              . "- *« Supprime la classe de 5ème B »* (MOCAS demandera votre confirmation)\n"
+              . "- *« Donne-moi la liste des classes »*\n\n"
+              . "👨‍🎓 **2. Registre des Élèves**\n"
+              . "- *« Mocas, inscris l'élève Marie Mbarga en 4ème A »*\n"
+              . "- *« Recherche l'élève Kamga »*\n"
+              . "- *« Combien d'élèves avons-nous inscrits ? »*\n\n"
+              . "📝 **3. Notes & Séquences**\n"
+              . "- *« Enregistre la note 15 en Mathématiques pour Paul en 3ème »*\n"
+              . "- *« Montre-moi les notes de 6ème A en Français »*\n"
+              . "- *« Déverrouille la saisie des notes pour la séquence 1 »*\n"
+              . "- *« Verrouille la saisie de la séquence 2 »*\n\n"
+              . "📊 **4. Matières & Enseignants**\n"
+              . "- *« Quelles sont les matières enregistrées ? »*\n"
+              . "- *« Liste des enseignants »*\n\n"
+              . "🛡️ **5. Validation & Sécurité Vocale**\n"
+              . "Toute opération administrative majeure (création, suppression, modification) vous sera toujours résumée à voix haute pour confirmation :\n"
+              . "- Pour valider : dites simplement *« Oui »*, *« Je confirme »* ou *« C'est bon vas-y »*.\n"
+              . "- Pour annuler : dites *« Non »*, *« Annule »* ou *« Arrête »*.\n\n"
+              . "🔊 **6. Contrôle Audio**\n"
+              . "- Dites *« Silence »*, *« Tais-toi »* ou *« Arrête de parler »* pour stopper la voix de MOCAS.\n"
+              . "- Dites *« Active la voix »* ou *« Parle »* pour réactiver la lecture vocale automatique.";
+
+        return [
+            'text'      => $text,
+            'used_tool' => false,
+            'actions'   => [
+                ['label' => 'Saisie des notes', 'href' => '/grades/create'],
+                ['label' => 'Gestion des classes', 'href' => '/classes'],
+                ['label' => 'Registre élèves', 'href' => '/students'],
+            ],
+        ];
     }
 }

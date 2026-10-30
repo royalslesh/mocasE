@@ -205,6 +205,7 @@ export default function MOCAS() {
     const [isMuted, setIsMuted] = useState(() => {
         try { return localStorage.getItem('mocas_muted') === 'true'; } catch { return false; }
     });
+    const [showVoiceGuide, setShowVoiceGuide] = useState(false);
 
     const [isListening, setIsListening] = useState(false);
     const [isSpeaking, setIsSpeaking] = useState(false);
@@ -273,8 +274,8 @@ export default function MOCAS() {
     }, [isOpen]);
 
     // ─── Synthèse Vocale ────────────────────────────────────────────────────
-    const speakText = useCallback((rawText) => {
-        if (isMuted || typeof window === 'undefined' || !window.speechSynthesis) return;
+    const speakText = useCallback((rawText, force = false) => {
+        if ((!force && isMuted) || typeof window === 'undefined' || !window.speechSynthesis) return;
 
         window.speechSynthesis.cancel();
 
@@ -282,6 +283,7 @@ export default function MOCAS() {
             .replace(/\*\*(.*?)\*\*/g, '$1')
             .replace(/\*(.*?)\*/g, '$1')
             .replace(/`([^`]+)`/g, '$1')
+            .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1')
             .replace(/[•\-\*]\s+/g, '')
             .replace(/<[^>]+>/g, '')
             .trim();
@@ -316,7 +318,7 @@ export default function MOCAS() {
         if (!SR) {
             addMessage({
                 role: 'model',
-                content: "La reconnaissance vocale n'est pas prise en charge par ce navigateur. Utilisez la saisie écrite.",
+                content: "La reconnaissance vocale n'est pas prise en charge par ce navigateur. Utilisez un navigateur compatible (Chrome, Edge).",
                 error: false,
             });
             return;
@@ -332,7 +334,31 @@ export default function MOCAS() {
         rec.onresult = (e) => {
             const transcript = e.results[0][0].transcript;
             setIsListening(false);
-            sendMessage(transcript);
+
+            // Traitement direct des ordres vocaux d'arrêt/activation sonore
+            const lower = transcript.toLowerCase().trim();
+            if (/^(?:silence|tais[\s-]toi|arrete|arrête|stop|coupe le son|coupe la voix)/i.test(lower)) {
+                stopSpeaking();
+                setIsMuted(true);
+                addMessage({ role: 'user', content: transcript });
+                addMessage({
+                    role: 'model',
+                    content: "🔇 Entendu, je me tais et je coupe le son. Dites *« Active la voix »* pour me réentendre.",
+                    actions: [],
+                });
+                return;
+            }
+
+            if (/^(?:active le son|active la voix|parle|remets le son)/i.test(lower)) {
+                setIsMuted(false);
+                addMessage({ role: 'user', content: transcript });
+                const reply = "🔊 La synthèse vocale est activée ! Je lis désormais mes réponses à haute voix.";
+                addMessage({ role: 'model', content: reply, actions: [] });
+                speakText(reply, true);
+                return;
+            }
+
+            sendMessage(transcript, true);
         };
         rec.onerror = () => setIsListening(false);
         rec.onend   = () => setIsListening(false);
@@ -383,11 +409,12 @@ export default function MOCAS() {
     }
 
     // ─── Envoi du message (Appel direct au serveur) ─────────────────────────
-    async function sendMessage(text = null) {
+    async function sendMessage(text = null, fromVoice = false) {
         const query = (text ?? inputValue).trim();
         if (!query || isLoading) return;
 
         setInputValue('');
+        setShowVoiceGuide(false);
         addMessage({ role: 'user', content: query });
         setIsLoading(true);
 
@@ -437,8 +464,6 @@ export default function MOCAS() {
             });
 
             // Mise à jour de l'historique conversationnel
-            // Si pending_action est présent, le message assistant inclut le texte brut pour que
-            // resolvePendingContext puisse détecter le contexte (question posée) au tour suivant.
             const assistantHistoryEntry = { role: 'assistant', content: replyText };
             setSessionHistory(prev => [
                 ...prev,
@@ -446,8 +471,8 @@ export default function MOCAS() {
                 assistantHistoryEntry,
             ].slice(-10));
 
-            if (!isMuted && !data.error && replyText) {
-                speakText(replyText);
+            if ((!isMuted || fromVoice) && !data.error && replyText) {
+                speakText(replyText, fromVoice);
             }
 
         } catch (err) {
@@ -461,8 +486,8 @@ export default function MOCAS() {
                 actions: emergency.actions || [],
                 error: true,
             });
-            if (!isMuted && emergency.answer) {
-                speakText(emergency.answer);
+            if ((!isMuted || fromVoice) && emergency.answer) {
+                speakText(emergency.answer, fromVoice);
             }
         } finally {
             setIsLoading(false);
@@ -584,6 +609,22 @@ export default function MOCAS() {
                         </div>
 
                         <div className="flex items-center gap-1.5">
+                            {/* Bouton Guide Vocal */}
+                            <button
+                                onClick={() => setShowVoiceGuide(v => !v)}
+                                className={`p-2 rounded-xl transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-bold ${
+                                    showVoiceGuide
+                                        ? 'bg-emerald-500 text-white shadow-md'
+                                        : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                                }`}
+                                title={showVoiceGuide ? "Fermer le guide vocal" : "Guide des commandes vocales"}
+                            >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                                </svg>
+                                <span className="hidden sm:inline">Vocal</span>
+                            </button>
+
                             {/* Bouton Muet / Voix */}
                             <button
                                 onClick={() => {
@@ -619,6 +660,87 @@ export default function MOCAS() {
                             </button>
                         </div>
                     </div>
+
+                    {/* Volet Guide des Commandes Vocales */}
+                    {showVoiceGuide && (
+                        <div className="p-4 bg-slate-900/95 text-white border-b border-slate-800 shrink-0 max-h-[300px] overflow-y-auto space-y-3 animate-in fade-in slide-in-from-top-2 duration-150" style={{ scrollbarWidth: 'thin' }}>
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                                    <h4 className="text-xs font-black uppercase tracking-wider text-emerald-400">
+                                        Commandes Vocales MOCAS
+                                    </h4>
+                                </div>
+                                <button
+                                    onClick={() => setShowVoiceGuide(false)}
+                                    className="text-[10px] text-slate-400 hover:text-white underline cursor-pointer"
+                                >
+                                    Fermer
+                                </button>
+                            </div>
+                            <p className="text-[11px] text-slate-300 leading-relaxed">
+                                Cliquez sur le microphone en bas ou dites <span className="text-emerald-300 font-semibold">« Mocas, ... »</span>. Vous pouvez aussi cliquer sur l'un des exemples ci-dessous :
+                            </p>
+                            <div className="space-y-2 text-[11px]">
+                                <div>
+                                    <p className="font-bold text-slate-200 mb-1">🏫 Classes :</p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {['Mocas, crée la classe de 6ème A', 'Mocas, crée la classe de Terminale C', 'Donne-moi la liste des classes'].map(cmd => (
+                                            <button
+                                                key={cmd}
+                                                onClick={() => sendMessage(cmd, false)}
+                                                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-emerald-600 text-slate-200 hover:text-white transition-all text-[11px] cursor-pointer text-left"
+                                            >
+                                                « {cmd} »
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div>
+                                    <p className="font-bold text-slate-200 mb-1">👨‍🎓 Élèves :</p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {['Mocas, inscris Paul Ondoa en 3ème', 'Combien d\'élèves avons-nous ?'].map(cmd => (
+                                            <button
+                                                key={cmd}
+                                                onClick={() => sendMessage(cmd, false)}
+                                                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-emerald-600 text-slate-200 hover:text-white transition-all text-[11px] cursor-pointer text-left"
+                                            >
+                                                « {cmd} »
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div>
+                                    <p className="font-bold text-slate-200 mb-1">📝 Notes & Séquences :</p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {['Enregistre la note 15 en Maths pour Paul', 'Déverrouille la saisie pour la séquence 1', 'Verrouille la saisie de la séquence 2'].map(cmd => (
+                                            <button
+                                                key={cmd}
+                                                onClick={() => sendMessage(cmd, false)}
+                                                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-emerald-600 text-slate-200 hover:text-white transition-all text-[11px] cursor-pointer text-left"
+                                            >
+                                                « {cmd} »
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div>
+                                    <p className="font-bold text-slate-200 mb-1">🔇 Audio & Silence :</p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {['Silence', 'Active la voix'].map(cmd => (
+                                            <button
+                                                key={cmd}
+                                                onClick={() => sendMessage(cmd, false)}
+                                                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-rose-600 text-slate-200 hover:text-white transition-all text-[11px] cursor-pointer text-left"
+                                            >
+                                                « {cmd} »
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Zone de discussion Fond contrasté */}
                     <div className="flex-1 overflow-y-auto px-4 py-4 space-y-1 text-xs bg-slate-50 dark:bg-slate-950/70" style={{ scrollbarWidth: 'thin' }}>
@@ -727,10 +849,10 @@ export default function MOCAS() {
                                 onClick={isListening ? stopListening : startListening}
                                 className={`p-2.5 rounded-2xl transition-all cursor-pointer shrink-0 ${
                                     isListening
-                                        ? 'bg-rose-600 text-white'
+                                        ? 'bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-600/40 ring-4 ring-rose-400/30'
                                         : 'bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-300 border border-gray-300 dark:border-slate-700'
                                 }`}
-                                title={isListening ? "Arrêter l'écoute" : "Parler à voix haute"}
+                                title={isListening ? "Arrêter l'écoute" : "Parler à voix haute (Commandes Vocales)"}
                             >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
