@@ -71,6 +71,7 @@ class ProviseurController extends Controller
                 }),
             ],
             'role' => 'required|string|in:vice_principal,censeur,enseignant,etudiant,proviseur,comptable,surveillant',
+            'sexe' => 'nullable|string|in:M,F',
             'level_id' => 'nullable|exists:levels,id',
             'assignments' => 'nullable|array',
             'assignments.*.subject_id' => 'required_with:assignments|exists:matieres,id',
@@ -91,6 +92,7 @@ class ProviseurController extends Controller
             'email' => $request->email,
             'password' => Hash::make('Mocas2026'), // Default password
             'role' => $request->role,
+            'sexe' => $request->sexe,
             'school_id' => $schoolId,
         ]);
 
@@ -140,6 +142,7 @@ class ProviseurController extends Controller
                 })->ignore($user->id),
             ],
             'role' => 'required|string|in:vice_principal,censeur,enseignant,etudiant,proviseur,comptable,surveillant',
+            'sexe' => 'nullable|string|in:M,F',
             'level_id' => 'nullable|exists:levels,id',
             'assignments' => 'nullable|array',
             'assignments.*.subject_id' => 'required_with:assignments|exists:matieres,id',
@@ -187,6 +190,7 @@ class ProviseurController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'role' => $request->role,
+            'sexe' => $request->sexe,
         ]);
 
         // Update subject assignments for enseignants

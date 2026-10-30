@@ -9,9 +9,9 @@ export default function Dashboard({ auth, stats }) {
         { name: 'Personnel', href: route('proviseur.staff.index'), icon: 'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2', role: 'proviseur', color: 'rose' },
         { name: 'Délais Notes', href: route('proviseur.deadlines.index'), icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z', role: 'proviseur', color: 'amber' },
         { name: 'Ouvrir Classe', href: route('levels.index'), icon: 'M12 6v6m0 0v6m0-6h6m-6 0H6', role: 'proviseur', color: 'emerald' },
-        { name: 'Inscrire Élève', href: route('students.create'), icon: 'M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z', role: ['proviseur', 'censeur'], color: 'amber' },
-        { name: 'Notes', href: route('grades.create'), icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2', role: ['proviseur', 'censeur', 'enseignant'], color: 'indigo' },
-        { name: 'Bulletins', href: route('students.index'), icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z', role: ['proviseur', 'censeur'], color: 'rose' },
+        { name: 'Inscrire Élève', href: route('students.create'), icon: 'M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z', role: ['proviseur', 'vice_principal', 'censeur'], color: 'amber' },
+        { name: 'Notes', href: route('grades.create'), icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2', role: ['proviseur', 'vice_principal', 'censeur', 'enseignant'], color: 'indigo' },
+        { name: 'Bulletins', href: route('students.index'), icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z', role: ['proviseur', 'vice_principal', 'censeur'], color: 'rose' },
     ].filter(action => Array.isArray(action.role) ? action.role.includes(auth.user.role) : action.role === auth.user.role);
 
     return (
@@ -42,7 +42,7 @@ export default function Dashboard({ auth, stats }) {
                             </div>
                             <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white tracking-tighter leading-tight sm:leading-none">
                                 Bonjour, <br />
-                                <span style={{ color: 'var(--primary-color)' }}>{auth.user.role === 'proviseur' ? 'Directeur' : ''} {auth.user.name}</span>
+                                <span style={{ color: 'var(--primary-color)' }}>{auth.user.formal_title ? auth.user.formal_title + ' ' + auth.user.name : auth.user.name}</span>
                             </h1>
                             <p className="text-gray-400 text-xs sm:text-sm lg:text-base font-medium leading-relaxed max-w-md">
                                 Bienvenue sur le centre de gestion de <span className="text-white font-bold">{school_name || 'votre établissement'}</span>.

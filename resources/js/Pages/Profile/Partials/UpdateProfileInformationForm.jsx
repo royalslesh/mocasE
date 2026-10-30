@@ -15,6 +15,7 @@ export default function UpdateProfileInformation({
     const { data, setData, patch, errors, processing, recentlySuccessful } =
         useForm({
             name: user.name || '',
+            sexe: user.sexe || '',
             phone: user.phone || '',
             email: user.email || '',
         });
@@ -28,6 +29,7 @@ export default function UpdateProfileInformation({
         const roles = {
             super_admin: { label: 'Super Administrateur', color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300' },
             proviseur: { label: 'Chef d\'Établissement / Proviseur', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' },
+            vice_principal: { label: 'Vice-Principal (Censeur Général)', color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300' },
             censeur: { label: 'Censeur des Études', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
             surveillant: { label: 'Surveillant Général', color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' },
             enseignant: { label: 'Enseignant', color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300' },
@@ -62,6 +64,20 @@ export default function UpdateProfileInformation({
 
             <form onSubmit={submit} className="mt-6 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <InputLabel htmlFor="sexe" value="Civilité / Sexe" className="font-bold text-xs uppercase text-gray-700 dark:text-gray-300" />
+                        <select
+                            id="sexe"
+                            className="mt-1 block w-full rounded-xl border border-gray-200 dark:border-white/10 dark:bg-[#1a221f] dark:text-white focus:ring-emerald-500 font-bold text-sm p-3"
+                            value={data.sexe}
+                            onChange={(e) => setData('sexe', e.target.value)}
+                        >
+                            <option value="">-- Non précisé --</option>
+                            <option value="M">Monsieur (M)</option>
+                            <option value="F">Madame (F)</option>
+                        </select>
+                        <InputError className="mt-2" message={errors.sexe} />
+                    </div>
                     <div>
                         <InputLabel htmlFor="name" value="Nom Complet" className="font-bold text-xs uppercase text-gray-700 dark:text-gray-300" />
                         <TextInput

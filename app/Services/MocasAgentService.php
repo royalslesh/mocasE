@@ -36,6 +36,24 @@ class MocasAgentService
     }
 
     /**
+     * Exécute un outil directement après vérification des droits (compatibilité dispatcher).
+     */
+    public function executeTool(string $tool, array $params, User $user, School $school): array
+    {
+        if (!$this->checkRoleForIntent($tool, $user->role)) {
+            return [
+                'success' => false,
+                'message' => "Votre rôle (" . $this->formatRole($user->role) . ") ne vous autorise pas à effectuer cette opération.",
+            ];
+        }
+
+        return [
+            'success' => true,
+            'message' => "Opération autorisée.",
+        ];
+    }
+
+    /**
      * Point d'entrée principal de traitement du message pour l'agent.
      * 
      * @return array{text: string, used_tool: bool, actions: array, pending_action?: string|null}
@@ -1435,7 +1453,7 @@ class MocasAgentService
         $roleOk = $this->checkRoleForIntent($intent['action'], $user->role);
         if (!$roleOk) {
             return [
-                'text'      => "Votre rôle (" . $this->formatRole($user->role) . ") ne vous permet pas d'effectuer cette opération.",
+                'text'      => "Votre rôle (" . $this->formatRole($user->role) . ") ne vous autorise pas à effectuer cette opération (réservée aux profils autorisés).",
                 'used_tool' => false,
                 'actions'   => [],
             ];
@@ -1995,9 +2013,9 @@ class MocasAgentService
 
         // Salutations chaleureuses
         if (preg_match('/\b(bonjour|salut|bonsoir|coucou|hello|bon apres-midi|bonne journee)\b/u', $norm)) {
-            $prenom = explode(' ', trim($user->name))[0] ?? $user->name;
+            $title = $user->formal_title ? $user->formal_title . ' ' . $user->name : (explode(' ', trim($user->name))[0] ?? $user->name);
             return [
-                'text'      => "Bonjour {$prenom} ! Je suis MOCAS, votre assistant pour {$school->name}.\n\nJe suis prêt à vous assister : consultation, saisie de notes, inscriptions, gestion des classes ou conseils pédagogiques. Que souhaiteriez-vous faire aujourd'hui ?",
+                'text'      => "Bonjour {$title} ! Je suis MOCAS, votre assistant pour {$school->name}.\n\nJe suis prêt à vous assister : consultation, saisie de notes, inscriptions, gestion des classes ou conseils pédagogiques. Que souhaiteriez-vous faire aujourd'hui ?",
                 'used_tool' => false,
                 'actions'   => [
                     ['label' => 'Saisie des notes', 'href' => '/grades/create'],

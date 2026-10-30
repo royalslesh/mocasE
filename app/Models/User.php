@@ -28,6 +28,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'sexe',
         'phone',
         'password',
         'role',
@@ -43,6 +44,12 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+    ];
+
+    protected $appends = [
+        'civility',
+        'civility_abbr',
+        'formal_title',
     ];
 
     /**
@@ -95,5 +102,38 @@ class User extends Authenticatable
                 throw new \Exception("Le profil Super Administrateur ne peut jamais être supprimé.");
             }
         });
+    }
+
+    public function getCivilityAttribute(): string
+    {
+        return match ($this->sexe) {
+            'M'     => 'Monsieur',
+            'F'     => 'Madame',
+            default => 'M./Mme',
+        };
+    }
+
+    public function getCivilityAbbrAttribute(): string
+    {
+        return match ($this->sexe) {
+            'M'     => 'M.',
+            'F'     => 'Mme',
+            default => 'M./Mme',
+        };
+    }
+
+    public function getFormalTitleAttribute(): string
+    {
+        $isF = $this->sexe === 'F';
+
+        return match ($this->role) {
+            self::ROLE_PROVISEUR      => $isF ? 'Madame la Proviseure' : 'Monsieur le Proviseur',
+            self::ROLE_VICE_PRINCIPAL => $isF ? 'Madame la Vice-Principale' : 'Monsieur le Vice-Principal',
+            self::ROLE_CENSEUR        => $isF ? 'Madame la Censeure' : 'Monsieur le Censeur',
+            self::ROLE_ENSEIGNANT     => $isF ? 'Madame' : 'Monsieur',
+            'surveillant'             => $isF ? 'Madame la Surveillante Générale' : 'Monsieur le Surveillant Général',
+            'comptable'               => $isF ? 'Madame l\'Économe' : 'Monsieur l\'Économe',
+            default                   => $this->civility,
+        };
     }
 }

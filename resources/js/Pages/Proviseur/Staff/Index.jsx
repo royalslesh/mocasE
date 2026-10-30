@@ -165,7 +165,12 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
                                 </span>
                             </div>
 
-                            <h3 className="text-2xl font-black text-gray-900 dark:text-white mb-1 tracking-tight truncate group-hover:opacity-80 transition-opacity" style={{ color: 'var(--primary-color)' }}>{member.name}</h3>
+                            <h3 className="text-2xl font-black text-gray-900 dark:text-white mb-1 tracking-tight truncate group-hover:opacity-80 transition-opacity flex items-center gap-2" style={{ color: 'var(--primary-color)' }}>
+                                <span className="text-xs px-2 py-0.5 rounded-md font-bold bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300">
+                                    {member.sexe === 'F' ? 'Mme' : member.sexe === 'M' ? 'M.' : '—'}
+                                </span>
+                                {member.name}
+                            </h3>
                             <p className="text-sm font-bold text-gray-400 truncate mb-6">{member.email}</p>
 
                             <div className="pt-6 border-t border-gray-50 dark:border-white/5">
@@ -251,7 +256,21 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                 <div className="space-y-2">
-                                    <label className="text-xs font-black uppercase tracking-widest px-2 text-gray-400 dark:text-emerald-500/80">Nom Complet</label>
+                                    <label className="text-xs font-black uppercase tracking-widest px-2 text-gray-400 dark:text-emerald-500/80">Civilité / Sexe</label>
+                                    <select
+                                        value={data.sexe}
+                                        onChange={e => setData('sexe', e.target.value)}
+                                        className="w-full bg-gray-50 dark:bg-[#1a221f] border border-gray-100 dark:border-white/10 rounded-2xl p-5 font-bold text-gray-900 dark:text-white transition-all focus:ring-4 focus:ring-offset-2 dark:focus:ring-offset-[var(--dark-bg)]"
+                                        style={{ '--tw-ring-color': 'var(--primary-color)' }}
+                                    >
+                                        <option value="">-- Choisir la civilité --</option>
+                                        <option value="M">Monsieur (M)</option>
+                                        <option value="F">Madame (F)</option>
+                                    </select>
+                                    {errors.sexe && <p className="text-red-500 text-xs px-2 font-bold">{errors.sexe}</p>}
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-black uppercase tracking-widest px-2 text-gray-400 dark:text-emerald-500/80">Nom Complet & Prénom</label>
                                     <input
                                         type="text"
                                         value={data.name}
@@ -271,7 +290,8 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
                                         style={{ '--tw-ring-color': 'var(--primary-color)' }}
                                     >
                                         <option value="" className="bg-white dark:bg-gray-900 text-gray-400">-- Choisir un Rôle --</option>
-                                        <option value="vice_principal" className="bg-white dark:bg-gray-900 text-purple-700 dark:text-purple-400 font-bold">Vice-Principal (Censeur Général)</option>`n                                        <option value="censeur" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Censeur</option>
+                                        <option value="vice_principal" className="bg-white dark:bg-gray-900 text-purple-700 dark:text-purple-400 font-bold">Vice-Principal (Censeur Général)</option>
+                                        <option value="censeur" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Censeur</option>
                                         <option value="enseignant" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Enseignant</option>
                                         <option value="surveillant" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Surveillant Général</option>
                                         <option value="comptable" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Comptable / Économe</option>
