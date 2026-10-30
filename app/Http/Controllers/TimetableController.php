@@ -29,7 +29,7 @@ class TimetableController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur', 'surveillant'])) {
+        if (!in_array($user->role, ['super_admin', 'proviseur', 'vice_principal', 'censeur', 'surveillant'])) {
             abort(403, "Accès réservé à la direction et à la vie scolaire.");
         }
 
@@ -73,7 +73,7 @@ class TimetableController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur'])) {
+        if (!in_array($user->role, ['super_admin', 'proviseur', 'vice_principal', 'censeur'])) {
             abort(403, "Accès non autorisé.");
         }
 
@@ -120,7 +120,7 @@ class TimetableController extends Controller
     public function destroy(Timetable $timetable)
     {
         $user = auth()->user();
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur'])) {
+        if (!in_array($user->role, ['super_admin', 'proviseur', 'vice_principal', 'censeur'])) {
             abort(403, "Accès non autorisé.");
         }
 
@@ -139,7 +139,7 @@ class TimetableController extends Controller
     public function generateTemplate(Request $request)
     {
         $user = $request->user();
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur'])) {
+        if (!in_array($user->role, ['super_admin', 'proviseur', 'vice_principal', 'censeur'])) {
             abort(403, "Accès non autorisé.");
         }
 
@@ -211,7 +211,7 @@ class TimetableController extends Controller
     public function dailySheet(Request $request)
     {
         $user = $request->user();
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur', 'surveillant'])) {
+        if (!in_array($user->role, ['super_admin', 'proviseur', 'vice_principal', 'censeur', 'surveillant'])) {
             abort(403, "Accès réservé au personnel administratif et à la surveillance générale.");
         }
 

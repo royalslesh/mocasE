@@ -122,7 +122,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
     })->name('coming.soon');
 
     // Academic Management (Proviseur & Censeur)
-    Route::middleware(['role:super_admin,proviseur,censeur'])->group(function () {
+    Route::middleware(['role:super_admin,proviseur,vice_principal,censeur'])->group(function () {
         // Importation en masse d'élèves par classe
         Route::get('/students/import', [\App\Http\Controllers\StudentImportController::class, 'showImport'])->name('students.import');
         Route::post('/students/import', [\App\Http\Controllers\StudentImportController::class, 'processImport'])->name('students.import.process');
@@ -138,7 +138,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
     });
 
     // Enseignant Routes
-    Route::middleware(['role:super_admin,proviseur,censeur,enseignant'])->group(function () {
+    Route::middleware(['role:super_admin,proviseur,vice_principal,censeur,enseignant'])->group(function () {
         Route::get('/students', [StudentController::class, 'index'])->name('students.index');
         Route::get('/grades/create', [GradeController::class, 'create'])->name('grades.create');
         Route::post('/grades', [GradeController::class, 'store'])->name('grades.store');
@@ -147,7 +147,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
     });
 
     // Student & Report Routes
-    Route::middleware(['role:super_admin,proviseur,censeur,enseignant,etudiant'])->group(function () {
+    Route::middleware(['role:super_admin,proviseur,vice_principal,censeur,enseignant,etudiant'])->group(function () {
         Route::get('/reports/{id}', [ReportController::class, 'show'])->name('reports.show');
         Route::post('/reports/{id}/sign', [ReportController::class, 'sign'])->name('reports.sign');
         // PDF Downloads
@@ -161,7 +161,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
     });
 
     // Prof Principal (Proviseur & Censeur)
-    Route::middleware(['role:super_admin,proviseur,censeur'])->group(function () {
+    Route::middleware(['role:super_admin,proviseur,vice_principal,censeur'])->group(function () {
         Route::put('/classes/{classeId}/principal', [ReportController::class, 'setPrincipalTeacher'])->name('classes.principal');
     });
 
@@ -190,7 +190,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
     });
 
     // Module Discipline (Proviseur, Censeur, Surveillant)
-    Route::middleware(['role:super_admin,proviseur,censeur,surveillant'])->group(function () {
+    Route::middleware(['role:super_admin,proviseur,vice_principal,censeur,surveillant'])->group(function () {
         Route::get('/discipline', [\App\Http\Controllers\DisciplineController::class, 'index'])->name('discipline.index');
         Route::get('/discipline/classe/{classe}', [\App\Http\Controllers\DisciplineController::class, 'classe'])->name('discipline.classe');
         Route::post('/discipline', [\App\Http\Controllers\DisciplineController::class, 'store'])->name('discipline.store');
@@ -205,7 +205,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
     });
 
     // Export / Impression PDF & Emplois du Temps (Proviseur + Censeur)
-    Route::middleware(['role:super_admin,proviseur,censeur'])->group(function () {
+    Route::middleware(['role:super_admin,proviseur,vice_principal,censeur'])->group(function () {
         Route::get('/exports', [\App\Http\Controllers\ExportController::class, 'index'])->name('exports.index');
         Route::get('/exports/students', [\App\Http\Controllers\ExportController::class, 'studentList'])->name('exports.students');
         Route::get('/exports/staff', [\App\Http\Controllers\ExportController::class, 'staffList'])->name('exports.staff');

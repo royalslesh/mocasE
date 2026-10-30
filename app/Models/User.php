@@ -14,6 +14,7 @@ class User extends Authenticatable
 
     const ROLE_SUPER_ADMIN = 'super_admin';
     const ROLE_PROVISEUR = 'proviseur';
+    const ROLE_VICE_PRINCIPAL = 'vice_principal';
     const ROLE_CENSEUR = 'censeur';
     const ROLE_ENSEIGNANT = 'enseignant';
     const ROLE_ETUDIANT = 'etudiant';
@@ -60,6 +61,11 @@ class User extends Authenticatable
     public function isSuperAdmin()
     {
         return $this->role === self::ROLE_SUPER_ADMIN;
+    }
+
+    public function isVicePrincipal(): bool
+    {
+        return $this->role === self::ROLE_VICE_PRINCIPAL;
     }
 
     public function school()

@@ -1581,10 +1581,10 @@ class MocasAgentService
         $adminActions   = ['creer_classe', 'supprimer_classe', 'modifier_classe', 'creer_matiere', 'supprimer_matiere', 'deverrouiller_saisie', 'verrouiller_saisie', 'creer_eleve', 'supprimer_eleve', 'modifier_eleve', 'creer_enseignant', 'supprimer_enseignant', 'modifier_enseignant', 'enregistrer_absence'];
 
         if (in_array($action, $teacherActions)) {
-            return in_array($role, ['enseignant', 'censeur', 'proviseur', 'super_admin']);
+            return in_array($role, ['enseignant', 'censeur', 'vice_principal', 'proviseur', 'super_admin']);
         }
         if (in_array($action, $adminActions)) {
-            return in_array($role, ['censeur', 'proviseur', 'super_admin']);
+            return in_array($role, ['censeur', 'vice_principal', 'proviseur', 'super_admin']);
         }
         return true;
     }
@@ -2415,12 +2415,13 @@ class MocasAgentService
     private function formatRole(string $role): string
     {
         return match ($role) {
-            'super_admin' => 'Super Administrateur',
-            'proviseur'   => 'Proviseur',
-            'censeur'     => 'Censeur',
-            'enseignant'  => 'Enseignant',
-            'surveillant' => 'Surveillant',
-            default       => ucfirst($role),
+            'super_admin'    => 'Super Administrateur',
+            'proviseur'      => 'Proviseur',
+            'vice_principal' => 'Vice-Principal (Censeur Général)',
+            'censeur'        => 'Censeur',
+            'enseignant'     => 'Enseignant',
+            'surveillant'    => 'Surveillant',
+            default          => ucfirst($role),
         };
     }
 

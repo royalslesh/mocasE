@@ -28,7 +28,7 @@ class ProviseurController extends Controller
         }
 
         $staff = User::where('school_id', $schoolId)
-            ->whereIn('role', [User::ROLE_PROVISEUR, User::ROLE_CENSEUR, User::ROLE_ENSEIGNANT, 'surveillant', 'comptable'])
+            ->whereIn('role', [User::ROLE_PROVISEUR, User::ROLE_VICE_PRINCIPAL, User::ROLE_CENSEUR, User::ROLE_ENSEIGNANT, 'surveillant', 'comptable'])
             ->with(['teacherAssignments.subject', 'teacherAssignments.classe'])
             ->get();
 
@@ -42,6 +42,7 @@ class ProviseurController extends Controller
             'subjects' => $subjects,
             'classes' => $classes,
             'roles' => [
+                ['value' => User::ROLE_VICE_PRINCIPAL, 'label' => 'Vice-Principal (Censeur Général)'],
                 ['value' => User::ROLE_CENSEUR, 'label' => 'Censeur'],
                 ['value' => User::ROLE_ENSEIGNANT, 'label' => 'Enseignant'],
                 ['value' => 'surveillant', 'label' => 'Surveillant Général'],
@@ -69,7 +70,7 @@ class ProviseurController extends Controller
                     return $q->where('school_id', $schoolId);
                 }),
             ],
-            'role' => 'required|string|in:censeur,enseignant,etudiant,proviseur,comptable,surveillant',
+            'role' => 'required|string|in:vice_principal,censeur,enseignant,etudiant,proviseur,comptable,surveillant',
             'level_id' => 'nullable|exists:levels,id',
             'assignments' => 'nullable|array',
             'assignments.*.subject_id' => 'required_with:assignments|exists:matieres,id',
@@ -138,7 +139,7 @@ class ProviseurController extends Controller
                     return $q->where('school_id', $schoolId);
                 })->ignore($user->id),
             ],
-            'role' => 'required|string|in:censeur,enseignant,etudiant,proviseur,comptable,surveillant',
+            'role' => 'required|string|in:vice_principal,censeur,enseignant,etudiant,proviseur,comptable,surveillant',
             'level_id' => 'nullable|exists:levels,id',
             'assignments' => 'nullable|array',
             'assignments.*.subject_id' => 'required_with:assignments|exists:matieres,id',

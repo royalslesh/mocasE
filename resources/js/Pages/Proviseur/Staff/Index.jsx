@@ -1,4 +1,4 @@
-﻿import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm, usePage, router } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -158,8 +158,8 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
                                 <div className="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-xl" style={{ backgroundColor: 'color-mix(in srgb, var(--primary-color), transparent 90%)', color: 'var(--primary-color)' }}>
                                     {member.name.charAt(0)}
                                 </div>
-                                <span className={`px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${member.role === 'proviseur' ? 'bg-blue-100 text-blue-700' : member.role === 'censeur' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-white/70'}`}>
-                                    {member.role === 'enseignant' ? (
+                                <span className={`px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${member.role === 'proviseur' ? 'bg-blue-100 text-blue-700' : member.role === 'vice_principal' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300' : member.role === 'censeur' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-white/70'}`}>
+                                    {member.role === 'vice_principal' ? 'Vice-Principal' : member.role === 'enseignant' ? (
                                         <span style={{ color: 'var(--primary-color)' }}>{member.role}</span>
                                     ) : member.role}
                                 </span>
@@ -271,7 +271,7 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
                                         style={{ '--tw-ring-color': 'var(--primary-color)' }}
                                     >
                                         <option value="" className="bg-white dark:bg-gray-900 text-gray-400">-- Choisir un Rôle --</option>
-                                        <option value="censeur" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Censeur</option>
+                                        <option value="vice_principal" className="bg-white dark:bg-gray-900 text-purple-700 dark:text-purple-400 font-bold">Vice-Principal (Censeur Général)</option>`n                                        <option value="censeur" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Censeur</option>
                                         <option value="enseignant" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Enseignant</option>
                                         <option value="surveillant" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Surveillant Général</option>
                                         <option value="comptable" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Comptable / Économe</option>
@@ -409,6 +409,16 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
                                             </div>
                                         )}
                                         {errors.assignments && <p className="text-red-500 text-xs px-2 font-bold">{errors.assignments}</p>}
+                                    </div>
+                                )}
+
+                                {data.role === 'vice_principal' && (
+                                    <div className="space-y-4 md:col-span-2 animate-in slide-in-from-top-4 duration-300">
+                                        <div className="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-2xl border border-purple-200 dark:border-purple-800/40">
+                                            <p className="text-[10px] font-black text-purple-800 dark:text-purple-200 uppercase tracking-widest leading-loose">
+                                                Mission : Le Vice-Principal (Censeur Général) a la supervision pédagogique de l'ensemble des classes et niveaux de l'établissement sans restriction de niveau.
+                                            </p>
+                                        </div>
                                     </div>
                                 )}
 

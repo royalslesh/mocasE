@@ -45,7 +45,7 @@ class ClasseController extends Controller
             'classes' => $classesQuery->with(['level.censeur', 'filiere', 'matieres', 'professeurPrincipal'])->get(),
             'levels' => $levelsQuery->with('censeur')->orderBy('order')->get(),
             'filieres' => Filiere::where('school_id', $schoolId)->get(),
-            'teachers' => \App\Models\User::where('school_id', $schoolId)->whereIn('role', ['enseignant', 'censeur', 'proviseur'])->select('id', 'name', 'role')->get(),
+            'teachers' => \App\Models\User::where('school_id', $schoolId)->whereIn('role', ['enseignant', 'censeur', 'vice_principal', 'proviseur'])->select('id', 'name', 'role')->get(),
         ]);
     }
 
@@ -271,7 +271,7 @@ class ClasseController extends Controller
     public function toggleSequenceAuth(Request $request, Classe $classe)
     {
         $user = $request->user();
-        if ($user->role !== 'proviseur' && ($user->role !== 'censeur' || $classe->level?->censeur_id !== $user->id)) {
+        if (!in_array($user->role, ['proviseur', 'vice_principal', 'super_admin']) && ($user->role !== 'censeur' || $classe->level?->censeur_id !== $user->id)) {
             return back()->with('error', "Vous n'êtes pas autorisé à modifier les autorisations de cette classe.");
         }
 
@@ -307,15 +307,15 @@ class ClasseController extends Controller
     public function toggleAllClassesSequence(Request $request)
     {
         $user = $request->user();
-        if (!in_array($user->role, ['proviseur', 'super_admin'])) {
-            return back()->with('error', "Action réservée au Proviseur / Chef d'établissement.");
+        if (!in_array($user->role, ['proviseur', 'vice_principal', 'super_admin'])) {
+            return back()->with('error', "Action réservée à la Direction (Proviseur / Vice-Principal).");
         }
 
         $request->validate([
             'sequence' => 'required|integer|min:1|max:6',
         ]);
 
-        $schoolId = $this->getSchoolId();
+        $schoolId = $this->getActiveSchoolId($request);
         $targetSeq = (int) $request->sequence;
 
         // Vérifier si la séquence est déjà ouverte sur la première classe pour déterminer l'action
