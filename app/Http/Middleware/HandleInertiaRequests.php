@@ -120,10 +120,28 @@ class HandleInertiaRequests extends Middleware
                 'import_warnings' => fn() => $request->session()->get('import_warnings'),
             ],
             'mocas_unread_count' => function () use ($request) {
-                if ($request->user()) {
+                $user = $request->user();
+                if ($user) {
                     try {
-                        return app(\App\Services\MocasNotificationService::class)
-                            ->countUnread($request->user());
+                        $school = null;
+                        if ($user->school_id) {
+                            $school = \App\Models\School::find($user->school_id);
+                        } elseif (session('active_school_id')) {
+                            $school = \App\Models\School::find(session('active_school_id'));
+                        }
+
+                        $notifService = app(\App\Services\MocasNotificationService::class);
+
+                        // Détection automatique en temps réel à chaque navigation si école active
+                        if ($school) {
+                            if ($user->role === 'enseignant') {
+                                $notifService->checkMissingGradesForTeacher($user, $school, 1);
+                            } elseif (in_array($user->role, ['proviseur', 'censeur', 'super_admin'])) {
+                                $notifService->checkSchoolMissingGradesForDirectors($school, 1);
+                            }
+                        }
+
+                        return $notifService->countUnread($user);
                     } catch (\Throwable $e) {
                         return 0;
                     }
