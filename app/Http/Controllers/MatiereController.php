@@ -2,7 +2,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Matiere;
+use App\Models\Note;
+use App\Models\TeacherAssignment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class MatiereController extends Controller
 {
@@ -56,8 +60,26 @@ class MatiereController extends Controller
         if (!$matiere) {
             return response()->json(['error' => 'matière non trouvée'], 404);
         }
-        $matiere->delete();
 
-        return response()->json(['message' => 'matière supprimée avec succès']);
+        try {
+            DB::transaction(function () use ($matiere) {
+                $matiereId = $matiere->id;
+                $matiere->classes()->detach();
+                Note::where('matiere_id', $matiereId)->delete();
+                DB::table('trimestre')->where('matiere_id', $matiereId)->delete();
+                TeacherAssignment::where('subject_id', $matiereId)->delete();
+                DB::table('timetables')->where('matiere_id', $matiereId)->delete();
+                DB::table('grade_extension_requests')->where('subject_id', $matiereId)->delete();
+                if (\Illuminate\Support\Facades\Schema::hasTable('enseignants')) {
+                    DB::table('enseignants')->where('matiere_id', $matiereId)->update(['matiere_id' => 0]);
+                }
+                $matiere->delete();
+            });
+
+            return response()->json(['message' => 'matière et dépendances supprimées avec succès']);
+        } catch (\Throwable $e) {
+            Log::error("Erreur suppression matiere {$id}: " . $e->getMessage());
+            return response()->json(['error' => 'Erreur lors de la suppression : ' . $e->getMessage()], 500);
+        }
     }
 }

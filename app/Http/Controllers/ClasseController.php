@@ -6,10 +6,16 @@ use App\Models\Classe;
 use App\Models\Level;
 use App\Models\Filiere;
 use App\Models\Matiere;
+use App\Models\Note;
+use App\Models\Eleve;
+use App\Models\DisciplineRecord;
+use App\Models\TeacherAssignment;
+use App\Models\GradingDeadline;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ClasseController extends Controller
 {
@@ -209,7 +215,26 @@ class ClasseController extends Controller
         $finalNom = $this->generateAutoIncrementedClassName($schoolId, $level->id, $request->nom, $section);
 
         return DB::transaction(function () use ($request, $schoolId, $level, $section, $finalNom) {
-            $classe = Classe::create([
+            // Hériter automatiquement des autorisations de saisie de notes déjà actives dans l'établissement
+            $activeAuths = [];
+            for ($s = 1; $s <= 6; $s++) {
+                $isOpen = Classe::where('school_id', $schoolId)->where("seq{$s}_auth", true)->exists();
+                $activeAuths["seq{$s}_auth"] = $isOpen;
+            }
+
+            // Si aucune classe n'a de séquence ouverte, vérifier s'il existe une période de saisie active (GradingDeadline)
+            if (!in_array(true, $activeAuths, true)) {
+                $today = now()->toDateString();
+                $activeDeadline = GradingDeadline::where('school_id', $schoolId)
+                    ->where('start_date', '<=', $today)
+                    ->where('end_date', '>=', $today)
+                    ->first();
+                if ($activeDeadline && $activeDeadline->sequence >= 1 && $activeDeadline->sequence <= 6) {
+                    $activeAuths["seq{$activeDeadline->sequence}_auth"] = true;
+                }
+            }
+
+            $classeData = array_merge([
                 'nom' => $finalNom,
                 'section' => $section,
                 'level_id' => $request->level_id,
@@ -219,7 +244,9 @@ class ClasseController extends Controller
                 'code' => $request->code,
                 'principal_teacher_id' => $request->principal_teacher_id,
                 'annee_academique' => $request->annee_academique ?? (date('Y') . '-' . (date('Y') + 1)),
-            ]);
+            ], $activeAuths);
+
+            $classe = Classe::create($classeData);
 
             // Mapper le code LV2 vers un nom lisible
             $lv2Map = [
@@ -234,7 +261,7 @@ class ClasseController extends Controller
             // Assigner les matières par défaut si demandé par l'utilisateur
             if ($request->boolean('auto_subjects', true)) {
                 $this->assignDefaultSubjects($classe, $level->order, $section, $request->serie, $lv2Name);
-                return redirect()->back()->with('success', "Classe {$finalNom} créée avec succès. Les matières par défaut ont été assignées.");
+                return redirect()->back()->with('success', "Classe {$finalNom} créée avec succès. Les matières par défaut ont été assignées et les autorisations de saisie synchronisées.");
             }
 
             return redirect()->back()->with('success', "Classe {$finalNom} créée avec succès (salle vierge).");
@@ -313,8 +340,51 @@ class ClasseController extends Controller
 
     public function destroy(Classe $classe)
     {
-        $classe->delete();
-        return redirect()->back()->with('success', 'Classe supprimée.');
+        try {
+            DB::transaction(function () use ($classe) {
+                $classeId = $classe->id;
+
+                // 1. Supprimer les notes associées
+                Note::where('classe_id', $classeId)->delete();
+
+                // 2. Supprimer les enregistrements trimestriels
+                DB::table('trimestre')->where('classe_id', $classeId)->delete();
+
+                // 3. Supprimer les emplois du temps
+                DB::table('timetables')->where('classe_id', $classeId)->delete();
+
+                // 4. Supprimer les demandes de prolongation
+                DB::table('grade_extension_requests')->where('classe_id', $classeId)->delete();
+
+                // 5. Supprimer les affectations des professeurs
+                TeacherAssignment::where('classe_id', $classeId)->delete();
+
+                // 6. Supprimer de la table pivot enseignant_classes si existante
+                if (\Illuminate\Support\Facades\Schema::hasTable('enseignant_classes')) {
+                    DB::table('enseignant_classes')->where('classe_id', $classeId)->delete();
+                }
+
+                // 7. Détacher toutes les matières liées
+                $classe->matieres()->detach();
+
+                // 8. Supprimer en cascade les élèves de cette classe avec leur discipline et notes
+                $eleves = Eleve::where('classe_id', $classeId)->get();
+                foreach ($eleves as $eleve) {
+                    DisciplineRecord::where('eleve_id', $eleve->id)->delete();
+                    Note::where('eleve_id', $eleve->id)->delete();
+                    DB::table('trimestre')->where('eleve_id', $eleve->id)->delete();
+                    $eleve->delete();
+                }
+
+                // 9. Supprimer la classe elle-même
+                $classe->delete();
+            });
+
+            return redirect()->back()->with('success', "Classe {$classe->nom} et toutes ses données associées ont été supprimées avec succès.");
+        } catch (\Throwable $e) {
+            Log::error("Erreur suppression classe {$classe->id}: " . $e->getMessage());
+            return redirect()->back()->with('error', "Impossible de supprimer la classe : " . $e->getMessage());
+        }
     }
 
     public function update(Request $request, Classe $classe)

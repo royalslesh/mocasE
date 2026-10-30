@@ -272,7 +272,17 @@ class StudentController extends Controller
 
     public function destroy(Eleve $student)
     {
-        $student->delete();
-        return redirect()->route('students.index')->with('success', 'Élève supprimé du registre.');
+        try {
+            DB::transaction(function () use ($student) {
+                \App\Models\Note::where('eleve_id', $student->id)->delete();
+                DB::table('trimestre')->where('eleve_id', $student->id)->delete();
+                \App\Models\DisciplineRecord::where('eleve_id', $student->id)->delete();
+                $student->delete();
+            });
+
+            return redirect()->route('students.index')->with('success', "L'élève {$student->nom} {$student->prenom} et ses dossiers ont été supprimés avec succès.");
+        } catch (\Throwable $e) {
+            return redirect()->route('students.index')->with('error', "Impossible de supprimer l'élève : " . $e->getMessage());
+        }
     }
 }

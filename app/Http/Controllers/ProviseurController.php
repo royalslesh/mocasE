@@ -225,14 +225,24 @@ class ProviseurController extends Controller
             return back()->with('error', 'Le proviseur ne peut être supprimé ici.');
         }
 
-        // If censeur, unassign levels
-        if ($user->role === User::ROLE_CENSEUR) {
-            \App\Models\Level::where('censeur_id', $user->id)->update(['censeur_id' => null]);
-            \App\Models\Classe::where('censeur_id', $user->id)->update(['censeur_id' => null]);
-        }
+        try {
+            DB::transaction(function () use ($user) {
+                if ($user->role === User::ROLE_CENSEUR) {
+                    \App\Models\Level::where('censeur_id', $user->id)->update(['censeur_id' => null]);
+                    \App\Models\Classe::where('censeur_id', $user->id)->update(['censeur_id' => null]);
+                }
 
-        $user->delete();
-        return redirect()->back()->with('success', 'Membre du personnel supprimé.');
+                \App\Models\Classe::where('principal_teacher_id', $user->id)->update(['principal_teacher_id' => null]);
+                TeacherAssignment::where('user_id', $user->id)->delete();
+                DB::table('timetables')->where('teacher_id', $user->id)->update(['teacher_id' => null]);
+
+                $user->delete();
+            });
+
+            return redirect()->back()->with('success', 'Membre du personnel supprimé.');
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Impossible de supprimer ce membre : ' . $e->getMessage());
+        }
     }
 
     /**

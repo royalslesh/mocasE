@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Matiere;
 use App\Models\Classe;
+use App\Models\Note;
+use App\Models\TeacherAssignment;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class SubjectController extends Controller
 {
@@ -91,8 +94,41 @@ class SubjectController extends Controller
 
     public function destroy(Matiere $subject)
     {
-        $subject->classes()->detach();
-        $subject->delete();
-        return redirect()->back()->with('success', 'Matière supprimée.');
+        try {
+            DB::transaction(function () use ($subject) {
+                $subjectId = $subject->id;
+
+                // 1. Détacher les classes associées (matiere_classe)
+                $subject->classes()->detach();
+
+                // 2. Supprimer les notes enregistrées pour cette matière
+                Note::where('matiere_id', $subjectId)->delete();
+
+                // 3. Supprimer les trimestres associés
+                DB::table('trimestre')->where('matiere_id', $subjectId)->delete();
+
+                // 4. Supprimer les affectations des professeurs pour cette matière
+                TeacherAssignment::where('subject_id', $subjectId)->delete();
+
+                // 5. Supprimer de l'emploi du temps
+                DB::table('timetables')->where('matiere_id', $subjectId)->delete();
+
+                // 6. Supprimer les demandes d'extension de saisie
+                DB::table('grade_extension_requests')->where('subject_id', $subjectId)->delete();
+
+                // 7. Nettoyer les éventuelles anciennes liaisons enseignants
+                if (\Illuminate\Support\Facades\Schema::hasTable('enseignants')) {
+                    DB::table('enseignants')->where('matiere_id', $subjectId)->update(['matiere_id' => 0]);
+                }
+
+                // 8. Supprimer la matière
+                $subject->delete();
+            });
+
+            return redirect()->back()->with('success', "Matière {$subject->nom} et toutes ses données associées ont été supprimées avec succès.");
+        } catch (\Throwable $e) {
+            Log::error("Erreur suppression matière {$subject->id}: " . $e->getMessage());
+            return redirect()->back()->with('error', "Impossible de supprimer la matière : " . $e->getMessage());
+        }
     }
 }
