@@ -260,6 +260,16 @@ class MocasCommandRegistry
             'optional'    => [],
             'needs_confirm'=> false,
         ],
+        'MODIFIER_MON_PROFIL' => [
+            'action'       => 'modifier_mon_profil',
+            'label'        => 'MODIFIER MON PROFIL',
+            'full_keyword' => 'MOT-CLÉ : MODIFIER MON PROFIL',
+            'description'  => 'Modifier ses propres informations de profil (sexe, téléphone, adresse)',
+            'roles'        => ['super_admin', 'proviseur', 'vice_principal', 'censeur', 'enseignant', 'secretaire'],
+            'required'     => [],
+            'optional'     => ['sexe', 'telephone', 'adresse'],
+            'needs_confirm'=> false,
+        ],
     ];
 
     /**
@@ -384,6 +394,12 @@ class MocasCommandRegistry
 
         if (str_contains($norm, 'discipline') || str_contains($norm, 'absence') || str_contains($norm, 'retard') || str_contains($norm, 'sanction')) {
             return self::COMMANDS['ENREGISTRER_DISCIPLINE'];
+        }
+
+        if (str_contains($norm, 'profil') || str_contains($norm, 'mon compte')) {
+            if (str_contains($norm, 'modif') || str_contains($norm, 'chang') || str_contains($norm, 'mettre a jour') || str_contains($norm, 'maj')) {
+                return self::COMMANDS['MODIFIER_MON_PROFIL'];
+            }
         }
 
         if (str_contains($norm, 'verrouill') || str_contains($norm, 'bloc') || str_contains($norm, 'ferm')) {

@@ -100,6 +100,11 @@ class MocasAgentService
             ];
         }
 
+        // ── 2b_profil. MODIFICATION DE PROFIL NATURELLE (voix/chat informel) ────
+        if ($this->isProfileModificationRequest($norm)) {
+            return $this->processUpdateMyProfile($trimmed, $norm, $user, $school);
+        }
+
         // ── 2c. GUIDE & FORMATION SUR LES COMMANDES VOCALES ─────────────────────
         if ($this->isVoiceCommandInquiry($norm)) {
             return $this->handleVoiceCommandsGuide($user, $school);
@@ -211,6 +216,7 @@ class MocasAgentService
             'supprimer_eleve'       => $this->processDeleteStudent($payload, $cmdKey, $user, $school),
             'creer_enseignant'      => $this->processCreateTeacher($payload, $cmdKey, $user, $school),
             'modifier_enseignant'   => $this->processUpdateTeacher($payload, $cmdKey, $user, $school),
+            'modifier_mon_profil'   => $this->processUpdateMyProfile($payload, $norm ?? MocasCommandRegistry::normalizeString($payload), $user, $school),
             'supprimer_enseignant'  => $this->processDeleteTeacher($payload, $cmdKey, $user, $school),
             'enregistrer_note'      => $this->processRecordGrade($payload, $cmdKey, $user, $school),
             'enregistrer_notes_masse'=> $this->processBulkGradeEntry($payload, $cmdKey, $user, $school),
@@ -719,6 +725,101 @@ class MocasAgentService
                 ['label' => 'Gérer les affectations', 'href' => '/staff'],
                 ['label' => 'Liste du personnel', 'href' => '/staff'],
             ],
+        ];
+    }
+
+    // ─── GESTION DU PROFIL PERSONNEL ────────────────────────────────────────────
+
+    /**
+     * Modification des informations de profil de l'utilisateur connecté
+     * (sexe, téléphone, adresse) — accessible via mot-clé ou voix naturelle.
+     */
+    private function processUpdateMyProfile(string $message, string $norm, User $user, School $school): array
+    {
+        $civility = $user->civility ?? 'Monsieur';
+        $updates  = [];
+        $labels   = [];
+
+        // ── 0. Parser le format explicite champ=valeur ──────────────────────────
+        if (preg_match('/\bsexe\s*=\s*([MFmf])/iu', $message, $sm)) {
+            $sexe = strtoupper($sm[1]);
+            $updates['sexe'] = $sexe;
+            $labels[] = 'sexe : **' . ($sexe === 'F' ? 'Féminin' : 'Masculin') . '**';
+        }
+        if (preg_match('/\b(?:t[eé]l(?:[eé]phone)?|num[eé]ro|num)\s*=\s*([\d\+\s\-]{7,20})/iu', $message, $pm)) {
+            $phone = preg_replace('/[\s\-]/', '', $pm[1]);
+            $updates['phone'] = $phone;
+            $labels[] = 'téléphone : **' . $phone . '**';
+        }
+        if (preg_match('/\badresse\s*=\s*(.{3,100}?)(?:\s+(?:sexe|tel|telephone|num)|$)/iu', $message, $am)) {
+            $addr = trim($am[1]);
+            $updates['adresse'] = $addr;
+            $labels[] = 'adresse : **' . $addr . '**';
+        }
+
+        // ── 1. Détection et extraction du SEXE ──────────────────────────────────
+        if (!isset($updates['sexe'])) {
+            if (preg_match('/\b(?:sexe|genre)\b.*?\b(masculin|homme|monsieur|m\b|f\b|feminin|femme|madame)\b/iu', $norm, $m)
+                || preg_match('/\b(masculin|homme|monsieur|feminin|femme|madame)\b.*?\b(?:sexe|genre)\b/iu', $norm, $m)) {
+                $raw = mb_strtolower(trim($m[1]));
+                $sexe = in_array($raw, ['f', 'feminin', 'femme', 'madame']) ? 'F' : 'M';
+                $updates['sexe'] = $sexe;
+                $labels[] = 'sexe : **' . ($sexe === 'F' ? 'Féminin' : 'Masculin') . '**';
+            }
+        }
+
+        // ── 2. Détection et extraction du TÉLÉPHONE ──────────────────────────────
+        if (!isset($updates['phone'])) {
+            if (preg_match('/\b(?:t[eé]l[eé]phone|t[eé]l|num[eé]ro|num)\b[^\d]*([\d\s\+\-\.]{7,20})/iu', $message, $m)) {
+                $phone = preg_replace('/[\s\-\.]/', '', $m[1]);
+                if (strlen($phone) >= 8) {
+                    $updates['phone'] = $phone;
+                    $labels[] = 'téléphone : **' . $phone . '**';
+                }
+            }
+        }
+
+        // ── 3. Détection et extraction de l'ADRESSE ──────────────────────────────
+        if (!isset($updates['adresse'])) {
+            if (preg_match('/\b(?:adresse|domicile|r[eé]sidence|habite?|quartier)\b[^\w]*(.{5,80}?)(?:\.|$)/iu', $message, $m)) {
+                $addr = trim($m[1]);
+                if (strlen($addr) >= 3) {
+                    $updates['adresse'] = $addr;
+                    $labels[] = 'adresse : **' . $addr . '**';
+                }
+            }
+        }
+
+        // ── 4. Si aucun champ détecté → demande de précision ─────────────────────
+        if (empty($updates)) {
+            return [
+                'text'      => "{$civility}, je peux mettre à jour votre profil. Que souhaitez-vous modifier ?\n\n"
+                    . "- 🚻 **Sexe** (ex: *Mon sexe est masculin* ou *féminin*)\n"
+                    . "- 📞 **Téléphone** (ex: *Mon téléphone est le 699 00 00 00*)\n"
+                    . "- 🏠 **Adresse** (ex: *Mon adresse est Bastos, Yaoundé*)\n\n"
+                    . "Vous pouvez aussi utiliser : `MOT-CLÉ : MODIFIER MON PROFIL sexe=M téléphone=699000000`",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // ── 5. Application des modifications ─────────────────────────────────────
+        $updated = User::where('id', $user->id)->first();
+        foreach ($updates as $field => $value) {
+            $updated->$field = $value;
+        }
+        $updated->save();
+
+        // Rafraîchir la civilité pour la réponse
+        $updated->refresh();
+        $newCivility = $updated->civility ?? $civility;
+
+        return [
+            'text'      => "✅ {$newCivility}, votre profil a été mis à jour avec succès :\n\n"
+                . implode("\n", array_map(fn($l) => "• {$l}", $labels)) . "\n\n"
+                . "Ces modifications sont immédiatement effectives et visibles dans votre profil.",
+            'used_tool' => true,
+            'actions'   => [['type' => 'profile_updated', 'fields' => array_keys($updates)]],
         ];
     }
 
@@ -2572,6 +2673,49 @@ class MocasAgentService
         $res = preg_replace('/(\b\d{1,2})\s+virgule\s+(\d+)\b/iu', '$1.$2', $res);
 
         return trim($res);
+    }
+
+    /**
+     * Détecte une demande naturelle de modification de profil personnel
+     * (sans mot-clé formel) pour la voix et le chat informel.
+     */
+    private function isProfileModificationRequest(string $norm): bool
+    {
+        // Pattern 1 : verbe de modification + possessif + champ de profil
+        // Ex: "change mon sexe", "modifie mon adresse", "mets à jour mon téléphone"
+        if (preg_match(
+            '/(?:change[zr]?|chang[eo]ns?|modifi[eé](?:r|z|ons)?|mettr?[eé]?\s+a\s+jour|maj|mets?\s+a\s+jour|actualise[zr]?|corrig[eo](?:ns?|r)?)\s+(?:mon|ma|mes|le|la|les|son|sa)\s+(?:sexe|genre|telephone|tel|numero|adresse|domicile|profil|informations?|coordonnees?)/iu',
+            $norm
+        )) {
+            return true;
+        }
+
+        // Pattern 2 : "mon téléphone est le X" / "mon adresse est X"
+        // Ex: "Mon téléphone est le 699 12 34 56", "Mon adresse est Bastos"
+        if (preg_match(
+            '/\bmon\s+(?:telephone|tel|numero|adresse|domicile|sexe|genre)\s+(?:est|sera|devient|c\'?est)\b/iu',
+            $norm
+        )) {
+            return true;
+        }
+
+        // Pattern 3 : nouveau/nouvelle + champ
+        if (preg_match(
+            '/(?:mon\s+)?(?:nouveau|nouvelle|nouvel)\s+(?:telephone|tel|numero|adresse|sexe|genre)/iu',
+            $norm
+        )) {
+            return true;
+        }
+
+        // Pattern 4 : je veux/souhaite changer mon profil
+        if (preg_match(
+            '/(?:je\s+(?:veux|voudrais|souhaite|aimerais)\s+(?:changer|modifier|mettre\s+a\s+jour|actualiser))\s+(?:mon|ma|mes)\s+(?:sexe|telephone|adresse|profil|informations?)/iu',
+            $norm
+        )) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
