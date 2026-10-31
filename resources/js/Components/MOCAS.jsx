@@ -318,7 +318,7 @@ export default function MOCAS() {
         if (!SR) {
             addMessage({
                 role: 'model',
-                content: "La reconnaissance vocale n'est pas prise en charge par ce navigateur. Utilisez Chrome ou Microsoft Edge pour parler à MOCAS.",
+                content: "🎙️ La reconnaissance vocale n'est pas prise en charge par ce navigateur. Utilisez **Google Chrome** ou **Microsoft Edge** pour parler à MOCAS.",
                 error: false,
             });
             return;
@@ -327,21 +327,28 @@ export default function MOCAS() {
         if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
             addMessage({
                 role: 'model',
-                content: "🔒 **Connexion sécurisée requise** : Votre navigateur bloque le microphone sur les connexions non sécurisées (HTTP). Veuillez accéder à l'application via https:// (ex: " + window.location.href.replace('http://', 'https://') + ") pour utiliser la voix.",
+                content: "🔒 **Connexion sécurisée requise** : Le microphone est bloqué en HTTP. Accédez au site via https:// pour utiliser la voix.",
                 error: false,
             });
             return;
         }
 
+        // Arrêter toute session en cours avant d'en démarrer une nouvelle
         stopSpeaking();
+        try { recognitionRef.current?.abort(); } catch {}
+
         const rec = new SR();
-        rec.lang = 'fr-FR';
+        rec.lang           = 'fr-FR';
         rec.interimResults = true;
+        rec.continuous     = false;
         rec.maxAlternatives = 1;
 
         rec.onstart = () => setIsListening(true);
 
+        // finalTranscript accumulé sur toute la session
         let finalTranscript = '';
+        let hasSentResult   = false;
+
         rec.onresult = (e) => {
             let interimTranscript = '';
             for (let i = e.resultIndex; i < e.results.length; ++i) {
@@ -352,16 +359,21 @@ export default function MOCAS() {
                 }
             }
 
+            // Afficher les mots en temps réel dans le champ texte
             if (interimTranscript) {
-                setInputValue(interimTranscript);
+                setInputValue(finalTranscript + interimTranscript);
             }
+        };
 
-            if (finalTranscript) {
+        rec.onend = () => {
+            setIsListening(false);
+            // Traiter seulement si on n'a pas déjà envoyé et qu'il y a du texte
+            if (!hasSentResult && finalTranscript.trim()) {
+                hasSentResult = true;
                 const transcript = finalTranscript.trim();
                 setInputValue('');
-                setIsListening(false);
 
-                // Traitement direct des ordres vocaux d'arrêt/activation sonore
+                // Commandes vocales spéciales : silence / activer son
                 const lower = transcript.toLowerCase().trim();
                 if (/^(?:silence|tais[\s-]toi|arrete|arrête|stop|coupe le son|coupe la voix)/i.test(lower)) {
                     stopSpeaking();
@@ -385,35 +397,62 @@ export default function MOCAS() {
                 }
 
                 sendMessage(transcript, true);
+            } else if (!hasSentResult) {
+                // Rien dit — reset le champ
+                setInputValue('');
             }
         };
 
         rec.onerror = (e) => {
             console.warn('SpeechRecognition error:', e.error);
             setIsListening(false);
+            hasSentResult = true; // bloquer onend de renvoyer
+            setInputValue('');
+
             if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
                 addMessage({
                     role: 'model',
-                    content: "🎙️ **Microphone non autorisé** : Veuillez autoriser l'accès au microphone dans votre navigateur (cliquez sur le cadenas ou la caméra dans la barre d'adresse) puis réessayez.",
+                    content: "🎙️ **Microphone refusé** : Cliquez sur l'icône 🔒 dans la barre d'adresse de votre navigateur → **Autoriser le microphone** → puis rechargez la page et réessayez.",
+                    error: false,
+                });
+            } else if (e.error === 'no-speech') {
+                addMessage({
+                    role: 'model',
+                    content: "🎤 Je n'ai rien entendu. Cliquez à nouveau sur le micro et parlez clairement.",
+                    error: false,
+                });
+            } else if (e.error === 'audio-capture') {
+                addMessage({
+                    role: 'model',
+                    content: "🎙️ **Aucun microphone détecté** : Vérifiez que votre micro est branché et activé dans les paramètres de votre appareil.",
                     error: false,
                 });
             } else if (e.error === 'network') {
                 addMessage({
                     role: 'model',
-                    content: "⚠️ **Erreur de connexion vocale** : La reconnaissance vocale a besoin d'Internet pour fonctionner.",
+                    content: "⚠️ **Erreur réseau** : La reconnaissance vocale de Chrome nécessite une connexion Internet active.",
+                    error: false,
+                });
+            } else {
+                addMessage({
+                    role: 'model',
+                    content: `🎙️ Erreur vocale (${e.error}). Réessayez dans quelques secondes.`,
                     error: false,
                 });
             }
         };
 
-        rec.onend = () => setIsListening(false);
-
         recognitionRef.current = rec;
         try {
             rec.start();
         } catch (err) {
-            console.error('Error starting recognition:', err);
+            console.error('Erreur démarrage reconnaissance:', err);
             setIsListening(false);
+            addMessage({
+                role: 'model',
+                content: "🎙️ Impossible de démarrer le microphone. Rechargez la page et réessayez.",
+                error: false,
+            });
         }
     }
 
