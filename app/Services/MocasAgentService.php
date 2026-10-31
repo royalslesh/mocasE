@@ -411,22 +411,54 @@ class MocasAgentService
             ];
         }
 
-        // Vérification des dépendances (élèves inscrits, notes)
+        // Vérification des dépendances (élèves inscrits)
         $elevesCount = Eleve::where('classe_id', $classe->id)->count();
+
         if ($elevesCount > 0) {
+            // Lister les autres classes disponibles de l'école pour le transfert
+            $autresClasses = Classe::where('school_id', $school->id)
+                ->where('id', '!=', $classe->id)
+                ->orderBy('nom')
+                ->get(['id', 'nom']);
+
+            if ($autresClasses->isEmpty()) {
+                // Pas d'autre classe — impossible de transférer
+                return [
+                    'text'      => "Suppression impossible : La classe **{$classe->nom}** contient **{$elevesCount} élève(s)** inscrits et il n'existe aucune autre classe vers laquelle les transférer. Créez d'abord une autre classe, puis réessayez.",
+                    'used_tool' => false,
+                    'actions'   => [['label' => 'Créer une classe', 'href' => '/classes']],
+                ];
+            }
+
+            // Construire la liste des classes disponibles pour le transfert
+            $listeClasses = $autresClasses->map(fn($c) => "- **{$c->nom}**")->implode("\n");
+
+            // Mettre en attente : collecter la classe de destination
+            $this->stateService->startCollecting(
+                $user,
+                $cmdKey,
+                'supprimer_classe_avec_transfert',
+                ['classe_id' => $classe->id, 'classe_nom' => $classe->nom, 'eleves_count' => $elevesCount],
+                ['classe_destination']
+            );
+
             return [
-                'text'      => "Suppression impossible : La classe **{$classe->nom}** contient actuellement **{$elevesCount} élève(s)** inscrits. Vous devez d'abord réaffecter ou retirer ces élèves avant de pouvoir supprimer cette classe.",
+                'text'      => "La classe **{$classe->nom}** contient **{$elevesCount} élève(s)**.\n\n"
+                    . "Avant de supprimer cette classe, je dois déplacer ces élèves vers une autre classe.\n\n"
+                    . "**Vers quelle classe voulez-vous transférer les élèves ?**\n\n"
+                    . "{$listeClasses}\n\n"
+                    . "*(Précisez le nom de la classe, ex: « 4ème B »)*",
                 'used_tool' => false,
-                'actions'   => [['label' => "Voir les élèves de {$classe->nom}", 'href' => '/students']],
+                'actions'   => [],
             ];
         }
 
-        // Mise en attente de confirmation explicite
+        // Aucun élève — demande de confirmation directe
         $desc = "la classe « {$classe->nom} » (Section {$classe->section})";
         $this->stateService->requireConfirmation($user, $cmdKey, 'supprimer_classe', ['classe_id' => $classe->id], $desc);
 
         return [
-            'text'      => "Attention : Vous demandez la suppression de **{$classe->nom}**.\n\nCette action est irréversible. Pour confirmer définitivement, saisissez :\n**MOT-CLÉ : CONFIRMER**\n\nPour abandonner, saisissez :\n**MOT-CLÉ : ANNULER**",
+            'text'      => "Attention : Vous demandez la suppression de **{$classe->nom}** (classe vide).\n\nCette action est irréversible. Pour confirmer définitivement, saisissez :\n**MOT-CLÉ : CONFIRMER**\n\nPour abandonner, saisissez :\n**MOT-CLÉ : ANNULER**",
             'used_tool' => false,
             'actions'   => [],
         ];
@@ -1314,6 +1346,50 @@ class MocasAgentService
                 }
             }
 
+            // ── Suppression avec transfert préalable des élèves ───────────────
+            if ($action === 'supprimer_classe_apres_transfert') {
+                $classeSource = Classe::find($data['classe_id'] ?? null);
+                $classeDest   = Classe::find($data['dest_id'] ?? null);
+
+                if ($classeSource && $classeDest) {
+                    $nomSource = $classeSource->nom;
+                    $nomDest   = $classeDest->nom;
+
+                    DB::transaction(function () use ($classeSource, $classeDest) {
+                        // 1. Transférer tous les élèves vers la classe destination
+                        Eleve::where('classe_id', $classeSource->id)->update([
+                            'classe_id' => $classeDest->id,
+                            'section'   => $classeDest->section,
+                        ]);
+
+                        // 2. Supprimer les données liées à la classe (pas les élèves)
+                        Note::where('classe_id', $classeSource->id)->delete();
+                        DB::table('trimestre')->where('classe_id', $classeSource->id)->delete();
+                        DB::table('timetables')->where('classe_id', $classeSource->id)->delete();
+                        DB::table('grade_extension_requests')->where('classe_id', $classeSource->id)->delete();
+                        TeacherAssignment::where('classe_id', $classeSource->id)->delete();
+                        $classeSource->matieres()->detach();
+
+                        // 3. Supprimer la classe
+                        $classeSource->delete();
+                    });
+
+                    $transferred = Eleve::where('classe_id', $classeDest->id)->count();
+
+                    return [
+                        'text'      => "✅ Opération effectuée avec succès :\n\n"
+                            . "• **{$data['eleves_count']} élève(s)** transférés de **{$nomSource}** vers **{$nomDest}**\n"
+                            . "• Classe **{$nomSource}** supprimée définitivement\n\n"
+                            . "**{$nomDest}** compte maintenant **{$transferred} élève(s)** au total.",
+                        'used_tool' => true,
+                        'actions'   => [
+                            ['label' => 'Liste des classes', 'href' => '/classes'],
+                            ['label' => "Élèves de {$nomDest}", 'href' => '/students'],
+                        ],
+                    ];
+                }
+            }
+
             if ($action === 'supprimer_eleve') {
                 $eleve = Eleve::find($data['eleve_id'] ?? null);
                 if ($eleve) {
@@ -1547,6 +1623,73 @@ class MocasAgentService
 
         if ($action === 'modifier_enseignant') {
             return $this->processUpdateTeacher($message, $cmdKey, $user, $school, $currentData);
+        }
+
+        // ── Transfert élèves avant suppression de classe ─────────────────────
+        if ($action === 'supprimer_classe_avec_transfert') {
+            $classeSource = Classe::find($currentData['classe_id'] ?? null);
+            if (!$classeSource) {
+                $this->stateService->clearState($user);
+                return ['text' => "La classe source est introuvable. Opération annulée.", 'used_tool' => false, 'actions' => []];
+            }
+
+            // Trouver la classe de destination par nom
+            $nomDest = trim($message);
+            $classeDest = Classe::where('school_id', $school->id)
+                ->where('id', '!=', $classeSource->id)
+                ->where('nom', 'LIKE', $nomDest)
+                ->first();
+
+            if (!$classeDest) {
+                // Essai partiel
+                $classeDest = Classe::where('school_id', $school->id)
+                    ->where('id', '!=', $classeSource->id)
+                    ->where('nom', 'LIKE', '%' . $nomDest . '%')
+                    ->first();
+            }
+
+            if (!$classeDest) {
+                $autresClasses = Classe::where('school_id', $school->id)
+                    ->where('id', '!=', $classeSource->id)
+                    ->orderBy('nom')
+                    ->pluck('nom')
+                    ->map(fn($n) => "- **{$n}**")->implode("\n");
+
+                return [
+                    'text'      => "Je n'ai pas trouvé de classe nommée « {$nomDest} ».\n\nClasses disponibles :\n{$autresClasses}\n\nVeuillez préciser le nom exact.",
+                    'used_tool' => false,
+                    'actions'   => [],
+                ];
+            }
+
+            // Effectuer le transfert immédiatement + demander confirmation globale
+            $elevesCount = $currentData['eleves_count'] ?? Eleve::where('classe_id', $classeSource->id)->count();
+
+            // Stocker la destination dans l'état et demander confirmation
+            $this->stateService->requireConfirmation(
+                $user,
+                $cmdKey,
+                'supprimer_classe_apres_transfert',
+                [
+                    'classe_id'      => $classeSource->id,
+                    'classe_nom'     => $classeSource->nom,
+                    'dest_id'        => $classeDest->id,
+                    'dest_nom'       => $classeDest->nom,
+                    'eleves_count'   => $elevesCount,
+                ],
+                "le transfert de **{$elevesCount} élève(s)** de **{$classeSource->nom}** vers **{$classeDest->nom}** puis la suppression de **{$classeSource->nom}**"
+            );
+
+            return [
+                'text'      => "✅ Compris. Voici ce que je vais faire :\n\n"
+                    . "1. Transférer **{$elevesCount} élève(s)** de **{$classeSource->nom}** → **{$classeDest->nom}**\n"
+                    . "2. Supprimer définitivement la classe **{$classeSource->nom}** (notes et données associées)\n\n"
+                    . "Cette opération est **irréversible**.\n\n"
+                    . "Pour confirmer : **MOT-CLÉ : CONFIRMER**\n"
+                    . "Pour annuler : **MOT-CLÉ : ANNULER**",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
         }
 
         return [
