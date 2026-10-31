@@ -318,7 +318,16 @@ export default function MOCAS() {
         if (!SR) {
             addMessage({
                 role: 'model',
-                content: "La reconnaissance vocale n'est pas prise en charge par ce navigateur. Utilisez un navigateur compatible (Chrome, Edge).",
+                content: "La reconnaissance vocale n'est pas prise en charge par ce navigateur. Utilisez Chrome ou Microsoft Edge pour parler à MOCAS.",
+                error: false,
+            });
+            return;
+        }
+
+        if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+            addMessage({
+                role: 'model',
+                content: "🔒 **Connexion sécurisée requise** : Votre navigateur bloque le microphone sur les connexions non sécurisées (HTTP). Veuillez accéder à l'application via https:// (ex: " + window.location.href.replace('http://', 'https://') + ") pour utiliser la voix.",
                 error: false,
             });
             return;
@@ -327,44 +336,85 @@ export default function MOCAS() {
         stopSpeaking();
         const rec = new SR();
         rec.lang = 'fr-FR';
-        rec.interimResults = false;
+        rec.interimResults = true;
         rec.maxAlternatives = 1;
 
         rec.onstart = () => setIsListening(true);
-        rec.onresult = (e) => {
-            const transcript = e.results[0][0].transcript;
-            setIsListening(false);
 
-            // Traitement direct des ordres vocaux d'arrêt/activation sonore
-            const lower = transcript.toLowerCase().trim();
-            if (/^(?:silence|tais[\s-]toi|arrete|arrête|stop|coupe le son|coupe la voix)/i.test(lower)) {
-                stopSpeaking();
-                setIsMuted(true);
-                addMessage({ role: 'user', content: transcript });
+        let finalTranscript = '';
+        rec.onresult = (e) => {
+            let interimTranscript = '';
+            for (let i = e.resultIndex; i < e.results.length; ++i) {
+                if (e.results[i].isFinal) {
+                    finalTranscript += e.results[i][0].transcript;
+                } else {
+                    interimTranscript += e.results[i][0].transcript;
+                }
+            }
+
+            if (interimTranscript) {
+                setInputValue(interimTranscript);
+            }
+
+            if (finalTranscript) {
+                const transcript = finalTranscript.trim();
+                setInputValue('');
+                setIsListening(false);
+
+                // Traitement direct des ordres vocaux d'arrêt/activation sonore
+                const lower = transcript.toLowerCase().trim();
+                if (/^(?:silence|tais[\s-]toi|arrete|arrête|stop|coupe le son|coupe la voix)/i.test(lower)) {
+                    stopSpeaking();
+                    setIsMuted(true);
+                    addMessage({ role: 'user', content: transcript });
+                    addMessage({
+                        role: 'model',
+                        content: "🔇 Entendu, je me tais et je coupe le son. Dites *« Active la voix »* pour me réentendre.",
+                        actions: [],
+                    });
+                    return;
+                }
+
+                if (/^(?:active le son|active la voix|parle|remets le son)/i.test(lower)) {
+                    setIsMuted(false);
+                    addMessage({ role: 'user', content: transcript });
+                    const reply = "🔊 La synthèse vocale est activée ! Je lis désormais mes réponses à haute voix.";
+                    addMessage({ role: 'model', content: reply, actions: [] });
+                    speakText(reply, true);
+                    return;
+                }
+
+                sendMessage(transcript, true);
+            }
+        };
+
+        rec.onerror = (e) => {
+            console.warn('SpeechRecognition error:', e.error);
+            setIsListening(false);
+            if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
                 addMessage({
                     role: 'model',
-                    content: "🔇 Entendu, je me tais et je coupe le son. Dites *« Active la voix »* pour me réentendre.",
-                    actions: [],
+                    content: "🎙️ **Microphone non autorisé** : Veuillez autoriser l'accès au microphone dans votre navigateur (cliquez sur le cadenas ou la caméra dans la barre d'adresse) puis réessayez.",
+                    error: false,
                 });
-                return;
+            } else if (e.error === 'network') {
+                addMessage({
+                    role: 'model',
+                    content: "⚠️ **Erreur de connexion vocale** : La reconnaissance vocale a besoin d'Internet pour fonctionner.",
+                    error: false,
+                });
             }
-
-            if (/^(?:active le son|active la voix|parle|remets le son)/i.test(lower)) {
-                setIsMuted(false);
-                addMessage({ role: 'user', content: transcript });
-                const reply = "🔊 La synthèse vocale est activée ! Je lis désormais mes réponses à haute voix.";
-                addMessage({ role: 'model', content: reply, actions: [] });
-                speakText(reply, true);
-                return;
-            }
-
-            sendMessage(transcript, true);
         };
-        rec.onerror = () => setIsListening(false);
-        rec.onend   = () => setIsListening(false);
+
+        rec.onend = () => setIsListening(false);
 
         recognitionRef.current = rec;
-        rec.start();
+        try {
+            rec.start();
+        } catch (err) {
+            console.error('Error starting recognition:', err);
+            setIsListening(false);
+        }
     }
 
     function stopListening() {

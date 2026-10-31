@@ -2323,59 +2323,145 @@ class MocasAgentService
 
     private function handleGeneralConversation(string $message, string $norm, User $user, School $school): array
     {
-        // Remerciements
-        if (preg_match('/\b(merci|remercie|thanks|super merci|parfait merci)\b/u', $norm)) {
+        $prenom = explode(' ', trim($user->name))[0] ?? $user->name;
+        $title = $user->formal_title ? $user->formal_title . ' ' . $user->name : $prenom;
+
+        // ── 1. État / Humeur / Politesse ("Comment tu vas ?", "Ça va ?") ───────
+        if (preg_match('/\b(comment\s+(?:vas?|allez|ca\s+va|tu\s+vas|vous\s+allez)|ca\s+va\b|la\s+forme|tu\s+vas\s+bien|vous\s+allez\s+bien)\b/u', $norm)) {
             return [
-                'text'      => "Je vous en prie, {$user->name} ! C'est un réel plaisir de vous accompagner. N'hésitez pas si vous avez d'autres opérations à effectuer pour {$school->name}.",
+                'text'      => "Je vais très bien, merci {$prenom} ! En pleine forme pour vous assister à {$school->name}. Et vous, comment se passe votre journée ?",
                 'used_tool' => false,
                 'actions'   => [],
             ];
         }
 
-        // Salutations chaleureuses
-        if (preg_match('/\b(bonjour|salut|bonsoir|coucou|hello|bon apres-midi|bonne journee)\b/u', $norm)) {
-            $title = $user->formal_title ? $user->formal_title . ' ' . $user->name : (explode(' ', trim($user->name))[0] ?? $user->name);
+        // ── 2. Réactions positives de l'utilisateur ("Ça va bien", "Super", "Tranquille") ──
+        if (preg_match('/^(?:ca\s+va\s+bien|tres\s+bien|super|bien\s+merci|oui\s+ca\s+va|tranquille|au\s+calme|impeccable|nickel|parfait)$/u', $norm) ||
+            preg_match('/\b(ca\s+va\s+bien|je\s+vais\s+bien|tout\s+va\s+bien)\b/u', $norm)) {
             return [
-                'text'      => "Bonjour {$title} ! Je suis MOCAS, votre assistant pour {$school->name}.\n\nJe suis prêt à vous assister : consultation, saisie de notes, inscriptions, gestion des classes ou conseils pédagogiques. Que souhaiteriez-vous faire aujourd'hui ?",
+                'text'      => "Ravi de l'apprendre ! Qu'avons-nous de beau à faire aujourd'hui pour {$school->name} ? Je suis à votre écoute.",
                 'used_tool' => false,
                 'actions'   => [
+                    ['label' => 'Classes', 'href' => '/classes'],
+                    ['label' => 'Élèves', 'href' => '/students'],
                     ['label' => 'Saisie des notes', 'href' => '/grades/create'],
-                    ['label' => 'Registre des élèves', 'href' => '/students'],
                 ],
             ];
         }
 
-        // Prise de congé / Au revoir
-        if (preg_match('/\b(au revoir|a bientot|a plus|bonne soiree|bonne nuit|bye)\b/u', $norm)) {
+        // ── 3. Présence ("Tu es là ?", "Allô", "Mocas ?") ─────────────────────
+        if (preg_match('/^(?:tu\s+es\s+la|es[\s\-]tu\s+la|allo|mocas|tu\s+m[\'\s]entends|tu\s+m[\'\s]ecoutes|mocas\s+tu\s+es\s+la)\??$/u', $norm)) {
             return [
-                'text'      => "Au revoir {$user->name} ! Bon courage dans vos activités pédagogiques à {$school->name}. Je reste disponible dès que vous en aurez besoin.",
+                'text'      => "Oui {$prenom}, je suis bien là et je vous écoute ! Dites-moi tout, que puis-je faire pour vous ?",
                 'used_tool' => false,
                 'actions'   => [],
             ];
         }
 
-        // Réponses contextuelles courtoises
+        // ── 4. Acquiescements ("D'accord", "Ok", "Compris", "Entendu") ─────────
+        if (preg_match('/^(?:d[\'\s]?accord|ok|dacc|entendu|compris|bien\s+note|not[eé]|c[\'\s]?est\s+bon|super|top|parfait)$/u', $norm)) {
+            return [
+                'text'      => "Entendu ! N'hésitez pas si vous avez besoin d'autre chose, je reste disponible.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // ── 5. Compliments / Encouragements ("Bravo", "Tu gères", "Merci") ────
+        if (preg_match('/\b(merci|remercie|thanks|super merci|parfait merci|bravo|tu\s+geres|trop\s+fort|excellent|genial)\b/u', $norm)) {
+            return [
+                'text'      => "C'est un réel plaisir d'être utile, {$prenom} ! Toujours là pour vous faciliter la vie à {$school->name}. 😊",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // ── 6. Salutations chaleureuses ────────────────────────────────────────
+        if (preg_match('/\b(bonjour|salut|bonsoir|coucou|hello|bon apres[\s\-]midi|bonne journee)\b/u', $norm)) {
+            return [
+                'text'      => "Bonjour {$title} ! Comment puis-je vous aider aujourd'hui à {$school->name} ?",
+                'used_tool' => false,
+                'actions'   => [
+                    ['label' => 'Saisie des notes', 'href' => '/grades/create'],
+                    ['label' => 'Registre des élèves', 'href' => '/students'],
+                    ['label' => 'Classes', 'href' => '/classes'],
+                ],
+            ];
+        }
+
+        // ── 7. Prise de congé / Au revoir ──────────────────────────────────────
+        if (preg_match('/\b(au revoir|a bientot|a plus|bonne soiree|bonne nuit|bye|a\s+la\s+prochaine)\b/u', $norm)) {
+            return [
+                'text'      => "Au revoir {$prenom} ! Excellente suite de journée et bon travail à {$school->name}.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // ── 8. Demande d'aide globale ("Aide-moi", "Je suis perdu") ────────────
+        if (preg_match('/\b(aide[\s\-]moi|aidez[\s\-]moi|besoin\s+d[\'\s]aide|je\s+suis\s+perdu|que\s+faire|guide[\s\-]moi)\b/u', $norm)) {
+            return [
+                'text'      => "Pas d'inquiétude {$prenom}, je vous guide ! Voici ce que nous pouvons faire ensemble simplement :\n\n"
+                    . "🏫 **Gérer les classes** : *« Donne-moi la liste des classes »* ou *« Crée la classe de 6ème A »*\n"
+                    . "👨‍🎓 **Inscrire ou chercher un élève** : *« Cherche l'élève Kamga »* ou *« Inscris un élève »*\n"
+                    . "📝 **Saisir des notes** : *« Quelles sont les séquences ouvertes ? »*\n"
+                    . "📊 **Consulter les statistiques** : *« Combien d'élèves avons-nous ? »*\n"
+                    . "👤 **Votre profil** : *« Modifie mon numéro de téléphone »*\n\n"
+                    . "Dites-moi simplement ce que vous voulez faire !",
+                'used_tool' => false,
+                'actions'   => [
+                    ['label' => 'Tableau de bord', 'href' => '/dashboard'],
+                    ['label' => 'Classes', 'href' => '/classes'],
+                    ['label' => 'Élèves', 'href' => '/students'],
+                ],
+            ];
+        }
+
+        // ── 9. Identité ("Qui es-tu ?", "Présente-toi") ────────────────────────
+        if (preg_match('/\b(qui\s+es[\s\-]tu|presente[\s\-]toi|c[\'\s]?est\s+quoi\s+mocas|ton\s+role)\b/u', $norm)) {
+            return [
+                'text'      => "Je suis **MOCAS**, votre assistant scolaire intelligent au sein de mocasE.\n\n"
+                    . "Mon objectif est de vous faire gagner un temps précieux chaque jour : vous pouvez me parler ou m'écrire naturellement pour consulter des dossiers, créer des classes, inscrire des élèves ou vérifier les notes en direct.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // ── 10. Humour / Détente ──────────────────────────────────────────────
+        if (preg_match('/\b(blague|raconte[\s\-]moi\s+une\s+blague|fais[\s\-]moi\s+rire|humour)\b/u', $norm)) {
+            $blagues = [
+                "Pourquoi les professeurs de géométrie sont-ils toujours calmes ? Parce qu'ils gardent toujours la bonne mesure et ne sortent jamais du cadre ! 😄",
+                "Un élève dit à son professeur : « Monsieur, peut-on être puni pour quelque chose qu'on n'a pas fait ? » — « Bien sûr que non ! » — « Ouf, tant mieux, parce que je n'ai pas fait mes devoirs ! » 😂",
+            ];
+            $blague = $blagues[array_rand($blagues)];
+            return [
+                'text'      => $blague . "\n\nRevenons à nos activités quand vous voulez !",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // ── 11. Préparation de rentrée ─────────────────────────────────────────
         if (str_contains($norm, 'rentree') || str_contains($norm, 'organiser mes classes')) {
             return [
-                'text'      => "C'est une excellente initiative de préparer la rentrée à l'avance. Dans mocasE, vous pouvez structurer vos niveaux scolaires, créer vos classes par section, puis y rattacher les matières et enseignants. Dites-moi par exemple *\"Crée une classe de Terminale C\"* et je m'en occupe !",
+                'text'      => "C'est une excellente initiative de préparer l'organisation à l'avance. Dans mocasE, vous pouvez structurer vos classes, affecter les professeurs principaux et vérifier les matières. Dites-moi par exemple *« Crée une classe de 3ème A »* et je m'en occupe !",
                 'used_tool' => false,
                 'actions'   => [['label' => 'Voir les classes', 'href' => '/classes']],
             ];
         }
 
-        // ── Effectif / Statistiques ──────────────────────────────────────────
-        if (preg_match('/\b(effectif|combien|nombre\s+d.?eleve|stat(istique)?s?)\b/u', $norm)) {
+        // ── 12. Effectif / Statistiques ────────────────────────────────────────
+        if (preg_match('/\b(effectif|combien\s+d.?eleve|nombre\s+d.?eleve|stat(istique)?s?)\b/u', $norm)) {
             $nbEleves   = Eleve::whereHas('classe', fn($q) => $q->where('school_id', $school->id))->count();
             $nbClasses  = Classe::where('school_id', $school->id)->count();
             $nbProfs    = \App\Models\User::where('school_id', $school->id)->where('role', 'enseignant')->count();
             $nbMatieres = Matiere::whereHas('classes', fn($q) => $q->where('school_id', $school->id))->count();
             return [
-                'text'      => "📊 **Statistiques de {$school->name}** :\n\n"
-                    . "👩‍🎓 **{$nbEleves}** élève(s) inscrit(s)\n"
-                    . "🏫 **{$nbClasses}** classe(s)\n"
-                    . "👩‍🏫 **{$nbProfs}** enseignant(s)\n"
-                    . "📚 **{$nbMatieres}** matière(s) configurée(s)\n\n"
-                    . "Pour plus de détails, consultez le tableau de bord.",
+                'text'      => "📊 **Point de situation pour {$school->name}** :\n\n"
+                    . "• 👨‍🎓 **{$nbEleves}** élève(s) inscrit(s)\n"
+                    . "• 🏫 **{$nbClasses}** classe(s)\n"
+                    . "• 👩‍🏫 **{$nbProfs}** enseignant(s)\n"
+                    . "• 📚 **{$nbMatieres}** matière(s) configurée(s)",
                 'used_tool' => true,
                 'actions'   => [
                     ['label' => 'Tableau de bord', 'href' => '/dashboard'],
@@ -2384,7 +2470,7 @@ class MocasAgentService
             ];
         }
 
-        // ── Séquences ouvertes ───────────────────────────────────────────────
+        // ── 13. Séquences ouvertes ────────────────────────────────────────────
         if (preg_match('/\b(s[eé]quence|saisie|ouvert|activ|autorisation)\b/u', $norm)) {
             $openSeqs = [];
             for ($s = 1; $s <= 6; $s++) {
@@ -2397,7 +2483,7 @@ class MocasAgentService
             if (empty($openSeqs)) {
                 $text = "🔒 Aucune séquence n'est actuellement ouverte pour la saisie à **{$school->name}**.\n\nPour ouvrir une séquence, rendez-vous dans la gestion des autorisations.";
             } else {
-                $text = "🟢 Séquence(s) ouverte(s) pour la saisie à **{$school->name}** :\n\n" . implode(', ', $openSeqs) . "\n\nLes enseignants peuvent saisir leurs notes dans ces séquences.";
+                $text = "🟢 Séquence(s) ouverte(s) pour la saisie à **{$school->name}** :\n\n" . implode(', ', $openSeqs) . "\n\nLes enseignants peuvent y saisir leurs notes.";
             }
             return [
                 'text'      => $text,
@@ -2406,45 +2492,45 @@ class MocasAgentService
             ];
         }
 
-        // ── Fiche élève par nom ──────────────────────────────────────────────
+        // ── 14. Fiche élève par nom ────────────────────────────────────────────
         if (preg_match('/\b(cherche|trouve|informations?\s+sur|fiche\s+de|voir\s+eleve)\b/u', $norm)) {
-            // Extraire le nom après le mot-clé
             preg_match('/(?:cherche|trouve|informations?\s+sur|fiche\s+de|voir\s+eleve)\s+([A-Za-z\x{00C0}-\x{017E}\s\-]+)/ui', $message, $em);
             $nomCherche = trim($em[1] ?? '');
             if (strlen($nomCherche) >= 3) {
                 $eleve = $this->findEleve($nomCherche, $school->id);
                 if ($eleve) {
-                    $classeNom = $eleve->classe->nom ?? 'classe inconnue';
+                    $classeNom = $eleve->classe ? $eleve->classe->nom : 'Non assignée';
                     $nbNotes   = Note::where('eleve_id', $eleve->id)->count();
                     return [
                         'text'      => "🎓 **{$eleve->nom} {$eleve->prenom}**\n\n"
-                            . "📌 Matricule : `{$eleve->MATRICULE}`\n"
-                            . "🏫 Classe : **{$classeNom}**\n"
-                            . "⚥ Sexe : {$eleve->sexe}\n"
-                            . "📞 Parent : " . ($eleve->parent_name ?? 'N/R') . " — " . ($eleve->parent_phone ?? 'N/R') . "\n"
-                            . "📊 Notes enregistrées : **{$nbNotes}**",
+                            . "• Matricule : `{$eleve->MATRICULE}`\n"
+                            . "• Classe : **{$classeNom}**\n"
+                            . "• Sexe : {$eleve->sexe}\n"
+                            . "• Parent : " . ($eleve->parent_name ?? 'N/R') . " — " . ($eleve->parent_phone ?? 'N/R') . "\n"
+                            . "• Notes enregistrées : **{$nbNotes}**",
                         'used_tool' => true,
                         'actions'   => [
                             ['label' => 'Voir le bulletin', 'href' => "/bulletin/{$eleve->MATRICULE}"],
-                            ['label' => 'Modifier l\'élève', 'href' => "/students/{$eleve->id}/edit"],
+                            ['label' => "Modifier l'élève", 'href' => "/students/{$eleve->id}/edit"],
                         ],
                     ];
                 }
                 return [
-                    'text'      => "Je n'ai pas trouvé d'élève correspondant à **{$nomCherche}** dans les registres de {$school->name}. Vérifiez l'orthographe ou consultez la liste complète.",
+                    'text'      => "Je n'ai pas trouvé d'élève correspondant à **{$nomCherche}** dans {$school->name}. Vérifiez l'orthographe ou consultez la liste complète.",
                     'used_tool' => true,
                     'actions'   => [['label' => 'Registre des élèves', 'href' => '/students']],
                 ];
             }
         }
 
-        // ── Réponse générale ─────────────────────────────────────────────────
+        // ── 15. Réponse naturelle par défaut (fluide, chaleureuse et courte) ───
         return [
-            'text'      => "Je suis à votre entière disposition pour vous accompagner dans la gestion administrative et pédagogique de **{$school->name}**.\n\nJe comprends le langage naturel — dites-moi ce que vous voulez faire, par exemple :\n- *\"Crée une classe de Terminale D\"*\n- *\"Inscris l'élève Dupont Marie en 3ème\"*\n- *\"Combien d'élèves avons-nous ?\"*\n- *\"Montre-moi la fiche de Fotso\"*\n\nJe demanderai toujours votre confirmation avant toute action importante.",
+            'text'      => "Je vous écoute, {$prenom} ! Dites-moi ce que vous souhaitez faire (par exemple : *« Combien d'élèves avons-nous ? »*, *« Montre-moi les notes de 6ème »*, ou *« Quelles sont les séquences ouvertes ? »*), ou posez-moi votre question directement.",
             'used_tool' => false,
             'actions'   => [
-                ['label' => 'Saisie des notes', 'href' => '/grades/create'],
-                ['label' => 'Registre des élèves', 'href' => '/students'],
+                ['label' => 'Tableau de bord', 'href' => '/dashboard'],
+                ['label' => 'Classes', 'href' => '/classes'],
+                ['label' => 'Élèves', 'href' => '/students'],
             ],
         ];
     }
