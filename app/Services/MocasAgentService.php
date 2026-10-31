@@ -1756,6 +1756,10 @@ class MocasAgentService
      */
     private function detectIntent(string $norm, string $raw): ?array
     {
+        // ── 0. PROTECTION : Questions sur les capacités -> Ne jamais créer ni modifier !
+        if ($this->isCapabilityQuestion($norm)) {
+            return null;
+        }
         // ── CRÉATION ─────────────────────────────────────────────────────────
         if (preg_match('/\b(creer?|cree|ajoute[rz]?|ajouter|inscri[rst]|enregistre[rz]?|inscrire|ouvre[rz]?|ouvrir|crée|ajouter|ouvrir|ajoute)\b/u', $norm)) {
             // Classe
@@ -1970,18 +1974,53 @@ class MocasAgentService
             ];
         }
 
-        // Vérifier les élèves
+                // Vérifier les élèves
         $elevesCount = Eleve::where('classe_id', $classe->id)->count();
-        $notesCount  = Note::where('classe_id', $classe->id)->count();
 
+        if ($elevesCount > 0) {
+            $autresClasses = Classe::where('school_id', $school->id)
+                ->where('id', '!=', $classe->id)
+                ->orderBy('nom')
+                ->get(['id', 'nom']);
+
+            if ($autresClasses->isEmpty()) {
+                return [
+                    'text'      => "Suppression impossible : La classe **{$classe->nom}** contient **{$elevesCount} élève(s)** inscrits et il n'existe aucune autre classe vers laquelle les transférer. Créez d'abord une autre classe, puis réessayez.",
+                    'used_tool' => false,
+                    'actions'   => [['label' => 'Créer une classe', 'href' => '/classes']],
+                ];
+            }
+
+            $listeClasses = $autresClasses->map(fn($c) => "- **{$c->nom}**")->implode("\n");
+
+            $this->stateService->startCollecting(
+                $user,
+                'SUPPRIMER_CLASSE_NLU',
+                'supprimer_classe_avec_transfert',
+                ['classe_id' => $classe->id, 'classe_nom' => $classe->nom, 'eleves_count' => $elevesCount],
+                ['classe_destination']
+            );
+
+            return [
+                'text'      => "La classe **{$classe->nom}** contient **{$elevesCount} élève(s)**.\n\n"
+                    . "Avant de supprimer cette classe, je dois déplacer ces élèves vers une autre classe.\n\n"
+                    . "**Vers quelle classe voulez-vous transférer les élèves ?**\n\n"
+                    . "{$listeClasses}\n\n"
+                    . "*(Précisez le nom de la classe, ex: « 4ème B »)*",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        // Classe vide : confirmation directe
+        $notesCount  = Note::where('classe_id', $classe->id)->count();
         $resume  = "**{$classe->nom}** (Section {$classe->section})";
-        $resume .= $elevesCount ? "\n- {$elevesCount} élève(s) inscrits" : "";
-        $resume .= $notesCount  ? "\n- {$notesCount} note(s) enregistrées" : "";
+        $resume .= $notesCount ? "\n- {$notesCount} note(s) enregistrées" : "";
 
         $this->stateService->requireConfirmation($user, 'SUPPRIMER_CLASSE_NLU', 'supprimer_classe', ['classe_id' => $classe->id], $resume);
 
         return [
-            'text'      => "⚠️ Vous souhaitez supprimer la classe {$resume}.\n\nToutes les données associées (notes, emplois du temps, affectations) seront **définitivement effacées**.\n\nConfirmez-vous ? Tapez **oui** / **confirmer** pour valider, ou **non** / **annuler** pour abandonner.",
+            'text'      => "⚠️  Vous souhaitez supprimer la classe {$resume} (classe vide).\n\nToutes les données associées (notes, emplois du temps, affectations) seront **définitivement effacées**.\n\nConfirmez-vous ? Tapez **oui** / **confirmer** pour valider, ou **non** / **annuler** pour abandonner.",
             'used_tool' => false,
             'actions'   => [],
         ];
@@ -2171,8 +2210,19 @@ class MocasAgentService
         return (
             str_starts_with($norm, 'peux tu') ||
             str_starts_with($norm, 'peux-tu') ||
+            str_starts_with($norm, 'peut tu') ||
+            str_starts_with($norm, 'peut-tu') ||
+            str_starts_with($norm, 'peux tu ') ||
+            str_starts_with($norm, 'peut tu ') ||
+            str_starts_with($norm, 'tu peux') ||
+            str_starts_with($norm, 'tu peut') ||
             str_starts_with($norm, 'est ce que tu peux') ||
             str_starts_with($norm, 'est-ce que tu peux') ||
+            str_starts_with($norm, 'est ce que tu peut') ||
+            str_starts_with($norm, 'est-ce que tu peut') ||
+            str_starts_with($norm, 'pourrais tu') ||
+            str_starts_with($norm, 'pourrais-tu') ||
+            str_starts_with($norm, 'pourrait on') ||
             str_starts_with($norm, 'sais tu') ||
             str_starts_with($norm, 'sais-tu') ||
             str_starts_with($norm, 'es tu capable') ||
@@ -2180,7 +2230,11 @@ class MocasAgentService
             str_starts_with($norm, 'est il possible') ||
             str_starts_with($norm, 'est-il possible') ||
             str_contains($norm, 'peux-tu ') ||
-            str_contains($norm, 'peux tu ')
+            str_contains($norm, 'peux tu ') ||
+            str_contains($norm, 'peut-tu ') ||
+            str_contains($norm, 'peut tu ') ||
+            str_contains($norm, 'tu peux ') ||
+            str_contains($norm, 'tu peut ')
         );
     }
 
@@ -2428,17 +2482,31 @@ class MocasAgentService
         $clean = trim($clean);
 
         // Recherche d'un nom de classe
-        if (preg_match('/\b(Terminale|Tle|1ère|1ere|Première|2nde|2de|Seconde|3ème|3eme|4ème|4eme|5ème|5eme|6ème|6eme|Form\s*\d|Lower\s*Sixth|Upper\s*Sixth)\b(?:\s*(?:s[ée]rie\s+)?([A-Za-z0-9]+))?/iu', $clean, $m)) {
+        if (preg_match('/\b(Terminale|Tle|1ère|1ere|Première|2nde|2de|Seconde|3ème|3eme|4ème|4eme|5ème|5eme|6ème|6eme|Form\s*\d|Lower\s*Sixth|Upper\s*Sixth|Sil|Cp|Ce1|Ce2|Cm1|Cm2)\b(?:\s*(?:s[ée]rie\s+)?([A-Za-z0-9]+))?/iu', $clean, $m)) {
             $res['nom'] = trim($m[1]);
             if (!empty($m[2])) {
                 $res['serie'] = trim($m[2]);
             }
         } elseif (!empty($clean)) {
             // Si l'utilisateur a tapé une série en cours de slot-filling (ex: "Série C", "C")
-            if (preg_match('/^(?:s[ée]rie\s+)?([A-Za-z0-9]+)$/iu', $clean, $sm)) {
+            if (preg_match('/^(?:s[ée]rie\s+)?([A-Za-z0-9]{1,4})$/iu', $clean, $sm)) {
                 $res['serie'] = trim($sm[1]);
             } else {
-                $res['nom'] = $clean;
+                // SÉCURITÉ ABSOLUE : Rejeter toute phrase conversationnelle ou verbe d'action !
+                $forbidden = ['creer', 'cree', 'supprime', 'supprimer', 'peut', 'peux', 'tu', 'une', 'des', 'les', 'faire', 'comment', 'pourquoi', 'est-ce', 'classe', 'salle'];
+                $cleanNorm = MocasCommandRegistry::normalizeString($clean);
+                $hasForbidden = false;
+                foreach ($forbidden as $w) {
+                    if (preg_match('/\b' . preg_quote($w, '/') . '\b/u', $cleanNorm)) {
+                        $hasForbidden = true;
+                        break;
+                    }
+                }
+                if (!$hasForbidden && mb_strlen($clean) <= 20 && preg_match('/^[A-Za-z0-9\s\-_]+$/u', $clean)) {
+                    $res['nom'] = $clean;
+                } else {
+                    $res['nom'] = null; // Nom refusé -> MOCAS demandera le nom exact
+                }
             }
         }
 
