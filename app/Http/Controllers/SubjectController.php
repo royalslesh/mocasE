@@ -86,6 +86,20 @@ class SubjectController extends Controller
                     $syncData[$classData['id']] = ['coefficient' => $classData['coefficient']];
                 }
             }
+
+            // Trouver les classes dissociées et supprimer les affectations enseignants
+            $currentClasseIds = $subject->classes()->pluck('classes.id')->toArray();
+            $newClasseIds = array_map('intval', array_keys($syncData));
+            $detachedIds = array_diff($currentClasseIds, $newClasseIds);
+
+            if (!empty($detachedIds)) {
+                // Supprimer les affectations enseignants pour les classes dissociées
+                // Les notes sont CONSERVÉES (ne pas les supprimer)
+                TeacherAssignment::where('subject_id', $subject->id)
+                    ->whereIn('classe_id', $detachedIds)
+                    ->delete();
+            }
+
             $subject->classes()->sync($syncData);
 
             return redirect()->back()->with('success', 'Matière mise à jour avec succès.');

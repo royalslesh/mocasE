@@ -92,6 +92,7 @@ class DashboardController extends Controller
             return Inertia::render('Enseignant/Dashboard', [
                 'assignments' => $expandedAssignments->values(),
                 'students_count' => $studentsCount,
+                'no_assignments' => empty($rawAssignments) || count($rawAssignments) === 0,
             ]);
         }
 

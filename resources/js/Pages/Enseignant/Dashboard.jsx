@@ -1,7 +1,7 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, usePage } from '@inertiajs/react';
 
-export default function EnseignantDashboard({ auth, assignments = [], students_count = 0 }) {
+export default function EnseignantDashboard({ auth, assignments = [], students_count = 0, no_assignments = false }) {
     const { school_name } = usePage().props;
 
     // Group assignments by class
@@ -39,6 +39,17 @@ export default function EnseignantDashboard({ auth, assignments = [], students_c
             <Head title="Tableau de Bord - Enseignant" />
 
             <div className="space-y-10">
+                {no_assignments && (
+                    <div className="mx-4 mt-4 p-4 rounded-2xl border-2 border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 flex items-start gap-3">
+                        <span className="text-2xl">⚠️</span>
+                        <div>
+                            <p className="font-bold text-amber-800 dark:text-amber-300 text-sm">Aucune matière assignée</p>
+                            <p className="text-amber-700 dark:text-amber-400 text-xs mt-1">
+                                Vous n'avez actuellement aucune matière assignée dans cet établissement. Contactez le proviseur pour régulariser votre situation.
+                            </p>
+                        </div>
+                    </div>
+                )}
                 {/* Banner */}
                 <div className="relative overflow-hidden dark:bg-[var(--dark-bg)] bg-gray-950 rounded-[3rem] shadow-2xl p-12 group">
                     <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full blur-[120px] opacity-20 group-hover:opacity-30 transition-all duration-700" style={{ backgroundColor: 'var(--primary-color)' }}></div>
