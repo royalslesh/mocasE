@@ -11,6 +11,7 @@ class School extends Model
 
     protected $fillable = [
         'name',
+        'head_title',
         'motto',
         'is_active',
         'academic_year',

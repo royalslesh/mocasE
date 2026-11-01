@@ -7,6 +7,7 @@ export default function Edit({ auth, school }) {
 
     const { data, setData, post, processing, errors } = useForm({
         name: school.name || '',
+        head_title: school.head_title || 'Proviseur',
         motto: school.motto || '',
         code: school.code || '',
         region: school.region || '',
@@ -237,6 +238,40 @@ export default function Edit({ auth, school }) {
                                         onChange={e => setData('code', e.target.value)}
                                     />
                                     {errors.code && <p className="mt-1 text-xs text-red-500 font-bold">{errors.code}</p>}
+                                </div>
+
+                                <div>
+                                    <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 px-1">
+                                        Titre du Chef d'Établissement (Signature Bulletins & PV)
+                                    </label>
+                                    <div className="flex gap-2">
+                                        <select
+                                            value={['Proviseur', 'Principal', 'Directeur', 'Directeur Général', 'The Principal'].includes(data.head_title) ? data.head_title : 'custom'}
+                                            onChange={e => {
+                                                if (e.target.value !== 'custom') {
+                                                    setData('head_title', e.target.value);
+                                                }
+                                            }}
+                                            className="w-1/2 px-4 py-3.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-gray-900 dark:text-white font-bold transition-all focus:ring-2"
+                                            style={{ '--tw-ring-color': 'var(--primary-color)' }}
+                                        >
+                                            <option value="Proviseur">Proviseur</option>
+                                            <option value="Principal">Principal</option>
+                                            <option value="Directeur">Directeur</option>
+                                            <option value="Directeur Général">Directeur Général</option>
+                                            <option value="The Principal">The Principal</option>
+                                            <option value="custom">Autre titre...</option>
+                                        </select>
+                                        <input
+                                            type="text"
+                                            className="w-1/2 px-4 py-3.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-gray-900 dark:text-white font-bold transition-all focus:ring-2"
+                                            style={{ '--tw-ring-color': 'var(--primary-color)' }}
+                                            placeholder="Saisie libre (ex: Recteur)"
+                                            value={data.head_title}
+                                            onChange={e => setData('head_title', e.target.value)}
+                                        />
+                                    </div>
+                                    {errors.head_title && <p className="mt-1 text-xs text-red-500 font-bold">{errors.head_title}</p>}
                                 </div>
 
                                 <div>

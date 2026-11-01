@@ -8,6 +8,7 @@ export default function Manage({ school, staff = [] }) {
     // Formulaire Paramètres généraux
     const { data, setData, patch, processing, errors } = useForm({
         name: school.name,
+        head_title: school.head_title || 'Proviseur',
         city: school.city || '',
         contacts: school.contacts || '',
         description: school.description || '',
@@ -156,6 +157,40 @@ export default function Manage({ school, staff = [] }) {
                                     required
                                 />
                                 {errors.name && <p className="text-red-500 text-xs mt-1 font-bold">{errors.name}</p>}
+                            </div>
+
+                            <div>
+                                <label className="block text-[10px] font-black uppercase tracking-widest mb-2 px-1 text-gray-400">
+                                    Titre / Appellation du Chef d'Établissement (Proviseur, Principal, Directeur...)
+                                </label>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2">
+                                    <select
+                                        value={['Proviseur', 'Principal', 'Directeur', 'Directeur Général', 'The Principal'].includes(data.head_title) ? data.head_title : 'custom'}
+                                        onChange={e => {
+                                            if (e.target.value !== 'custom') {
+                                                setData('head_title', e.target.value);
+                                            }
+                                        }}
+                                        className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl p-4 font-bold text-gray-900 dark:text-white focus:ring-2 focus:ring-[var(--primary-color)] transition-all"
+                                    >
+                                        <option value="Proviseur">Proviseur (Lycée)</option>
+                                        <option value="Principal">Principal (Collège / CES / Bilingue)</option>
+                                        <option value="Directeur">Directeur (Complexe / Institut)</option>
+                                        <option value="Directeur Général">Directeur Général</option>
+                                        <option value="The Principal">The Principal (Section anglophone)</option>
+                                        <option value="custom">Autre appellation personnalisée...</option>
+                                    </select>
+                                    <input
+                                        type="text"
+                                        value={data.head_title}
+                                        onChange={e => setData('head_title', e.target.value)}
+                                        placeholder="Saisie libre (ex: Recteur, Préfet...)"
+                                        className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl p-4 font-bold text-gray-900 dark:text-white focus:ring-2 focus:ring-[var(--primary-color)] transition-all"
+                                    />
+                                </div>
+                                <p className="text-[11px] text-gray-400 px-1">
+                                    Ce titre s'affichera sur les bulletins officiels, signatures de PV et listes nominatives.
+                                </p>
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

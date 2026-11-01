@@ -10,7 +10,7 @@ use Tests\TestCase;
 class MocasChatTest extends TestCase
 {
     /**
-     * Teste que MOCAS sait présenter son créateur Angolazo Michael avec précision.
+     * Teste que MOCAS sait présenter son créateur Rayan Ngoula avec précision.
      */
     public function test_mocas_presents_its_creator(): void
     {
@@ -25,7 +25,7 @@ class MocasChatTest extends TestCase
 
         $this->assertFalse($response['error']);
         $this->assertNotEmpty($response['text']);
-        $this->assertStringContainsString('Angolazo Michael', $response['text']);
+        $this->assertStringContainsString('Rayan Ngoula', $response['text']);
     }
 
     /**

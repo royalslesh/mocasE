@@ -19,7 +19,7 @@ class GradeController extends Controller
         $user = $request->user()->load('school');
 
         // Sécurité : Rôles autorisés uniquement
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur', 'enseignant'])) {
+        if (!in_array($user->role, ['super_admin', 'proviseur', 'vice_principal', 'censeur', 'enseignant'])) {
             abort(403, "Accès refusé : vous n'avez pas l'autorisation d'accéder au module des notes.");
         }
 
@@ -273,7 +273,7 @@ class GradeController extends Controller
         ]);
 
         $user = $request->user()->load('school');
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur', 'enseignant'])) {
+        if (!in_array($user->role, ['super_admin', 'proviseur', 'vice_principal', 'censeur', 'enseignant'])) {
             abort(403, "Sécurité : Rôle non autorisé à saisir des notes.");
         }
 
@@ -379,7 +379,7 @@ class GradeController extends Controller
         ]);
 
         $user = $request->user()->load('school');
-        if (!in_array($user->role, ['super_admin', 'proviseur', 'censeur', 'enseignant'])) {
+        if (!in_array($user->role, ['super_admin', 'proviseur', 'vice_principal', 'censeur', 'enseignant'])) {
             return response()->json(['error' => "Sécurité : Rôle non autorisé."], 403);
         }
 

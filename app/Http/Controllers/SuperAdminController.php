@@ -36,6 +36,7 @@ class SuperAdminController extends Controller
         return DB::transaction(function () use ($request) {
             $school = School::create([
                 'name' => $request->name,
+                'head_title' => $request->head_title ?: 'Proviseur',
                 'sections_config' => $request->sections_config,
                 'theme_color' => $request->theme_color ?? 'emerald',
                 'super_admin_consent' => true, // Granted by default — Proviseur can revoke
@@ -111,12 +112,13 @@ class SuperAdminController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
+            'head_title' => 'nullable|string|max:100',
             'city' => 'nullable|string|max:255',
             'contacts' => 'nullable|string|max:255',
             'description' => 'nullable|string',
         ]);
 
-        $school->update($request->only('name', 'city', 'contacts', 'description'));
+        $school->update($request->only('name', 'head_title', 'city', 'contacts', 'description'));
 
         return redirect()->back()->with('success', 'Établissement mis à jour avec succès.');
     }

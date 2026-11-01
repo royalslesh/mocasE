@@ -28,7 +28,7 @@ class LevelController extends Controller
                 ->orderBy('order')
                 ->get(),
             'available_censeurs' => \App\Models\User::where('school_id', $schoolId)
-                ->where('role', 'censeur')
+                ->whereIn('role', ['censeur', 'vice_principal'])
                 ->get(),
             'available_surveillants' => \App\Models\User::where('school_id', $schoolId)
                 ->where('role', 'surveillant')

@@ -123,7 +123,7 @@
 <div class="signature-zone">
     <div class="signature-box">
         <div class="signature-line"></div>
-        <p>Le Proviseur</p>
+        <p>@php $ht = isset($school) ? (is_array($school) ? ($school['head_title'] ?? 'Proviseur') : ($school->head_title ?? 'Proviseur')) : 'Proviseur'; if(!preg_match('/^(le|la|l')/i', $ht)) { $ht = 'Le ' . $ht; } @endphp{{ $ht }}</p>
     </div>
 </div>
 

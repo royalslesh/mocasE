@@ -14,8 +14,8 @@ const EMERGENCY_FALLBACK_KB = [
         actions: [{ label: "Exports & Bulletins PDF", href: "/exports" }]
     },
     {
-        keywords: ['créateur', 'concepteur', 'auteur', 'michael', 'angolazo'],
-        answer: "MOCAS et la plateforme mocasE ont été conçues et développées par **Angolazo Michael**, ingénieur logiciel et architecte système camerounais passionné par la digitalisation et la modernisation de l'éducation scolaire.",
+        keywords: ['créateur', 'concepteur', 'auteur', 'rayan', 'ngoula'],
+        answer: "MOCAS et la plateforme mocasE ont été conçues et développées par **Rayan Ngoula**, ingénieur logiciel et architecte système camerounais passionné par la digitalisation et la modernisation de l'éducation scolaire.",
         actions: []
     },
     {
@@ -230,7 +230,7 @@ export default function MOCAS() {
         setMessages([{
             id: 'welcome',
             role: 'model',
-            content: `${greeting} Je suis **MOCAS**, votre assistante intégrée à la plateforme **mocasE** conçue par **Angolazo Michael**.\n\nPosez-moi votre question ou demandez-moi une action : saisie des notes, impression de bulletins, PV de délibération, discipline, ou toute question éducative et pratique.`,
+            content: `${greeting} Je suis **MOCAS**, votre assistante intégrée à la plateforme **mocasE** conçue par **Rayan Ngoula**.\n\nPosez-moi votre question ou demandez-moi une action : saisie des notes, impression de bulletins, PV de délibération, discipline, ou toute question éducative et pratique.`,
             actions: [
                 { label: "Saisie des notes", href: "/grades/create" },
                 { label: "Bulletins & PV", href: "/exports" },
@@ -313,7 +313,7 @@ export default function MOCAS() {
     }
 
     // ─── Reconnaissance Vocale ──────────────────────────────────────────────
-    function startListening() {
+    async function startListening() {
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) {
             addMessage({
@@ -333,14 +333,45 @@ export default function MOCAS() {
             return;
         }
 
+        // ─── ÉTAPE CLEF : réveiller le microphone via getUserMedia AVANT SpeechRecognition ───
+        // Chrome bloque SpeechRecognition même si la permission est accordée
+        // sans un appel getUserMedia préalable qui confirme l'accès.
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            // On libère immédiatement les pistes — on voulait juste débloquer la permission
+            stream.getTracks().forEach(track => track.stop());
+        } catch (permErr) {
+            // Permission réellement refusée par l'utilisateur ou pas de micro
+            if (permErr.name === 'NotAllowedError' || permErr.name === 'PermissionDeniedError') {
+                addMessage({
+                    role: 'model',
+                    content: "🎙️ **Accès microphone refusé**\n\nPour activer la voix dans Chrome :\n1. Cliquez sur l'icône 🔒 à gauche de l'URL\n2. Cherchez **Microphone** → choisissez **Autoriser**\n3. Rechargez la page (**F5**) puis réessayez.",
+                    error: false,
+                });
+            } else if (permErr.name === 'NotFoundError' || permErr.name === 'DevicesNotFoundError') {
+                addMessage({
+                    role: 'model',
+                    content: "🎙️ **Aucun microphone trouvé** sur cet appareil. Branchez un micro ou utilisez les écouteurs avec micro intégré.",
+                    error: false,
+                });
+            } else {
+                addMessage({
+                    role: 'model',
+                    content: `🎙️ Erreur d'accès au microphone (${permErr.name}). Vérifiez les paramètres de confidentialité de votre appareil.`,
+                    error: false,
+                });
+            }
+            return;
+        }
+
         // Arrêter toute session en cours avant d'en démarrer une nouvelle
         stopSpeaking();
         try { recognitionRef.current?.abort(); } catch {}
 
         const rec = new SR();
-        rec.lang           = 'fr-FR';
-        rec.interimResults = true;
-        rec.continuous     = false;
+        rec.lang            = 'fr-FR';
+        rec.interimResults  = true;
+        rec.continuous      = false;
         rec.maxAlternatives = 1;
 
         rec.onstart = () => setIsListening(true);
@@ -412,13 +443,13 @@ export default function MOCAS() {
             if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
                 addMessage({
                     role: 'model',
-                    content: "🎙️ **Microphone refusé** : Cliquez sur l'icône 🔒 dans la barre d'adresse de votre navigateur → **Autoriser le microphone** → puis rechargez la page et réessayez.",
+                    content: "🎙️ **Microphone bloqué**\n\nDans Chrome : Paramètres → Confidentialité → Paramètres des sites → Microphone → Autoriser pour ce site.",
                     error: false,
                 });
             } else if (e.error === 'no-speech') {
                 addMessage({
                     role: 'model',
-                    content: "🎤 Je n'ai rien entendu. Cliquez à nouveau sur le micro et parlez clairement.",
+                    content: "🎤 Je n'ai rien entendu. Cliquez à nouveau sur le micro 🎙️ et parlez distinctement.",
                     error: false,
                 });
             } else if (e.error === 'audio-capture') {
@@ -450,7 +481,7 @@ export default function MOCAS() {
             setIsListening(false);
             addMessage({
                 role: 'model',
-                content: "🎙️ Impossible de démarrer le microphone. Rechargez la page et réessayez.",
+                content: "🎙️ Impossible de démarrer le microphone. Rechargez la page (**F5**) et réessayez.",
                 error: false,
             });
         }

@@ -668,7 +668,7 @@
                             <div style="border-top:0.5px dashed #94a3b8; font-size:5.2pt; color:#64748b; padding-top:0.4mm;">{{ $prof_principal['name'] ?? 'Signature' }}</div>
                         </td>
                         <td>
-                            <div style="font-weight:bold; text-transform:uppercase;">Le Proviseur</div>
+                            <div style="font-weight:bold; text-transform:uppercase;">@php $ht = isset($school) ? (is_array($school) ? ($school['head_title'] ?? 'Proviseur') : ($school->head_title ?? 'Proviseur')) : 'Proviseur'; if(!preg_match('/^(le|la|l')/i', $ht)) { $ht = 'Le ' . $ht; } @endphp{{ $ht }}</div>
                             <div class="sig-space"></div>
                             <div style="border-top:0.5px dashed #94a3b8; font-size:5.2pt; color:#64748b; padding-top:0.4mm;">Signature &amp; Cachet</div>
                         </td>

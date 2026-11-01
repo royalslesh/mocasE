@@ -16,7 +16,8 @@ class RoleMiddleware
 
         $user = auth()->user();
 
-        if (in_array($user->role, $roles)) {
+        // Le vice-proviseur cumule par défaut les prérogatives de censeur s'il n'y a pas encore de censeur dédié
+        if (in_array($user->role, $roles) || ($user->role === 'vice_principal' && in_array('censeur', $roles))) {
             return $next($request);
         }
 

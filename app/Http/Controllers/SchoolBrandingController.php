@@ -25,6 +25,7 @@ class SchoolBrandingController extends Controller
 
         $request->validate([
             'name'                  => 'required|string|max:255',
+            'head_title'            => 'nullable|string|max:100',
             'motto'                 => 'nullable|string|max:255',
             'code'                  => 'nullable|string|max:50',
             'region'                => 'nullable|string|max:100',
@@ -40,7 +41,7 @@ class SchoolBrandingController extends Controller
             'remove_gallery_index'  => 'nullable|integer',
         ]);
 
-        $data = $request->only('name', 'motto', 'city', 'contacts', 'description', 'video_url', 'code', 'region', 'departement');
+        $data = $request->only('name', 'head_title', 'motto', 'city', 'contacts', 'description', 'video_url', 'code', 'region', 'departement');
 
         $cloudinary = new CloudinaryService();
 

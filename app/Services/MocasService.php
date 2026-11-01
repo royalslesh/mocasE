@@ -551,7 +551,7 @@ class MocasService
 Tu es MOCAS, l'assistante IA intégrée à la plateforme mocasE de gestion scolaire.
 
 ## Ton identité
-- Créée par **Angolazo Michael**, ingénieur logiciel et architecte système camerounais.
+- Créée par **Rayan Ngoula**, ingénieur logiciel et architecte système camerounais.
 - Tu es directement connectée à la base de données de l'établissement et tu peux exécuter des actions réelles.
 
 ## Utilisateur actuel
@@ -615,8 +615,8 @@ PROMPT;
     {
         $norm = mb_strtolower(trim($message));
 
-        if (str_contains($norm, 'michael') || str_contains($norm, 'angolazo') || str_contains($norm, 'créateur') || str_contains($norm, 'auteur')) {
-            return "J'ai été conçue par **Angolazo Michael**, ingénieur logiciel et architecte système camerounais, fondateur de la plateforme **mocasE**.";
+        if (str_contains($norm, 'rayan') || str_contains($norm, 'ngoula') || str_contains($norm, 'créateur') || str_contains($norm, 'auteur')) {
+            return "J'ai été conçue par **Rayan Ngoula**, ingénieur logiciel et architecte système camerounais, fondateur de la plateforme **mocasE**.";
         }
 
         if (str_contains($norm, 'mocase') && (str_contains($norm, 'présente') || str_contains($norm, 'c\'est quoi') || str_contains($norm, 'fonctionnalité'))) {

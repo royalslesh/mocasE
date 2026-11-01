@@ -126,10 +126,23 @@ class User extends Authenticatable
     public function getFormalTitleAttribute(): string
     {
         $isF = $this->sexe === 'F';
+        $headTitle = $this->school?->head_title ?: 'Proviseur';
+        $cleanHead = trim(preg_replace('/^(le|la|l\')\s+/i', '', $headTitle));
+        $lowerHead = mb_strtolower($cleanHead);
 
         return match ($this->role) {
-            self::ROLE_PROVISEUR      => $isF ? 'Madame la Proviseure' : 'Monsieur le Proviseur',
-            self::ROLE_VICE_PRINCIPAL => $isF ? 'Madame la Vice-Principale' : 'Monsieur le Vice-Principal',
+            self::ROLE_PROVISEUR      => match ($lowerHead) {
+                'principal' => $isF ? 'Madame la Principale' : 'Monsieur le Principal',
+                'directeur' => $isF ? 'Madame la Directrice' : 'Monsieur le Directeur',
+                'directeur général', 'directeur general' => $isF ? 'Madame la Directrice Générale' : 'Monsieur le Directeur Général',
+                'headmaster' => 'The Principal',
+                default     => $isF ? ("Madame la " . $cleanHead) : ("Monsieur le " . $cleanHead),
+            },
+            self::ROLE_VICE_PRINCIPAL => match ($lowerHead) {
+                'principal' => $isF ? 'Madame la Vice-Principale' : 'Monsieur le Vice-Principal',
+                'directeur' => $isF ? 'Madame la Directrice Adjointe' : 'Monsieur le Directeur Adjoint',
+                default     => $isF ? ("Madame la Vice-" . $cleanHead) : ("Monsieur le Vice-" . $cleanHead),
+            },
             self::ROLE_CENSEUR        => $isF ? 'Madame la Censeure' : 'Monsieur le Censeur',
             self::ROLE_ENSEIGNANT     => $isF ? 'Madame' : 'Monsieur',
             'surveillant'             => $isF ? 'Madame la Surveillante Générale' : 'Monsieur le Surveillant Général',
