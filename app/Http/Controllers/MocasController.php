@@ -51,8 +51,14 @@ class MocasController extends Controller
             if ($schoolId) {
                 $school = School::find($schoolId);
             }
-        } elseif ($user && $user->role === 'super_admin' && session('active_school_id')) {
-            $school = School::find(session('active_school_id'));
+        } elseif ($user && $user->role === 'super_admin') {
+            $schoolId = session('active_school_id') ?? $user->school_id;
+            if ($schoolId) {
+                $school = School::find($schoolId);
+            }
+            if (!$school) {
+                $school = School::first();
+            }
         }
 
         // Résolution du mode d'accès
