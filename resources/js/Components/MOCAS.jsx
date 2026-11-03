@@ -449,9 +449,19 @@ export default function MOCAS() {
             setInputValue('');
 
             if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+                const isEdge = navigator.userAgent.includes('Edg/');
+                const isChrome = navigator.userAgent.includes('Chrome') && !isEdge;
+                let micGuide = '';
+                if (isEdge) {
+                    micGuide = "**Edge** : Cliquez sur 🔒 dans la barre d'adresse → **Microphone** → **Autoriser** → rechargez (F5).";
+                } else if (isChrome) {
+                    micGuide = "**Chrome** : Cliquez sur 🔒 dans la barre d'adresse → **Microphone** → **Autoriser** → rechargez (F5).";
+                } else {
+                    micGuide = "Cliquez sur 🔒 dans la barre d'adresse → **Microphone** → **Autoriser** → rechargez (F5).";
+                }
                 addMessage({
                     role: 'model',
-                    content: "🎙️ **Microphone bloqué**\n\nDans Chrome : Paramètres → Confidentialité → Paramètres des sites → Microphone → Autoriser pour ce site.",
+                    content: `🎙️ **Microphone bloqué**\n\n${micGuide}`,
                     error: true,
                 });
             } else if (e.error === 'audio-capture') {
