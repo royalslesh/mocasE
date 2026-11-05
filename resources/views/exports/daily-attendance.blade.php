@@ -365,12 +365,7 @@
                 <span style="font-size:5pt;color:#64748b;">Visa &amp; Contrôle d'appel</span>
             </div>
             <div class="sig-box">
-                <p>Le Censeur</p>
-                <div class="sig-line"></div>
-                <span style="font-size:5pt;color:#64748b;">Visa académique</span>
-            </div>
-            <div class="sig-box">
-                <p>@php $ht = isset($school) ? (is_array($school) ? ($school['head_title'] ?? 'Proviseur') : ($school->head_title ?? 'Proviseur')) : 'Proviseur'; if(!preg_match('/^(le|la|l')/i', $ht)) { $ht = 'Le ' . $ht; } @endphp{{ $ht }}</p>
+                <p>{{ \App\Models\School::formatHeadTitle(is_array($school ?? null) ? ($school['head_title'] ?? null) : ($school->head_title ?? null)) }}</p>
                 <div class="sig-line"></div>
                 <span style="font-size:5pt;color:#64748b;">Direction de l'établissement</span>
             </div>

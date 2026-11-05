@@ -62,7 +62,26 @@ class School extends Model
     protected $appends = [
         'logo_url',
         'cover_image_url',
+        'formatted_head_title',
     ];
+
+    public static function formatHeadTitle(?string $title): string
+    {
+        $raw = trim($title ?: 'Proviseur');
+        $lower = mb_strtolower($raw, 'UTF-8');
+        if (str_starts_with($lower, 'le ') || str_starts_with($lower, 'la ') || str_starts_with($lower, "l'") || str_starts_with($lower, "l’") || str_starts_with($lower, 'the ')) {
+            return $raw;
+        }
+        if (in_array($lower, ['directrice', 'principale', 'proviseure', 'fondatrice'])) {
+            return 'La ' . $raw;
+        }
+        return 'Le ' . $raw;
+    }
+
+    public function getFormattedHeadTitleAttribute(): string
+    {
+        return self::formatHeadTitle($this->head_title);
+    }
 
     public function getLogoUrlAttribute(): ?string
     {

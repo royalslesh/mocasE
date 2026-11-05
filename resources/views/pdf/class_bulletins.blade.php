@@ -710,7 +710,7 @@
                             <div style="border-top:1px dashed #94a3b8; font-size:5.5pt; color:#64748b; padding-top:0.5mm;">{{ $rep['prof_principal']['name'] ?? 'Signature' }}</div>
                         </td>
                         <td>
-                            <div style="font-weight:bold; text-transform:uppercase;">@php $ht = isset($school) ? (is_array($school) ? ($school['head_title'] ?? 'Proviseur') : ($school->head_title ?? 'Proviseur')) : 'Proviseur'; if(!preg_match('/^(le|la|l')/i', $ht)) { $ht = 'Le ' . $ht; } @endphp{{ $ht }}</div>
+                            <div style="font-weight:bold; text-transform:uppercase;">{{ \App\Models\School::formatHeadTitle(is_array($school ?? null) ? ($school['head_title'] ?? null) : ($school->head_title ?? null)) }}</div>
                             <div class="sig-space"></div>
                             <div style="border-top:1px dashed #94a3b8; font-size:5.5pt; color:#64748b; padding-top:0.5mm;">Signature &amp; Cachet</div>
                         </td>

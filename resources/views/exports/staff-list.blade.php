@@ -32,8 +32,8 @@
         .assignments { font-size: 9px; color: #555; }
         .assignments span { display: inline-block; margin: 1px 3px 1px 0; padding: 1px 5px; background: #f0f0f0; border-radius: 4px; }
 
-        .footer { margin-top: 40px; display: flex; justify-content: space-between; font-size: 10px; color: #888; border-top: 1px solid #eee; padding-top: 12px; }
-        .signature-zone { margin-top: 60px; display: flex; justify-content: space-between; }
+        .footer { margin-top: 40px; display: flex; justify-content: flex-end; font-size: 10px; color: #888; border-top: 1px solid #eee; padding-top: 12px; }
+        .signature-zone { margin-top: 60px; display: flex; justify-content: flex-end; }
         .signature-box { text-align: center; }
         .signature-box p { font-size: 9px; font-weight: 900; text-transform: uppercase; color: #555; }
         .signature-line { border-top: 1px solid #aaa; width: 160px; margin: 40px auto 6px; }
@@ -124,11 +124,7 @@
 <div class="signature-zone">
     <div class="signature-box">
         <div class="signature-line"></div>
-        <p>Le Censeur</p>
-    </div>
-    <div class="signature-box">
-        <div class="signature-line"></div>
-        <p>@php $ht = isset($school) ? (is_array($school) ? ($school['head_title'] ?? 'Proviseur') : ($school->head_title ?? 'Proviseur')) : 'Proviseur'; if(!preg_match('/^(le|la|l')/i', $ht)) { $ht = 'Le ' . $ht; } @endphp{{ $ht }}</p>
+        <p>{{ \App\Models\School::formatHeadTitle(is_array($school ?? null) ? ($school['head_title'] ?? null) : ($school->head_title ?? null)) }}</p>
     </div>
 </div>
 

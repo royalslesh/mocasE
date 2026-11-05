@@ -224,6 +224,7 @@ export default function MOCAS() {
     const latestTranscriptRef = useRef('');
     const hasSentResultRef = useRef(false);
     const mediaStreamRef = useRef(null);
+    const silenceTimerRef = useRef(null);
 
     // Initialisation sobre et chaleureuse du premier message
     useEffect(() => {
@@ -233,7 +234,7 @@ export default function MOCAS() {
         setMessages([{
             id: 'welcome',
             role: 'model',
-            content: `${greeting} Je suis **MOCAS**, votre assistante intégrée à la plateforme **mocasE** conçue par **Rayan Ngoula**.\n\nPosez-moi votre question ou demandez-moi une action : saisie des notes, impression de bulletins, PV de délibération, discipline, ou toute question éducative et pratique.`,
+            content: `${greeting} Je suis **MOCAS**, votre assistante intégrée à la plateforme **SLAH MOCAS** conçue par **Rayan Ngoula**.\n\nPosez-moi votre question ou demandez-moi une action : saisie des notes, impression de bulletins, PV de délibération, discipline, ou toute question éducative et pratique.`,
             actions: [
                 { label: "Saisie des notes", href: "/grades/create" },
                 { label: "Bulletins & PV", href: "/exports" },
@@ -361,7 +362,7 @@ export default function MOCAS() {
         sendMessage(clean, true);
     };
 
-    // ─── Reconnaissance Vocale ──────────────────────────────────────────────
+    // ─── Reconnaissance Vocale & Transcription en Direct ────────────────────
     function startListening() {
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) {
@@ -385,17 +386,16 @@ export default function MOCAS() {
         // Arrêter toute session vocale antérieure
         stopSpeaking();
         cleanupMediaStream();
+        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
         try { recognitionRef.current?.abort(); } catch {}
 
         latestTranscriptRef.current = '';
         hasSentResultRef.current = false;
 
-        // SpeechRecognition gère nativement la permission micro
-
         const rec = new SR();
         rec.lang            = 'fr-FR';
         rec.interimResults  = true;
-        rec.continuous      = false;
+        rec.continuous      = true; // Capture continue pour une dictée fluide sans coupure
         rec.maxAlternatives = 1;
 
         rec.onstart = () => {
@@ -403,7 +403,7 @@ export default function MOCAS() {
             hasSentResultRef.current = false;
         };
 
-        // Capture en continu sans perte d'interim
+        // Capture en continu avec transcription en temps réel
         rec.onresult = (e) => {
             let fullTranscript = '';
             for (let i = 0; i < e.results.length; ++i) {
@@ -413,23 +413,31 @@ export default function MOCAS() {
             if (current) {
                 latestTranscriptRef.current = current;
                 setInputValue(current);
+
+                // Détection de fin de phrase : 2.5 secondes de silence déclenche l'envoi automatique
+                if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+                silenceTimerRef.current = setTimeout(() => {
+                    if (latestTranscriptRef.current && !hasSentResultRef.current) {
+                        stopListening();
+                    }
+                }, 2500);
             }
         };
 
         rec.onend = () => {
+            if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
             cleanupMediaStream();
             setIsListening(false);
             const toSend = (latestTranscriptRef.current || inputRef.current?.value || '').trim();
             if (!hasSentResultRef.current && toSend) {
                 hasSentResultRef.current = true;
                 handleVoiceSubmit(toSend);
-            } else if (!hasSentResultRef.current) {
-                setInputValue('');
             }
         };
 
         rec.onerror = (e) => {
             console.warn('SpeechRecognition error:', e.error);
+            if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
             cleanupMediaStream();
             setIsListening(false);
 
@@ -441,39 +449,47 @@ export default function MOCAS() {
                 return;
             }
 
-            if (e.error === 'no-speech' || e.error === 'aborted') {
+            if (e.error === 'no-speech') {
+                addMessage({
+                    role: 'model',
+                    content: "🎙️ **Aucune voix détectée** : Votre microphone est actif mais aucun son n'a été perçu. Rapprochez-vous du micro ou vérifiez son volume, puis réessayez.",
+                    error: true,
+                });
+                return;
+            }
+
+            if (e.error === 'aborted') {
                 return;
             }
 
             hasSentResultRef.current = true;
-            setInputValue('');
 
             if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
                 const isEdge = navigator.userAgent.includes('Edg/');
                 const isChrome = navigator.userAgent.includes('Chrome') && !isEdge;
                 let micGuide = '';
                 if (isEdge) {
-                    micGuide = "**Edge** : Cliquez sur 🔒 dans la barre d'adresse → **Microphone** → **Autoriser** → rechargez (F5).";
+                    micGuide = "**Dans Microsoft Edge** :\n1. Cliquez sur le cadenas 🔒 (ou l'icône de réglages) à gauche de l'adresse\n2. Réglez **Microphone** sur **Autoriser**\n3. Rechargez la page (**F5**).\n\n*Vérifiez aussi dans Windows : Paramètres → Confidentialité → Microphone → Activer.*";
                 } else if (isChrome) {
-                    micGuide = "**Chrome** : Cliquez sur 🔒 dans la barre d'adresse → **Microphone** → **Autoriser** → rechargez (F5).";
+                    micGuide = "**Dans Google Chrome** :\n1. Cliquez sur 🔒 à gauche de la barre d'adresse\n2. Réglez **Microphone** sur **Autoriser**\n3. Rechargez la page (**F5**).\n\n*Vérifiez aussi dans Windows : Paramètres → Confidentialité → Microphone → Activer.*";
                 } else {
-                    micGuide = "Cliquez sur 🔒 dans la barre d'adresse → **Microphone** → **Autoriser** → rechargez (F5).";
+                    micGuide = "Cliquez sur 🔒 à gauche de l'URL → **Microphone** → **Autoriser** → rechargez (**F5**).";
                 }
                 addMessage({
                     role: 'model',
-                    content: `🎙️ **Microphone bloqué**\n\n${micGuide}`,
+                    content: `🎙️ **Accès au microphone bloqué**\n\n${micGuide}`,
                     error: true,
                 });
             } else if (e.error === 'audio-capture') {
                 addMessage({
                     role: 'model',
-                    content: "🎙️ **Microphone non disponible** : Vérifiez que votre micro est branché et activé.",
+                    content: "🎙️ **Microphone introuvable** : Aucun micro détecté sur cet appareil. Branchez un micro ou un kit mains-libres.",
                     error: true,
                 });
             } else if (e.error === 'network') {
                 addMessage({
                     role: 'model',
-                    content: "⚠️ **Erreur réseau** : La reconnaissance vocale nécessite un accès Internet actif pour fonctionner.",
+                    content: "⚠️ **Erreur réseau vocale** : La reconnaissance vocale nécessite un accès Internet actif pour contacter le service vocal.",
                     error: true,
                 });
             }
@@ -495,17 +511,15 @@ export default function MOCAS() {
     }
 
     function stopListening() {
+        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
         setIsListening(false);
         const toSend = (latestTranscriptRef.current || inputRef.current?.value || inputValue || '').trim();
-        if (toSend && !hasSentResultRef.current) {
-            hasSentResultRef.current = true;
-            try { recognitionRef.current?.stop(); } catch {}
-            cleanupMediaStream();
-            handleVoiceSubmit(toSend);
-            return;
-        }
         try { recognitionRef.current?.stop(); } catch {}
         cleanupMediaStream();
+        if (toSend && !hasSentResultRef.current) {
+            hasSentResultRef.current = true;
+            handleVoiceSubmit(toSend);
+        }
     }
 
 
@@ -946,22 +960,42 @@ export default function MOCAS() {
                         <div ref={chatEndRef} />
                     </div>
 
-                    {/* Statut Vocal */}
-                    {(isListening || isSpeaking) && (
-                        <div className={`mx-4 mb-2 px-3 py-1.5 rounded-xl border text-[11px] font-semibold flex items-center justify-between ${
-                            isListening
-                                ? 'bg-rose-100 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-300'
-                                : 'bg-emerald-100 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                        }`}>
-                            <span className="flex items-center gap-1.5">
-                                <span className={`w-2 h-2 rounded-full ${isListening ? 'bg-rose-500 animate-ping' : 'bg-emerald-500 animate-pulse'}`} />
-                                {isListening ? 'À votre écoute... Parlez distinctement.' : 'MOCAS lit la réponse...'}
-                            </span>
-                            {isSpeaking && (
-                                <button onClick={stopSpeaking} className="font-bold underline hover:text-gray-900 dark:hover:text-white cursor-pointer ml-2">
-                                    Arrêter
+                    {/* Statut Vocal & Transcription en direct */}
+                    {isListening && (
+                        <div className="mx-4 mb-2 p-3 rounded-2xl bg-gradient-to-r from-rose-50 to-amber-50 dark:from-rose-950/50 dark:to-amber-950/30 border border-rose-300 dark:border-rose-700 text-xs shadow-md">
+                            <div className="flex items-center justify-between mb-1.5">
+                                <span className="flex items-center gap-2 font-black text-rose-700 dark:text-rose-300 text-[11px]">
+                                    <span className="relative flex h-2.5 w-2.5">
+                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
+                                    </span>
+                                    Transcription vocale en direct
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={stopListening}
+                                    className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-[10px] font-black uppercase tracking-wider cursor-pointer transition-all shadow-sm flex items-center gap-1"
+                                >
+                                    <span>Envoyer</span>
+                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                    </svg>
                                 </button>
-                            )}
+                            </div>
+                            <p className="italic text-gray-800 dark:text-gray-100 text-xs min-h-[22px] bg-white/80 dark:bg-black/40 rounded-xl px-3 py-1.5 border border-rose-200 dark:border-rose-900/50 leading-relaxed font-medium">
+                                {latestTranscriptRef.current || inputValue || "Parlez distinctement à votre micro, vos paroles s'affichent ici..."}
+                            </p>
+                        </div>
+                    )}
+                    {isSpeaking && !isListening && (
+                        <div className="mx-4 mb-2 px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold flex items-center justify-between">
+                            <span className="flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                                MOCAS lit la réponse à haute voix...
+                            </span>
+                            <button onClick={stopSpeaking} className="font-bold underline hover:text-emerald-950 dark:hover:text-white cursor-pointer ml-2">
+                                Arrêter
+                            </button>
                         </div>
                     )}
 
