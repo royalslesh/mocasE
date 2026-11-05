@@ -79,4 +79,9 @@ class Classe extends Model
     {
         return $this->hasMany(Timetable::class)->orderBy('order');
     }
+
+    public function feeConfig()
+    {
+        return $this->hasOne(\App\Models\SchoolFeeConfig::class, 'classe_id');
+    }
 }

@@ -219,6 +219,25 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         Route::delete('/timetables/{timetable}', [\App\Http\Controllers\TimetableController::class, 'destroy'])->name('timetables.destroy');
         Route::post('/timetables/generate-template', [\App\Http\Controllers\TimetableController::class, 'generateTemplate'])->name('timetables.template');
     });
+    // ========================================================
+    // Module Finances & Scolarité
+    // ========================================================
+
+    // Tarifs scolaires (Proviseur / Super Admin uniquement)
+    Route::middleware(['role:super_admin,proviseur'])->group(function () {
+        Route::get('/fees/tarifs', [\App\Http\Controllers\SchoolFeeConfigController::class, 'index'])->name('fees.tarifs.index');
+        Route::post('/fees/tarifs', [\App\Http\Controllers\SchoolFeeConfigController::class, 'store'])->name('fees.tarifs.store');
+        Route::post('/fees/tarifs/apply-section', [\App\Http\Controllers\SchoolFeeConfigController::class, 'applyToSection'])->name('fees.tarifs.apply_section');
+    });
+
+    // Guichet de caisse (Comptable + Proviseur + Super Admin)
+    Route::middleware(['role:super_admin,proviseur,comptable'])->group(function () {
+        Route::get('/finances/caisse', [\App\Http\Controllers\StudentPaymentController::class, 'index'])->name('caisse.index');
+        Route::post('/finances/caisse', [\App\Http\Controllers\StudentPaymentController::class, 'store'])->name('caisse.store');
+        Route::get('/finances/caisse/search', [\App\Http\Controllers\StudentPaymentController::class, 'searchStudents'])->name('caisse.search');
+        Route::get('/finances/caisse/recu/{id}', [\App\Http\Controllers\StudentPaymentController::class, 'printReceipt'])->name('caisse.receipt');
+    });
+
 Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
 });

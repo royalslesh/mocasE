@@ -71,8 +71,11 @@ export default function AuthenticatedLayout({ header, children }) {
                 adminItems.push({ name: 'Identité École', href: route('school.branding.edit'), icon: 'M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1' });
                 adminItems.push({ name: 'Clôture & Délibérations', href: route('year.closure.index'), icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' });
             }
+            if (['super_admin', 'proviseur'].includes(user.role)) {
+                adminItems.push({ name: 'Tarifs Scolaires', href: route('fees.tarifs.index'), icon: 'M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z' });
+            }
             if (['super_admin', 'proviseur', 'comptable'].includes(user.role)) {
-                adminItems.push({ name: 'Finances & Scolarité', href: route('coming.soon'), icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z' });
+                adminItems.push({ name: 'Guichet de Caisse', href: route('caisse.index'), icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z' });
             }
             if (adminItems.length > 0) {
                 groups.push({ name: 'Gestion & Administration', items: adminItems });

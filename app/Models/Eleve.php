@@ -36,9 +36,32 @@ class Eleve extends Model
         'decision_passage',
         'decision_override',
         'statut',
+        'financial_status',
+        'total_paye',
+        'reste_a_payer',
         'next_classe_id',
         'is_redoublant',
     ];
+
+    protected $casts = [
+        'total_paye'    => 'integer',
+        'reste_a_payer' => 'integer',
+    ];
+
+    protected static function booted()
+    {
+        static::creating(function (Eleve $eleve) {
+            if (empty($eleve->financial_status)) {
+                $eleve->financial_status = 'non_inscrit';
+            }
+            if (!isset($eleve->total_paye)) {
+                $eleve->total_paye = 0;
+            }
+            if (!isset($eleve->reste_a_payer)) {
+                $eleve->reste_a_payer = 0;
+            }
+        });
+    }
 
     protected $appends = ['photo_url'];
 
@@ -109,5 +132,41 @@ class Eleve extends Model
     public function isExcluded(): bool
     {
         return $this->statut === 'exclu';
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(StudentPayment::class, 'eleve_id')->orderByDesc('payment_date');
+    }
+
+    /**
+     * Recalcule la situation financière de l'élève (total payé, reste à payer, statut)
+     */
+    public function refreshFinancialStatus(): void
+    {
+        $totalVerse = (int) $this->payments()->sum('montant');
+        $this->total_paye = $totalVerse;
+
+        // Récupération de la configuration des frais de la classe
+        $feeConfig = SchoolFeeConfig::where('school_id', $this->school_id)
+            ->where('classe_id', $this->classe_id)
+            ->first();
+
+        $totalExigible = $feeConfig ? (int) $feeConfig->total_exigible : 0;
+        $seuilInscription = $feeConfig ? ((int) $feeConfig->frais_inscription + (int) $feeConfig->frais_scolarite_t1) : 0;
+
+        $this->reste_a_payer = max(0, $totalExigible - $totalVerse);
+
+        if ($totalVerse <= 0) {
+            $this->financial_status = 'non_inscrit';
+        } elseif ($totalExigible > 0 && $totalVerse >= $totalExigible) {
+            $this->financial_status = 'solde';
+        } elseif ($seuilInscription > 0 && $totalVerse >= $seuilInscription) {
+            $this->financial_status = 'inscrit';
+        } else {
+            $this->financial_status = 'partiel';
+        }
+
+        $this->save();
     }
 }

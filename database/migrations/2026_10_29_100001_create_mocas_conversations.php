@@ -14,7 +14,7 @@ return new class extends Migration
                 $table->foreignId('user_id')->constrained()->cascadeOnDelete();
                 $table->foreignId('school_id')->nullable()->constrained()->nullOnDelete();
                 // Messages : JSON array [{role: 'user'|'model', content: string, created_at: timestamp}]
-                $table->json('messages')->default('[]');
+                $table->json('messages')->nullable();
                 // Métriques de consommation
                 $table->unsignedInteger('total_tokens')->default(0);
                 $table->unsignedInteger('query_count')->default(0);
