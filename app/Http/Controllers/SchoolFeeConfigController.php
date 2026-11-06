@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Classe;
 use App\Models\School;
 use App\Models\SchoolFeeConfig;
+use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -103,6 +104,18 @@ class SchoolFeeConfigController extends Controller
                 'date_limite_t2'     => $validated['date_limite_t2'] ?? null,
                 'date_limite_t3'     => $validated['date_limite_t3'] ?? null,
             ]
+        );
+
+        AuditLogger::log(
+            action: 'tarif_classe_modifie',
+            category: 'configuration',
+            description: "Mise à jour des tarifs pour la classe {$classe->nom} (Total exigible : " . number_format($config->total_exigible, 0, ',', ' ') . " FCFA)",
+            targetLabel: "Classe {$classe->nom}",
+            targetType: 'SchoolFeeConfig',
+            targetId: $config->id,
+            oldValues: null,
+            newValues: $config->toArray(),
+            schoolId: $schoolId
         );
 
         return back()->with('success', "Tarifs de la classe {$classe->nom} enregistrés avec succès.");

@@ -11,6 +11,7 @@ use App\Models\Classe;
 use App\Models\TeacherAssignment;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
+use App\Services\AuditLogger;
 
 class GradeController extends Controller
 {
@@ -348,6 +349,25 @@ class GradeController extends Controller
                     app(\App\Services\MocasNotificationService::class)
                         ->checkMissingGradesForTeacher($user, $school, (int) $sequence);
                 } catch (\Throwable $e) {}
+            }
+
+            if ($savedCount > 0) {
+                $matiereObj = Matiere::find($request->matiere_id);
+                AuditLogger::log(
+                    action: 'notes_enregistrees',
+                    category: 'notes',
+                    description: "Enregistrement de {$savedCount} note(s) pour la classe {$classe->nom} en {$matiereObj?->nom} (Séquence {$sequence})",
+                    targetLabel: "{$classe->nom} - {$matiereObj?->nom} (Seq {$sequence})",
+                    targetType: 'Classe',
+                    targetId: $classe->id,
+                    newValues: [
+                        'classe'    => $classe->nom,
+                        'matiere'   => $matiereObj?->nom,
+                        'sequence'  => $sequence,
+                        'nb_notes'  => $savedCount,
+                    ],
+                    schoolId: $schoolId
+                );
             }
 
             return redirect()->back()->with('success', "Succès : {$savedCount} note(s) enregistrée(s) avec succès pour la Séquence {$sequence} !");

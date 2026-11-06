@@ -230,12 +230,22 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         Route::post('/fees/tarifs/apply-section', [\App\Http\Controllers\SchoolFeeConfigController::class, 'applyToSection'])->name('fees.tarifs.apply_section');
     });
 
-    // Guichet de caisse (Comptable + Proviseur + Super Admin)
-    Route::middleware(['role:super_admin,proviseur,comptable'])->group(function () {
+    // Guichet de caisse & Finances (Comptable + Proviseur + Vice-Principal + Super Admin)
+    Route::middleware(['role:super_admin,proviseur,vice_principal,comptable'])->group(function () {
         Route::get('/finances/caisse', [\App\Http\Controllers\StudentPaymentController::class, 'index'])->name('caisse.index');
         Route::post('/finances/caisse', [\App\Http\Controllers\StudentPaymentController::class, 'store'])->name('caisse.store');
+        Route::put('/finances/caisse/payments/{id}', [\App\Http\Controllers\StudentPaymentController::class, 'updatePayment'])->name('caisse.payment.update');
         Route::get('/finances/caisse/search', [\App\Http\Controllers\StudentPaymentController::class, 'searchStudents'])->name('caisse.search');
         Route::get('/finances/caisse/recu/{id}', [\App\Http\Controllers\StudentPaymentController::class, 'printReceipt'])->name('caisse.receipt');
+
+        // État Financier & Recouvrement
+        Route::get('/finances/etat-financier', [\App\Http\Controllers\StudentPaymentController::class, 'etatFinancier'])->name('finances.etat_financier');
+        Route::get('/finances/etat-financier/print', [\App\Http\Controllers\StudentPaymentController::class, 'printEtatFinancier'])->name('finances.etat_financier.print');
+    });
+
+    // Journal d'Audit & Non-Répudiation (Tous les profils habilités SAUF Enseignants)
+    Route::middleware(['role:super_admin,proviseur,vice_principal,censeur,comptable'])->group(function () {
+        Route::get('/audit-logs', [\App\Http\Controllers\AuditLogController::class, 'index'])->name('audit.index');
     });
 
 Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use App\Models\Eleve;
 use App\Models\Classe;
 use App\Models\Level;
+use App\Services\AuditLogger;
 use Inertia\Inertia;
 use Illuminate\Validation\Rule;
 
@@ -158,7 +159,7 @@ class StudentController extends Controller
         $statut = $validated['statut'] ?? 'nouveau';
         $isRedoublant = ($statut === 'redoublant');
 
-        Eleve::create(array_merge($validated, [
+        $eleve = Eleve::create(array_merge($validated, [
             'school_id' => $schoolId,
             'MATRICULE' => $matricule,
             'photo_path' => $photoPath,
@@ -169,6 +170,23 @@ class StudentController extends Controller
             'rang2' => 0,
             'rang3' => 0,
         ]));
+
+        AuditLogger::log(
+            action: 'eleve_inscrit',
+            category: 'inscriptions',
+            description: "Inscription de l'élève {$eleve->nom} {$eleve->prenom} [Matricule: {$matricule}] en classe {$classe->nom}",
+            targetLabel: "Élève {$matricule}",
+            targetType: 'Eleve',
+            targetId: $eleve->id,
+            newValues: [
+                'matricule' => $matricule,
+                'nom'       => $eleve->nom,
+                'prenom'    => $eleve->prenom,
+                'classe'    => $classe->nom,
+                'statut'    => $statut,
+            ],
+            schoolId: $schoolId
+        );
 
         return redirect()->route('students.index')->with('success', "Élève enregistré avec succès ! Matricule : {$matricule}");
     }
