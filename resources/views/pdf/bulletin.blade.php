@@ -49,7 +49,7 @@
 @endphp
 <style>
     @page {
-        margin: 5mm 7mm 5mm 7mm;
+        margin: 4mm 6mm 4mm 6mm;
         size: A4 portrait;
     }
     * {
@@ -59,148 +59,141 @@
         font-family: 'DejaVu Sans', Arial, Helvetica, sans-serif;
     }
     body {
-        font-size: 6.8pt;
-        color: #1e293b;
+        font-size: 6.5pt;
+        color: #0f172a;
         line-height: 1.15;
         background: #ffffff;
     }
 
-    /* ── EN-TÊTE OFFICIEL ── */
+    /* ── EN-TÊTE OFFICIEL BILINGUE ── */
     .official-header {
         width: 100%;
-        margin-bottom: 1.8mm;
+        margin-bottom: 1.5mm;
         border-bottom: 0.8px solid #334155;
-        padding-bottom: 1.5mm;
+        padding-bottom: 1.2mm;
     }
     .header-table {
         width: 100%;
         border-collapse: collapse;
     }
     .hdr-left, .hdr-right {
-        width: 35%;
+        width: 36%;
         text-align: center;
         vertical-align: top;
-        font-size: 5.8pt;
-        line-height: 1.25;
+        font-size: 5.4pt;
+        line-height: 1.2;
     }
     .hdr-center {
-        width: 30%;
+        width: 28%;
         text-align: center;
         vertical-align: middle;
     }
     .rep-title {
         font-weight: 800;
         text-transform: uppercase;
-        font-size: 6.2pt;
+        font-size: 5.9pt;
         letter-spacing: 0.2px;
     }
     .rep-sub {
         font-style: italic;
-        font-size: 5.3pt;
+        font-size: 5.1pt;
         color: #475569;
     }
-    .school-name {
-        font-size: 8.5pt;
-        font-weight: 900;
-        color: {{ $mainColor }};
-        text-transform: uppercase;
-        letter-spacing: 0.4px;
-        margin-top: 0.8mm;
+    .separator-stars {
+        font-size: 4.8pt;
+        color: #64748b;
+        margin: 0.3mm 0;
     }
-    .school-details {
-        font-size: 5.4pt;
-        color: #475569;
-        margin-top: 0.4mm;
+    .school-name-hdr {
+        font-size: 7.2pt;
+        font-weight: 900;
+        color: #0f172a;
+        text-transform: uppercase;
+        margin-top: 0.5mm;
     }
 
-    /* ── BANDEAU TITRE ÉLÉGANT ── */
-    .title-banner {
-        border: 1px solid {{ $mainColor }};
-        background-color: {{ $lightColor }};
-        color: {{ $textColor }};
-        text-align: center;
-        padding: 1.2mm 2mm;
-        font-weight: 900;
-        font-size: 8.2pt;
-        letter-spacing: 0.6px;
-        text-transform: uppercase;
-        margin-bottom: 1.8mm;
-        border-radius: 2px;
-    }
-
-    /* ── CADRE IDENTITÉ ÉLÈVE ── */
-    .identity-table {
+    /* ── SECTION IDENTITÉ & PHOTO (MODÈLE EXCEL) ── */
+    .identity-container {
         width: 100%;
         border-collapse: collapse;
-        margin-bottom: 2mm;
-        border: 0.75px solid #475569;
+        margin-bottom: 1.8mm;
+        border: 0.8px solid #334155;
     }
-    .identity-table td {
-        padding: 1mm 1.6mm;
+    .title-cell {
+        background-color: #f1f5f9;
+        color: #0f172a;
+        text-align: center;
+        padding: 1.1mm 2mm;
+        font-weight: 900;
+        font-size: 8pt;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        border-bottom: 0.8px solid #334155;
+    }
+    .id-row-cell {
+        padding: 0.9mm 1.4mm;
         border: 0.5px solid #cbd5e1;
-        font-size: 6.8pt;
+        font-size: 6.4pt;
         vertical-align: middle;
     }
-    .id-label {
-        color: #64748b;
-        font-size: 5.5pt;
-        text-transform: uppercase;
-        font-weight: bold;
-        letter-spacing: 0.2px;
+    .id-tag {
+        color: #475569;
+        font-size: 5.8pt;
+        font-weight: 700;
     }
-    .id-val {
-        font-weight: bold;
+    .id-strong {
+        font-weight: 800;
         color: #0f172a;
     }
     .photo-cell {
-        width: 20mm;
+        width: 22mm;
         text-align: center;
         vertical-align: middle;
-        padding: 1mm !important;
+        padding: 1mm;
         background: #f8fafc;
-        border: 0.75px solid #475569 !important;
+        border-left: 0.8px solid #334155;
     }
     .student-photo {
-        width: 18mm;
-        height: 22mm;
+        width: 20mm;
+        height: 23mm;
         object-fit: cover;
-        border: 0.5px solid #cbd5e1;
+        border: 0.5px solid #94a3b8;
         display: block;
         margin: 0 auto;
     }
     .photo-placeholder {
-        width: 18mm;
-        height: 22mm;
-        border: 0.5px dashed #94a3b8;
-        line-height: 22mm;
+        width: 20mm;
+        height: 23mm;
+        border: 0.6px dashed #94a3b8;
+        line-height: 23mm;
         text-align: center;
-        font-size: 5.5pt;
+        font-size: 5.8pt;
         font-weight: bold;
         color: #94a3b8;
         background: #ffffff;
         margin: 0 auto;
     }
 
-    /* ── TABLEAU DES MATIÈRES ── */
+    /* ── TABLEAU DES MATIÈRES & NOTES ── */
     .notes-table {
         width: 100%;
         border-collapse: collapse;
-        margin-bottom: 2mm;
-        font-size: 6.6pt;
-        border: 0.75px solid #475569;
+        margin-bottom: 1.6mm;
+        font-size: 6.3pt;
+        border: 0.8px solid #334155;
     }
     .notes-table th {
-        background-color: #f8fafc;
+        background-color: #f1f5f9;
         color: #0f172a;
         font-weight: 800;
-        text-transform: uppercase;
-        padding: 1.1mm 0.8mm;
-        border: 0.6px solid #475569;
+        padding: 1mm 0.5mm;
+        border: 0.6px solid #334155;
         text-align: center;
-        font-size: 6.2pt;
+        font-size: 5.9pt;
+        text-transform: uppercase;
     }
     .notes-table td {
-        padding: 0.8mm 1mm;
+        padding: 0.75mm 0.6mm;
         border: 0.5px solid #cbd5e1;
         text-align: center;
         vertical-align: middle;
@@ -213,132 +206,108 @@
         font-weight: 600;
         color: #0f172a;
         width: 28%;
+        padding-left: 1.5mm !important;
     }
     .td-teacher {
-        font-size: 5.9pt;
+        font-size: 5.7pt;
         color: #334155;
         text-align: left !important;
-        width: 20%;
+        width: 18%;
+        padding-left: 1mm !important;
     }
     .group-header-row td {
-        background-color: #f1f5f9 !important;
+        background-color: #e2e8f0 !important;
         font-weight: 800;
         text-align: left !important;
-        padding: 0.9mm 1.8mm;
+        padding: 0.8mm 1.5mm;
         font-size: 6.2pt;
         text-transform: uppercase;
-        letter-spacing: 0.3px;
         color: #0f172a;
-        border-top: 0.75px solid #475569 !important;
-        border-bottom: 0.6px solid #475569 !important;
+        border-top: 0.75px solid #334155 !important;
+        border-bottom: 0.6px solid #334155 !important;
     }
     .group-subtotal-row td {
         background-color: #f8fafc !important;
         font-weight: bold;
-        border-top: 0.6px solid #475569 !important;
-        border-bottom: 0.6px solid #475569 !important;
-        font-size: 6.4pt;
-        padding: 0.9mm 1.2mm;
+        border-top: 0.65px solid #334155 !important;
+        border-bottom: 0.65px solid #334155 !important;
+        font-size: 6.2pt;
+        padding: 0.8mm 1mm;
     }
     .grand-total-row td {
         background-color: #e2e8f0 !important;
         font-weight: 900;
-        border-top: 1px solid #334155 !important;
-        border-bottom: 1px solid #334155 !important;
-        font-size: 6.9pt;
-        padding: 1.1mm 1.2mm;
+        border-top: 0.9px solid #0f172a !important;
+        border-bottom: 0.9px solid #0f172a !important;
+        font-size: 6.7pt;
+        padding: 1mm 1mm;
     }
 
-    /* ── GRILLE ÉVALUATIONS & CLASSEMENT ── */
+    /* ── GRILLE ÉVALUATIONS & CLASSEMENT (LIGNES 29-30 DU MODÈLE) ── */
     .eval-summary-table {
         width: 100%;
         border-collapse: collapse;
-        margin-bottom: 2mm;
-        border: 0.75px solid #475569;
-        font-size: 6.6pt;
+        margin-bottom: 1.6mm;
+        border: 0.8px solid #334155;
+        font-size: 6.3pt;
     }
     .eval-summary-table th {
-        background-color: #f8fafc;
+        background-color: #f1f5f9;
         color: #0f172a;
         font-weight: 800;
-        padding: 0.9mm 0.6mm;
-        border: 0.6px solid #475569;
+        padding: 0.85mm 0.5mm;
+        border: 0.6px solid #334155;
         text-align: center;
-        font-size: 5.8pt;
+        font-size: 5.7pt;
         text-transform: uppercase;
     }
     .eval-summary-table td {
-        padding: 1.1mm 0.8mm;
-        border: 0.6px solid #475569;
+        padding: 1mm 0.6mm;
+        border: 0.6px solid #334155;
         text-align: center;
         font-weight: bold;
-        font-size: 7pt;
+        font-size: 6.8pt;
         background-color: #ffffff;
     }
 
-    /* ── CADRE CONSEIL DE CLASSE & DISCIPLINE ── */
-    .footer-panel {
+    /* ── BAS DE PAGE : CONSEIL, DISCIPLINE & VISA (LIGNES 31-37 DU MODÈLE) ── */
+    .bottom-layout {
         width: 100%;
         border-collapse: collapse;
-        margin-bottom: 1.5mm;
-        border: 0.75px solid #475569;
-    }
-    .panel-col-discipline {
-        width: 50%;
-        vertical-align: top;
-        border-right: 0.75px solid #475569;
-        padding: 1.5mm 2mm;
-    }
-    .panel-col-signatures {
-        width: 50%;
-        vertical-align: top;
-        padding: 1.5mm 2mm;
-    }
-    .panel-title {
-        font-size: 6.2pt;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.3px;
-        color: #0f172a;
-        border-bottom: 0.6px solid #cbd5e1;
-        padding-bottom: 0.6mm;
+        border: 0.8px solid #334155;
         margin-bottom: 1.2mm;
     }
-    .discipline-grid {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 6.1pt;
-    }
-    .discipline-grid td {
-        padding: 0.7mm 0.9mm;
-        border: 0.5px solid #e2e8f0;
-    }
-
-    /* ── SIGNATURES ── */
-    .signatures-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 1mm;
-    }
-    .signatures-table td {
-        width: 33.33%;
-        text-align: center;
+    .bottom-layout td {
         vertical-align: top;
-        padding: 0.8mm 0.8mm;
-        font-size: 5.8pt;
+        border: 0.5px solid #cbd5e1;
     }
-    .sig-space {
-        height: 8.5mm;
+    .box-title {
+        background-color: #f1f5f9;
+        font-weight: 800;
+        font-size: 5.9pt;
+        text-transform: uppercase;
+        padding: 0.7mm 1.2mm;
+        border-bottom: 0.5px solid #334155;
+        color: #0f172a;
+    }
+    .inner-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 5.9pt;
+    }
+    .inner-table td {
+        padding: 0.65mm 1mm;
+        border: 0.4px solid #e2e8f0;
     }
 
-    /* ── BARÈME EN BAS ── */
+    /* ── BARÈME OFFICIEL (LIGNE 37 DU MODÈLE) ── */
     .bareme-footer {
-        border-top: 0.5px dashed #94a3b8;
-        padding-top: 1mm;
+        border-top: 0.5px dashed #64748b;
+        padding-top: 0.8mm;
         text-align: center;
-        font-size: 5.5pt;
+        font-size: 5.3pt;
         font-style: italic;
-        color: #64748b;
+        color: #334155;
     }
 
     @media print {
@@ -351,7 +320,7 @@
             max-width: 210mm;
             margin: 0 auto;
             background: white;
-            padding: 6mm 8mm;
+            padding: 5mm 7mm;
             box-shadow: 0 4px 20px rgba(0,0,0,0.1);
         }
         .print-bar {
@@ -366,7 +335,7 @@
             box-shadow: 0 2px 10px rgba(0,0,0,0.05);
         }
         .print-btn {
-            background: {{ $mainColor }};
+            background: #059669;
             color: white;
             border: none;
             padding: 7px 16px;
@@ -382,8 +351,8 @@
 
 <div class="no-print print-bar">
     <div>
-        <strong>Aperçu Impression / Export PDF (Bulletin Séquentiel)</strong>
-        <span style="color:#666; font-size:11px; margin-left:10px;">Format officiel et proportions soignées</span>
+        <strong>Aperçu du Bulletin Séquentiel Officiel (Conforme MINESEC)</strong>
+        <span style="color:#666; font-size:11px; margin-left:10px;">Format A4 portrait — Séquence {{ $sequence }}</span>
     </div>
     <button onclick="window.print()" class="print-btn">
         Imprimer / Enregistrer en PDF
@@ -392,102 +361,125 @@
 
 <div class="page-container">
 
-    {{-- EN-TÊTE OFFICIEL BILINGUE --}}
+    {{-- ── 1. EN-TÊTE OFFICIEL BILINGUE (LIGNES 1 À 7 DU MODÈLE EXCEL) ── --}}
     <div class="official-header">
         <table class="header-table">
             <tr>
+                {{-- VOLET ANGLAIS (GAUCHE) --}}
                 <td class="hdr-left">
-                    <div class="rep-title">RÉPUBLIQUE DU CAMEROUN</div>
-                    <div class="rep-sub">Paix – Travail – Patrie</div>
-                    <div>MINISTÈRE DES ENSEIGNEMENTS SECONDAIRES</div>
-                    @if(!empty($school['city']))
-                        <div>DÉLÉGATION RÉGIONALE / DÉPARTEMENTALE</div>
+                    <div class="rep-title">REPUBLIC OF CAMEROON</div>
+                    <div class="rep-sub">Peace – Work – Fatherland</div>
+                    <div class="separator-stars">********</div>
+                    <div>MINISTRY OF SECONDARY EDUCATION</div>
+                    <div class="separator-stars">*********</div>
+                    <div>REGIONAL DELEGATION OF SECONDARY EDUCATION OF {{ strtoupper($school['region'] ?? 'ADAMAOUA') }}</div>
+                    <div class="separator-stars">********</div>
+                    <div>DIVISIONAL DELEGATION OF {{ strtoupper($school['departement'] ?? 'VINA') }}</div>
+                    <div class="separator-stars">*******</div>
+                    <div class="school-name-hdr">{{ strtoupper($school['name'] ?? 'COMPLEXE SCOLAIRE BILINGUE ERIC ET NATHAN') }}</div>
+                    <div class="separator-stars">***********</div>
+                    @if(!empty($school['contacts']))
+                        <div>Tél : {{ $school['contacts'] }}</div>
                     @endif
+                    <div style="font-weight:bold; margin-top:0.3mm;">School Year {{ $classe_info['annee_academique'] ?? ($school['academic_year'] ?? '2025-2026') }}</div>
                 </td>
+
+                {{-- LOGO ÉCOLE / ARMOIRIES (CENTRE) --}}
                 <td class="hdr-center">
                     @if(!empty($school['logo_path']))
-                        <img src="{{ asset('storage/' . $school['logo_path']) }}" alt="Logo" style="max-height: 12mm; max-width: 18mm; display:block; margin:0 auto;" />
-                    @endif
-                    <div class="school-name">{{ $school['name'] ?? 'ÉTABLISSEMENT SCOLAIRE' }}</div>
-                    @if(!empty($school['city']) || !empty($school['contacts']))
-                        <div class="school-details">
-                            {{ $school['city'] ?? '' }} @if(!empty($school['contacts'])) — Tél: {{ $school['contacts'] }} @endif
+                        <img src="{{ asset('storage/' . $school['logo_path']) }}" alt="Logo" style="max-height: 14mm; max-width: 20mm; display:block; margin:0 auto;" />
+                    @else
+                        <div style="font-size:7pt; font-weight:bold; color:#64748b; border:1px dashed #cbd5e1; padding:3mm; border-radius:4px; display:inline-block;">
+                            ARMOIRIES / LOGO
                         </div>
                     @endif
                 </td>
+
+                {{-- VOLET FRANÇAIS (DROITE) --}}
                 <td class="hdr-right">
-                    <div class="rep-title">REPUBLIC OF CAMEROON</div>
-                    <div class="rep-sub">Peace – Work – Fatherland</div>
-                    <div>MINISTRY OF SECONDARY EDUCATION</div>
-                    <div style="margin-top:0.8mm; font-weight:bold;">Année Scolaire : {{ $classe_info['annee_academique'] ?? ($school['academic_year'] ?? '2025/2026') }}</div>
+                    <div class="rep-title">RÉPUBLIQUE DU CAMEROUN</div>
+                    <div class="rep-sub">Paix – Travail – Patrie</div>
+                    <div class="separator-stars">********</div>
+                    <div>MINISTÈRE DES ENSEIGNEMENTS SECONDAIRES</div>
+                    <div class="separator-stars">*********</div>
+                    <div>DÉLÉGATION RÉGIONALE DES ENSEIGNEMENTS SECONDAIRES DE {{ strtoupper($school['region'] ?? "L'ADAMAOUA") }}</div>
+                    <div class="separator-stars">********</div>
+                    <div>DÉLÉGATION DÉPARTEMENTALE DE {{ strtoupper($school['departement'] ?? 'LA VINA') }}</div>
+                    <div class="separator-stars">********</div>
+                    <div class="school-name-hdr">{{ strtoupper($school['name'] ?? 'COMPLEXE SCOLAIRE BILINGUE ERIC ET NATHAN') }}</div>
+                    <div class="separator-stars">**********</div>
+                    @if(!empty($school['contacts']))
+                        <div>Tél : {{ $school['contacts'] }}</div>
+                    @endif
+                    <div style="font-weight:bold; margin-top:0.3mm;">Année Scolaire {{ $classe_info['annee_academique'] ?? ($school['academic_year'] ?? '2025-2026') }}</div>
                 </td>
             </tr>
         </table>
     </div>
 
-    {{-- BANDEAU TITRE DU BULLETIN --}}
-    <div class="title-banner">
-        BULLETIN DE NOTES — SÉQUENCE {{ $sequence }}
-    </div>
-
-    {{-- CADRE IDENTITÉ ÉLÈVE --}}
-    <table class="identity-table">
+    {{-- ── 2. BANDEAU TITRE + IDENTITÉ ÉLÈVE + PHOTO (LIGNES 8 À 11 DU MODÈLE EXCEL) ── --}}
+    <table class="identity-container">
         <tr>
-            <td style="width: 48%;">
-                <span class="id-label">Nom(s) et prénom(s) :</span><br/>
-                <span class="id-val" style="font-size:7.8pt;">{{ strtoupper($student->nom) }} {{ $student->prenom }}</span>
+            <td colspan="3" class="title-cell">
+                BULLETIN DE NOTES DE LA SÉQUENCE {{ $sequence }}
             </td>
-            <td style="width: 22%;">
-                <span class="id-label">Classe :</span><br/>
-                <span class="id-val">{{ $classe_info['nom'] ?? '—' }} @if(!empty($classe_info['section'])) ({{ $classe_info['section'] }}) @endif</span>
-            </td>
-            <td style="width: 14%;">
-                <span class="id-label">Effectif :</span><br/>
-                <span class="id-val">{{ $effectif_total ?? '—' }}</span>
-            </td>
-            <td rowspan="3" class="photo-cell">
+            <td rowspan="4" class="photo-cell">
                 @if($studentPhotoSrc)
                     <img src="{{ $studentPhotoSrc }}" alt="Photo" class="student-photo" />
                 @else
-                    <div class="photo-placeholder">PHOTO</div>
+                    <div class="photo-placeholder">Photo</div>
                 @endif
             </td>
         </tr>
         <tr>
-            <td>
-                <span class="id-label">Sexe :</span> <span class="id-val">{{ $student->sexe === 'F' ? 'F' : 'M' }}</span>
-                &nbsp;&nbsp;|&nbsp;&nbsp;
-                <span class="id-label">Né(e) le :</span> <span class="id-val">{{ $student->date_naissance ? \Carbon\Carbon::parse($student->date_naissance)->format('d/m/Y') : '—' }}</span>
-                &nbsp;&nbsp;
-                <span class="id-label">À :</span> <span class="id-val">{{ $student->lieu_naissance ?? '—' }}</span>
+            <td style="width: 48%;" class="id-row-cell">
+                <span class="id-tag">Nom(s) et prénom(s) :</span>
+                <span class="id-strong" style="font-size:7.4pt; margin-left:1mm;">{{ strtoupper($student->nom) }} {{ $student->prenom }}</span>
             </td>
-            <td colspan="2">
-                <span class="id-label">Matricule :</span><br/>
-                <span class="id-val" style="font-family:monospace; font-size:7.2pt;">{{ $student->MATRICULE ?? '—' }}</span>
+            <td style="width: 28%;" class="id-row-cell">
+                <span class="id-tag">Classe :</span>
+                <span class="id-strong" style="margin-left:1mm;">{{ $classe_info['nom'] ?? '5è' }} @if(!empty($classe_info['section'])) ({{ $classe_info['section'] }}) @endif</span>
+            </td>
+            <td style="width: 24%;" class="id-row-cell">
+                <span class="id-tag">Effectif :</span>
+                <span class="id-strong" style="margin-left:1mm;">{{ $effectif_total ?? '—' }}</span>
             </td>
         </tr>
         <tr>
-            <td>
-                <span class="id-label">Adresse des parents :</span><br/>
-                <span class="id-val">{{ $student->adresse ?? ($student->parent_phone ?? '—') }}</span>
+            <td class="id-row-cell">
+                <span class="id-tag">Sexe :</span> <span class="id-strong">{{ $student->sexe === 'F' ? 'F' : 'M' }}</span>
+                &nbsp;&nbsp;|&nbsp;&nbsp;
+                <span class="id-tag">Né(e) le :</span> <span class="id-strong">{{ $student->date_naissance ? \Carbon\Carbon::parse($student->date_naissance)->format('d/m/Y') : '—' }}</span>
+                &nbsp;&nbsp;<span class="id-tag">à :</span> <span class="id-strong">{{ $student->lieu_naissance ?? '—' }}</span>
             </td>
-            <td colspan="2">
-                <span class="id-label">P. Principal :</span><br/>
-                <span class="id-val">{{ $prof_principal['name'] ?? 'Non assigné' }}</span>
+            <td colspan="2" class="id-row-cell">
+                <span class="id-tag">Matricule :</span>
+                <span class="id-strong" style="font-family:monospace; font-size:7pt; margin-left:1mm;">{{ $student->MATRICULE ?? '—' }}</span>
+            </td>
+        </tr>
+        <tr>
+            <td class="id-row-cell">
+                <span class="id-tag">Adresse des parents :</span>
+                <span class="id-strong" style="margin-left:1mm;">{{ $student->adresse ?? ($student->parent_phone ?? '—') }}</span>
+            </td>
+            <td colspan="2" class="id-row-cell">
+                <span class="id-tag">P.Principal :</span>
+                <span class="id-strong" style="margin-left:1mm;">{{ $prof_principal['name'] ?? 'M. NGUIEBE' }}</span>
             </td>
         </tr>
     </table>
 
-    {{-- TABLEAU DES MATIÈRES AVEC GROUPES (MODÈLE OFFICIEL CAMEROUNAIS) --}}
+    {{-- ── 3. TABLEAU DES NOTES & MATIÈRES ── --}}
     <table class="notes-table">
         <thead>
             <tr>
                 <th class="td-matiere">Matières</th>
                 <th style="width: 10%;">Note / 20</th>
-                <th style="width: 7%;">Coef</th>
-                <th style="width: 11%;">Note × Coef</th>
-                <th style="width: 17%;">Appréciation (APC)</th>
-                <th class="td-teacher">Enseignants / Signatures</th>
+                <th style="width: 6.5%;">Coef</th>
+                <th style="width: 10.5%;">Note*coef</th>
+                <th style="width: 9.5%;">Moyenne</th>
+                <th style="width: 18%;">Appréciation</th>
+                <th class="td-teacher">Enseignants/Signatures</th>
             </tr>
         </thead>
         <tbody>
@@ -498,29 +490,35 @@
             @endphp
 
             @foreach($groupesList as $gId => $grp)
+                {{-- Ligne d'en-tête du groupe --}}
                 @if(count($groupesList) > 1)
                     <tr class="group-header-row">
-                        <td colspan="6">{{ strtoupper($grp['nom']) }}</td>
+                        <td colspan="7">{{ strtoupper($grp['nom']) }}</td>
                     </tr>
                 @endif
 
+                {{-- Liste des matières du groupe --}}
                 @foreach($grp['matieres'] as $n)
                     @php
                         $noteVal = $n['note'] ?? null;
-                        $nc = $n['note_coef'] ?? ($noteVal !== null ? round($noteVal * $n['coef'], 2) : null);
+                        $coefMat = $n['coef'] ?? 1;
+                        $nc = $n['note_coef'] ?? ($noteVal !== null ? round($noteVal * $coefMat, 2) : null);
                         $app = $n['appreciation'] ?? '—';
                     @endphp
                     <tr>
                         <td class="td-matiere">
                             {{ $n['nom'] }}
-                            @if(!empty($n['attribut'])) <span style="font-size:5.5pt; color:#64748b;">({{ $n['attribut'] }})</span> @endif
+                            @if(!empty($n['attribut'])) <span style="font-size:5.2pt; color:#64748b;">({{ $n['attribut'] }})</span> @endif
                         </td>
                         <td style="font-weight:bold; {{ $noteVal !== null && $noteVal < 10 ? 'color:#dc2626;' : '' }}">
                             {{ $noteVal !== null ? number_format($noteVal, 2) : '—' }}
                         </td>
-                        <td style="font-weight:bold;">{{ $n['coef'] }}</td>
+                        <td style="font-weight:bold;">{{ $coefMat }}</td>
                         <td style="font-weight:bold;">{{ $nc !== null ? number_format($nc, 2) : '—' }}</td>
-                        <td style="font-weight:bold; font-size:6pt; {{ $app === 'Non Acquis' ? 'color:#dc2626;' : ($app === 'Expert' ? 'color:#059669;' : '') }}">
+                        <td style="color:#475569;">
+                            {{ $noteVal !== null ? number_format($noteVal, 2) : '—' }}
+                        </td>
+                        <td style="font-weight:bold; font-size:5.8pt; {{ $app === 'Non Acquis' ? 'color:#dc2626;' : ($app === 'Expert' ? 'color:#059669;' : '') }}">
                             {{ $app }}
                         </td>
                         <td class="td-teacher">{{ $n['enseignant_nom'] ?? '—' }}</td>
@@ -529,55 +527,54 @@
 
                 {{-- Ligne sous-total du groupe --}}
                 <tr class="group-subtotal-row">
-                    <td class="td-matiere" style="font-weight:bold;">
+                    <td colspan="2" class="td-matiere" style="font-weight:bold;">
                         Total des matières du {{ strtolower($grp['nom']) }}
-                    </td>
-                    <td style="font-weight:bold; font-size:6.5pt; color:{{ $mainColor }};">
-                        Moy: {{ $grp['moyenne'] !== null ? number_format($grp['moyenne'], 2) : '—' }}
                     </td>
                     <td style="font-weight:bold;">{{ $grp['total_coef'] }}</td>
                     <td style="font-weight:bold;">{{ number_format($grp['total_note_coef'], 2) }}</td>
-                    <td colspan="2" style="font-weight:bold; font-size:6.1pt; text-align:left;">
-                        Moyenne {{ strtolower($grp['nom']) }} : {{ $grp['moyenne'] !== null ? number_format($grp['moyenne'], 2) . ' / 20' : '—' }}
+                    <td colspan="2" style="font-weight:bold; text-align:right; padding-right:1mm;">
+                        Moyenne du {{ strtolower($grp['nom']) }} :
+                    </td>
+                    <td style="font-weight:bold; font-size:6.7pt; color:#0f172a;">
+                        {{ $grp['moyenne'] !== null ? number_format($grp['moyenne'], 2) . ' / 20' : '—' }}
                     </td>
                 </tr>
             @endforeach
 
-            {{-- Ligne Totaux Généraux --}}
+            {{-- ── LIGNE TOTAUX GÉNÉRAUX ── --}}
             <tr class="grand-total-row">
-                <td class="td-matiere" style="font-weight:900;">TOTAUX</td>
-                <td style="font-weight:900; font-size:7.2pt; color:{{ $mainColor }};">
-                    {{ $moyenne_eleve !== null ? number_format($moyenne_eleve, 2) : '—' }}
+                <td colspan="2" class="td-matiere" style="font-weight:900;">
+                    Totaux
                 </td>
                 <td style="font-weight:900;">{{ $total_coef }}</td>
                 <td style="font-weight:900;">{{ number_format($total_note_coef, 2) }}</td>
-                <td colspan="2" style="font-weight:900; font-size:6.8pt; text-align:left;">
-                    Moyenne de la Séquence {{ $sequence }} :
-                    <span style="font-size:7.5pt; color:{{ $moyenne_eleve !== null && $moyenne_eleve >= 10 ? '#059669' : '#dc2626' }};">
-                        {{ $moyenne_eleve !== null ? number_format($moyenne_eleve, 2) . ' / 20' : '—' }}
-                    </span>
+                <td colspan="2" style="font-weight:900; text-align:right; padding-right:1mm;">
+                    Moyenne de la séquence {{ $sequence }} :
+                </td>
+                <td style="font-weight:900; font-size:7.4pt; color:{{ $moyenne_eleve !== null && $moyenne_eleve >= 10 ? '#059669' : '#dc2626' }};">
+                    {{ $moyenne_eleve !== null ? number_format($moyenne_eleve, 2) . ' / 20' : '—' }}
                 </td>
             </tr>
         </tbody>
     </table>
 
-    {{-- GRILLE ÉVALUATIONS / BILAN (SYNTHÈSE APC) --}}
+    {{-- ── 4. GRILLE ÉVALUATIONS & CLASSEMENT ── --}}
     <table class="eval-summary-table">
         <thead>
             <tr>
                 <th style="width: 16%;">Évaluation</th>
                 <th style="width: 14%;">Moy. Séquence</th>
                 <th style="width: 14%;">Moy Premier</th>
-                <th style="width: 14%;">Moy Dernier</th>
+                <th style="width: 14%;">Moy dernier</th>
                 <th style="width: 14%;">Mention</th>
                 <th style="width: 14%;">Rang</th>
-                <th style="width: 14%;">Moy Générale</th>
+                <th style="width: 14%;">Moy Gén</th>
             </tr>
         </thead>
         <tbody>
             <tr>
-                <td style="font-weight:800; text-transform:uppercase; font-size:6.3pt; background:#f8fafc;">Séquence {{ $sequence }}</td>
-                <td style="color:{{ $mainColor }}; font-size:7.6pt;">
+                <td style="font-weight:800; text-transform:uppercase; font-size:6.2pt; background:#f8fafc;">Séquence {{ $sequence }}</td>
+                <td style="color:#0f172a; font-size:7.4pt;">
                     {{ $moyenne_eleve !== null ? number_format($moyenne_eleve, 2) : '—' }}
                 </td>
                 <td>{{ $moyenne_premier !== null ? number_format($moyenne_premier, 2) : '—' }}</td>
@@ -585,7 +582,7 @@
                 <td style="color:{{ in_array($mention ?? '', ['Médiocre', 'Insuffisant']) ? '#dc2626' : '#0f172a' }};">
                     {{ $mention ?? '—' }}
                 </td>
-                <td style="font-size:7.6pt; color:{{ $mainColor }};">
+                <td style="font-size:7.4pt; color:#0f172a;">
                     {{ $rang ? $rang . ($rang === 1 ? 'er' : 'e') : '—' }}
                 </td>
                 <td>{{ $moyenne_classe !== null ? number_format($moyenne_classe, 2) : '—' }}</td>
@@ -593,75 +590,67 @@
         </tbody>
     </table>
 
-    {{-- CADRE CONSEIL DE CLASSE & DISCIPLINE --}}
-    <table class="footer-panel">
+    {{-- ── 5. BAS DE PAGE : CONSEIL, DISCIPLINE & VISA DIRECTION ── --}}
+    <table class="bottom-layout">
         <tr>
-            {{-- VOLET CONSEIL DE CLASSE & DISCIPLINE --}}
-            <td class="panel-col-discipline">
-                <div class="panel-title">CONSEIL DE CLASSE &amp; PÉDAGOGIE</div>
-                <div style="margin-bottom: 1.5mm;">
-                    <span style="font-size:6.2pt; font-weight:bold; text-transform:uppercase;">Tableau d'honneur :</span>
-                    <span style="font-size:6.8pt; font-weight:800; padding:0.4mm 2.5mm; border:0.6px solid #475569; margin-left:1.5mm; border-radius:2px; {{ ($tableau_honneur ?? 'NON') === 'OUI' ? 'background:#dcfce7; color:#166534;' : 'background:#fee2e2; color:#991b1b;' }}">
-                        {{ $tableau_honneur ?? 'NON' }}
-                    </span>
-                </div>
-
-                <div class="panel-title" style="margin-top:1.5mm;">VOLET DISCIPLINAIRE</div>
-                <table class="discipline-grid">
+            {{-- VOLET GAUCHE & CENTRE : CONSEIL DE CLASSE, PÉDAGOGIE & DISCIPLINE --}}
+            <td style="width: 65%;">
+                <div class="box-title">CONSEIL DE CLASSE &amp; PEDAGOGIE</div>
+                <table class="inner-table">
                     <tr>
-                        <td style="font-weight:bold; width:34%;">ABSENCES</td>
-                        <td style="width:33%;">Justifiées : <strong>{{ $discipline['absences_justifiees'] ?? 0 }} h</strong></td>
-                        <td style="width:33%;">N. Just : <strong>{{ $discipline['absences'] ?? 0 }} h</strong></td>
+                        <td style="width: 38%; font-weight:bold; background:#fafafa;">VOLET DISCIPLINAIRE</td>
+                        <td style="width: 32%; font-weight:bold;">Tableau d'honneur</td>
+                        <td style="width: 30%; text-align:center; font-weight:900; font-size:6.8pt; {{ ($tableau_honneur ?? 'NON') === 'OUI' ? 'color:#059669;' : 'color:#dc2626;' }}">
+                            {{ $tableau_honneur ?? 'NON' }}
+                        </td>
                     </tr>
                     <tr>
-                        <td style="font-weight:bold;">SANCTIONS</td>
-                        <td>Avertissements : <strong>{{ $discipline['avertissements'] ?? 0 }}</strong></td>
-                        <td>Blâmes : <strong>{{ $discipline['blames'] ?? 0 }}</strong></td>
+                        <td rowspan="2" style="font-weight:bold; vertical-align:middle; background:#fafafa;">ABSENCES</td>
+                        <td>Justifiés : <strong>{{ $discipline['absences_justifiees'] ?? 0 }} h</strong></td>
+                        <td>N, Just : <strong>{{ $discipline['absences'] ?? 0 }} h</strong></td>
                     </tr>
                     <tr>
-                        <td style="font-weight:bold;">ASSIDUITÉ</td>
                         <td colspan="2">
-                            Exclusions : <strong>{{ $discipline['exclusions'] ?? 0 }} j</strong>
+                            Avertissements : <strong>{{ $discipline['avertissements'] ?? 0 }}</strong>
                             &nbsp;|&nbsp;
-                            Conduite : <strong>{{ $discipline['conduite'] ?? 'Bonne' }}</strong>
+                            Blâmes : <strong>{{ $discipline['blames'] ?? 0 }}</strong>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight:bold; background:#fafafa;">ASSIDUITE</td>
+                        <td colspan="2">
+                            <strong>{{ $discipline['conduite'] ?? 'Bonne' }}</strong>
+                            @if(!empty($discipline['exclusions'])) — Exclusions : {{ $discipline['exclusions'] }} j @endif
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight:bold; background:#fafafa;">SIGNATURE DE PARENTS</td>
+                        <td colspan="2" style="height: 6mm; vertical-align:bottom; font-size:5pt; color:#64748b;">
+                            Vu et pris connaissance
                         </td>
                     </tr>
                 </table>
             </td>
 
-            {{-- OBSERVATIONS ET SIGNATURES --}}
-            <td class="panel-col-signatures">
-                <div style="text-align:right; font-size:5.8pt; font-style:italic; margin-bottom:1mm; color:#475569;">
-                    Fait à {{ $school['city'] ?? 'Ngaoundéré' }}, le {{ now()->format('d/m/Y') }}
+            {{-- VOLET DROIT : VISA DU CHEF D'ÉTABLISSEMENT --}}
+            <td style="width: 35%; padding: 1.5mm; text-align:center;">
+                <div style="font-size:5.8pt; font-style:italic; color:#475569; margin-bottom:1mm; text-align:right;">
+                    {{ $school['city'] ?? 'Ngaoundéré' }}, le {{ now()->format('d/m/Y') }}
                 </div>
-                <div class="panel-title">OBSERVATIONS &amp; SIGNATURES OFFICIELLES</div>
-
-                <table class="signatures-table">
-                    <tr>
-                        <td>
-                            <div style="font-weight:bold; text-transform:uppercase;">Signature Parents</div>
-                            <div class="sig-space"></div>
-                            <div style="border-top:0.5px dashed #94a3b8; font-size:5.2pt; color:#64748b; padding-top:0.4mm;">Vu et pris connaissance</div>
-                        </td>
-                        <td>
-                            <div style="font-weight:bold; text-transform:uppercase;">Le P. Principal</div>
-                            <div class="sig-space"></div>
-                            <div style="border-top:0.5px dashed #94a3b8; font-size:5.2pt; color:#64748b; padding-top:0.4mm;">{{ $prof_principal['name'] ?? 'Signature' }}</div>
-                        </td>
-                        <td>
-                            <div style="font-weight:bold; text-transform:uppercase;">{{ \App\Models\School::formatHeadTitle(is_array($school ?? null) ? ($school['head_title'] ?? null) : ($school->head_title ?? null)) }}</div>
-                            <div class="sig-space"></div>
-                            <div style="border-top:0.5px dashed #94a3b8; font-size:5.2pt; color:#64748b; padding-top:0.4mm;">Signature &amp; Cachet</div>
-                        </td>
-                    </tr>
-                </table>
+                <div style="font-weight:800; font-size:6.3pt; text-transform:uppercase; margin-bottom:1.5mm;">
+                    {{ \App\Models\School::formatHeadTitle(is_array($school ?? null) ? ($school['head_title'] ?? null) : ($school->head_title ?? null)) }}
+                </div>
+                <div style="height: 14mm;"></div>
+                <div style="border-top:0.5px dashed #94a3b8; font-size:5.2pt; color:#64748b; padding-top:0.4mm;">
+                    Signature &amp; Cachet Officiel
+                </div>
             </td>
         </tr>
     </table>
 
-    {{-- LÉGENDE DU BARÈME OFFICIEL (APC) --}}
+    {{-- ── 6. BARÈME DES APPRÉCIATIONS APC ── --}}
     <div class="bareme-footer">
-        18 - 20 (Expert) &nbsp;|&nbsp; 15 - 17 (Acquis) &nbsp;|&nbsp; 11 - 14 (En cours d'acquisition) &nbsp;|&nbsp; 0 - 10 (Non acquis)
+        18-20 (Expert) ; 15-17 (Acquis) ; 11-14 (En cours d'acquisition) ; 0-10 (Non acquis)
     </div>
 
 </div>

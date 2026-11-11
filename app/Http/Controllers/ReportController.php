@@ -267,7 +267,10 @@ class ReportController extends Controller
             ],
             'school' => $school ? [
                 'name'          => $school->name,
+                'head_title'    => $school->head_title,
                 'city'          => $school->city,
+                'region'        => $school->region,
+                'departement'   => $school->departement,
                 'contacts'      => $school->contacts,
                 'logo_path'     => $school->logo_path,
                 'academic_year' => $school->academic_year ?? '2025/2026',
