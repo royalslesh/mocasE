@@ -389,7 +389,15 @@
 
 @foreach($reports as $index => $rep)
 @php
-    $student = \App\Models\Eleve::find($rep['student']['id'] ?? ($rep['notes'][0]['eleve_id'] ?? null)) ?? (object)$rep['student'];
+    $student = null;
+    if (!empty($rep['student'])) {
+        $student = is_object($rep['student']) ? $rep['student'] : (object)$rep['student'];
+    } elseif (!empty($rep['notes'][0]['eleve_id'])) {
+        $student = \App\Models\Eleve::find($rep['notes'][0]['eleve_id']);
+    }
+    if (!$student) {
+        $student = new \App\Models\Eleve();
+    }
     $studentPhotoSrc = null;
     $rawPhoto = $student->photo_path ?? null;
     if ($rawPhoto) {

@@ -556,9 +556,11 @@ class ReportController extends Controller
         $trimestre = (int) ceil(((int)$sequence) / 2);
 
         foreach ($students as $student) {
-            $reports[] = $isTrimestre
+            $rep = $isTrimestre
                 ? $this->buildTrimData($student, $trimestre)
                 : $this->buildReportData($student, (int) $sequence);
+            $rep['student'] = $student;
+            $reports[] = $rep;
         }
 
         return view('pdf.class_bulletins', [

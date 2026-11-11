@@ -3,26 +3,53 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
-<title>Bulletin de Notes — {{ $student->nom }} {{ $student->prenom }} — Séquence {{ $sequence }}</title>
 @php
-    $colors = [
-        'emerald'  => ['main' => '#059669', 'light' => '#f0fdf4', 'text' => '#065f46', 'border' => '#059669'],
-        'blue'     => ['main' => '#2563eb', 'light' => '#eff6ff', 'text' => '#1e40af', 'border' => '#2563eb'],
-        'violet'   => ['main' => '#7c3aed', 'light' => '#f5f3ff', 'text' => '#5b21b6', 'border' => '#7c3aed'],
-        'red'      => ['main' => '#dc2626', 'light' => '#fef2f2', 'text' => '#991b1b', 'border' => '#dc2626'],
-        'orange'   => ['main' => '#ea580c', 'light' => '#fff7ed', 'text' => '#9a3412', 'border' => '#ea580c'],
-        'teal'     => ['main' => '#0d9488', 'light' => '#f0fdfa', 'text' => '#115e59', 'border' => '#0d9488'],
-        'indigo'   => ['main' => '#4f46e5', 'light' => '#eef2ff', 'text' => '#3730a3', 'border' => '#4f46e5'],
-        'pink'     => ['main' => '#db2777', 'light' => '#fdf2f8', 'text' => '#9d174d', 'border' => '#db2777'],
-    ];
-    $theme = $colors[$school['theme_color'] ?? 'emerald'] ?? $colors['emerald'];
-    $mainColor   = $theme['main'];
-    $lightColor  = $theme['light'];
-    $textColor   = $theme['text'];
+    // ── Normalisation sécurisée de $student (Objet ou Array) ──
+    $studentObj = is_object($student ?? null) ? $student : (object)($student ?? []);
+    $studentNom = $studentObj->nom ?? ($student['nom'] ?? '');
+    $studentPrenom = $studentObj->prenom ?? ($student['prenom'] ?? '');
+    $studentMatricule = $studentObj->MATRICULE ?? ($studentObj->matricule ?? ($student['MATRICULE'] ?? ($student['matricule'] ?? '—')));
+    $studentSexe = ($studentObj->sexe ?? ($student['sexe'] ?? 'M')) === 'F' ? 'F' : 'M';
+    $studentLieu = $studentObj->lieu_naissance ?? ($student['lieu_naissance'] ?? '—');
+    $studentAdresse = $studentObj->adresse ?? ($student['adresse'] ?? ($studentObj->parent_phone ?? ($student['parent_phone'] ?? '—')));
+    
+    $studentDateNaiss = '—';
+    $rawDate = $studentObj->date_naissance ?? ($student['date_naissance'] ?? null);
+    if ($rawDate) {
+        try {
+            $studentDateNaiss = \Carbon\Carbon::parse($rawDate)->format('d/m/Y');
+        } catch (\Throwable $e) {
+            $studentDateNaiss = (string)$rawDate;
+        }
+    }
 
-    // Résolution photo élève
+    // ── Normalisation sécurisée de $school (Objet ou Array) ──
+    $schoolObj = is_object($school ?? null) ? $school : (object)($school ?? []);
+    $schoolName = $schoolObj->name ?? ($school['name'] ?? 'COMPLEXE SCOLAIRE BILINGUE ERIC ET NATHAN');
+    $schoolCity = $schoolObj->city ?? ($school['city'] ?? 'Ngaoundéré');
+    $schoolRegion = $schoolObj->region ?? ($school['region'] ?? 'ADAMAOUA');
+    $schoolDepartement = $schoolObj->departement ?? ($school['departement'] ?? 'VINA');
+    $schoolContacts = $schoolObj->contacts ?? ($school['contacts'] ?? '');
+    $schoolLogo = $schoolObj->logo_path ?? ($school['logo_path'] ?? null);
+    $schoolYear = $schoolObj->academic_year ?? ($school['academic_year'] ?? '2025-2026');
+    $schoolHeadTitle = $schoolObj->head_title ?? ($school['head_title'] ?? null);
+
+    // ── Normalisation classe_info ──
+    $classeNom = is_array($classe_info ?? null) ? ($classe_info['nom'] ?? '5è') : ($classe_info->nom ?? '5è');
+    $classeSection = is_array($classe_info ?? null) ? ($classe_info['section'] ?? null) : ($classe_info->section ?? null);
+    $anneeAcad = is_array($classe_info ?? null) ? ($classe_info['annee_academique'] ?? $schoolYear) : ($classe_info->annee_academique ?? $schoolYear);
+
+    // ── Normalisation prof_principal ──
+    $profName = 'M. NGUIEBE';
+    if (!empty($prof_principal)) {
+        $profName = is_array($prof_principal) ? ($prof_principal['name'] ?? 'Non assigné') : ($prof_principal->name ?? 'Non assigné');
+    }
+
+    $sequenceVal = (int)($sequence ?? 1);
+
+    // ── Résolution photo élève ──
     $studentPhotoSrc = null;
-    $rawPhoto = $student->photo_path ?? null;
+    $rawPhoto = $studentObj->photo_path ?? ($student['photo_path'] ?? null);
     if ($rawPhoto) {
         if (str_starts_with($rawPhoto, 'http://') || str_starts_with($rawPhoto, 'https://')) {
             $studentPhotoSrc = $rawPhoto;
@@ -47,6 +74,7 @@
         }
     }
 @endphp
+<title>Bulletin de Notes — {{ $studentNom }} {{ $studentPrenom }} — Séquence {{ $sequenceVal }}</title>
 <style>
     @page {
         margin: 4mm 6mm 4mm 6mm;
@@ -243,7 +271,7 @@
         padding: 1mm 1mm;
     }
 
-    /* ── GRILLE ÉVALUATIONS & CLASSEMENT (LIGNES 29-30 DU MODÈLE) ── */
+    /* ── GRILLE ÉVALUATIONS & CLASSEMENT ── */
     .eval-summary-table {
         width: 100%;
         border-collapse: collapse;
@@ -270,7 +298,7 @@
         background-color: #ffffff;
     }
 
-    /* ── BAS DE PAGE : CONSEIL, DISCIPLINE & VISA (LIGNES 31-37 DU MODÈLE) ── */
+    /* ── BAS DE PAGE : CONSEIL, DISCIPLINE & VISA ── */
     .bottom-layout {
         width: 100%;
         border-collapse: collapse;
@@ -300,7 +328,7 @@
         border: 0.4px solid #e2e8f0;
     }
 
-    /* ── BARÈME OFFICIEL (LIGNE 37 DU MODÈLE) ── */
+    /* ── BARÈME OFFICIEL ── */
     .bareme-footer {
         border-top: 0.5px dashed #64748b;
         padding-top: 0.8mm;
@@ -352,7 +380,7 @@
 <div class="no-print print-bar">
     <div>
         <strong>Aperçu du Bulletin Séquentiel Officiel (Conforme MINESEC)</strong>
-        <span style="color:#666; font-size:11px; margin-left:10px;">Format A4 portrait — Séquence {{ $sequence }}</span>
+        <span style="color:#666; font-size:11px; margin-left:10px;">Format A4 portrait — Séquence {{ $sequenceVal }}</span>
     </div>
     <button onclick="window.print()" class="print-btn">
         Imprimer / Enregistrer en PDF
@@ -361,7 +389,7 @@
 
 <div class="page-container">
 
-    {{-- ── 1. EN-TÊTE OFFICIEL BILINGUE (LIGNES 1 À 7 DU MODÈLE EXCEL) ── --}}
+    {{-- ── 1. EN-TÊTE OFFICIEL BILINGUE ── --}}
     <div class="official-header">
         <table class="header-table">
             <tr>
@@ -372,22 +400,22 @@
                     <div class="separator-stars">********</div>
                     <div>MINISTRY OF SECONDARY EDUCATION</div>
                     <div class="separator-stars">*********</div>
-                    <div>REGIONAL DELEGATION OF SECONDARY EDUCATION OF {{ strtoupper($school['region'] ?? 'ADAMAOUA') }}</div>
+                    <div>REGIONAL DELEGATION OF SECONDARY EDUCATION OF {{ strtoupper($schoolRegion) }}</div>
                     <div class="separator-stars">********</div>
-                    <div>DIVISIONAL DELEGATION OF {{ strtoupper($school['departement'] ?? 'VINA') }}</div>
+                    <div>DIVISIONAL DELEGATION OF {{ strtoupper($schoolDepartement) }}</div>
                     <div class="separator-stars">*******</div>
-                    <div class="school-name-hdr">{{ strtoupper($school['name'] ?? 'COMPLEXE SCOLAIRE BILINGUE ERIC ET NATHAN') }}</div>
+                    <div class="school-name-hdr">{{ strtoupper($schoolName) }}</div>
                     <div class="separator-stars">***********</div>
-                    @if(!empty($school['contacts']))
-                        <div>Tél : {{ $school['contacts'] }}</div>
+                    @if(!empty($schoolContacts))
+                        <div>Tél : {{ $schoolContacts }}</div>
                     @endif
-                    <div style="font-weight:bold; margin-top:0.3mm;">School Year {{ $classe_info['annee_academique'] ?? ($school['academic_year'] ?? '2025-2026') }}</div>
+                    <div style="font-weight:bold; margin-top:0.3mm;">School Year {{ $anneeAcad }}</div>
                 </td>
 
                 {{-- LOGO ÉCOLE / ARMOIRIES (CENTRE) --}}
                 <td class="hdr-center">
-                    @if(!empty($school['logo_path']))
-                        <img src="{{ asset('storage/' . $school['logo_path']) }}" alt="Logo" style="max-height: 14mm; max-width: 20mm; display:block; margin:0 auto;" />
+                    @if(!empty($schoolLogo))
+                        <img src="{{ asset('storage/' . $schoolLogo) }}" alt="Logo" style="max-height: 14mm; max-width: 20mm; display:block; margin:0 auto;" />
                     @else
                         <div style="font-size:7pt; font-weight:bold; color:#64748b; border:1px dashed #cbd5e1; padding:3mm; border-radius:4px; display:inline-block;">
                             ARMOIRIES / LOGO
@@ -402,26 +430,26 @@
                     <div class="separator-stars">********</div>
                     <div>MINISTÈRE DES ENSEIGNEMENTS SECONDAIRES</div>
                     <div class="separator-stars">*********</div>
-                    <div>DÉLÉGATION RÉGIONALE DES ENSEIGNEMENTS SECONDAIRES DE {{ strtoupper($school['region'] ?? "L'ADAMAOUA") }}</div>
+                    <div>DÉLÉGATION RÉGIONALE DES ENSEIGNEMENTS SECONDAIRES DE {{ strtoupper($schoolRegion) }}</div>
                     <div class="separator-stars">********</div>
-                    <div>DÉLÉGATION DÉPARTEMENTALE DE {{ strtoupper($school['departement'] ?? 'LA VINA') }}</div>
+                    <div>DÉLÉGATION DÉPARTEMENTALE DE {{ strtoupper($schoolDepartement) }}</div>
                     <div class="separator-stars">********</div>
-                    <div class="school-name-hdr">{{ strtoupper($school['name'] ?? 'COMPLEXE SCOLAIRE BILINGUE ERIC ET NATHAN') }}</div>
+                    <div class="school-name-hdr">{{ strtoupper($schoolName) }}</div>
                     <div class="separator-stars">**********</div>
-                    @if(!empty($school['contacts']))
-                        <div>Tél : {{ $school['contacts'] }}</div>
+                    @if(!empty($schoolContacts))
+                        <div>Tél : {{ $schoolContacts }}</div>
                     @endif
-                    <div style="font-weight:bold; margin-top:0.3mm;">Année Scolaire {{ $classe_info['annee_academique'] ?? ($school['academic_year'] ?? '2025-2026') }}</div>
+                    <div style="font-weight:bold; margin-top:0.3mm;">Année Scolaire {{ $anneeAcad }}</div>
                 </td>
             </tr>
         </table>
     </div>
 
-    {{-- ── 2. BANDEAU TITRE + IDENTITÉ ÉLÈVE + PHOTO (LIGNES 8 À 11 DU MODÈLE EXCEL) ── --}}
+    {{-- ── 2. BANDEAU TITRE + IDENTITÉ ÉLÈVE + PHOTO ── --}}
     <table class="identity-container">
         <tr>
             <td colspan="3" class="title-cell">
-                BULLETIN DE NOTES DE LA SÉQUENCE {{ $sequence }}
+                BULLETIN DE NOTES DE LA SÉQUENCE {{ $sequenceVal }}
             </td>
             <td rowspan="4" class="photo-cell">
                 @if($studentPhotoSrc)
@@ -434,11 +462,11 @@
         <tr>
             <td style="width: 48%;" class="id-row-cell">
                 <span class="id-tag">Nom(s) et prénom(s) :</span>
-                <span class="id-strong" style="font-size:7.4pt; margin-left:1mm;">{{ strtoupper($student->nom) }} {{ $student->prenom }}</span>
+                <span class="id-strong" style="font-size:7.4pt; margin-left:1mm;">{{ strtoupper($studentNom) }} {{ $studentPrenom }}</span>
             </td>
             <td style="width: 28%;" class="id-row-cell">
                 <span class="id-tag">Classe :</span>
-                <span class="id-strong" style="margin-left:1mm;">{{ $classe_info['nom'] ?? '5è' }} @if(!empty($classe_info['section'])) ({{ $classe_info['section'] }}) @endif</span>
+                <span class="id-strong" style="margin-left:1mm;">{{ $classeNom }} @if($classeSection) ({{ $classeSection }}) @endif</span>
             </td>
             <td style="width: 24%;" class="id-row-cell">
                 <span class="id-tag">Effectif :</span>
@@ -447,29 +475,29 @@
         </tr>
         <tr>
             <td class="id-row-cell">
-                <span class="id-tag">Sexe :</span> <span class="id-strong">{{ $student->sexe === 'F' ? 'F' : 'M' }}</span>
+                <span class="id-tag">Sexe :</span> <span class="id-strong">{{ $studentSexe }}</span>
                 &nbsp;&nbsp;|&nbsp;&nbsp;
-                <span class="id-tag">Né(e) le :</span> <span class="id-strong">{{ $student->date_naissance ? \Carbon\Carbon::parse($student->date_naissance)->format('d/m/Y') : '—' }}</span>
-                &nbsp;&nbsp;<span class="id-tag">à :</span> <span class="id-strong">{{ $student->lieu_naissance ?? '—' }}</span>
+                <span class="id-tag">Né(e) le :</span> <span class="id-strong">{{ $studentDateNaiss }}</span>
+                &nbsp;&nbsp;<span class="id-tag">à :</span> <span class="id-strong">{{ $studentLieu }}</span>
             </td>
             <td colspan="2" class="id-row-cell">
                 <span class="id-tag">Matricule :</span>
-                <span class="id-strong" style="font-family:monospace; font-size:7pt; margin-left:1mm;">{{ $student->MATRICULE ?? '—' }}</span>
+                <span class="id-strong" style="font-family:monospace; font-size:7pt; margin-left:1mm;">{{ $studentMatricule }}</span>
             </td>
         </tr>
         <tr>
             <td class="id-row-cell">
                 <span class="id-tag">Adresse des parents :</span>
-                <span class="id-strong" style="margin-left:1mm;">{{ $student->adresse ?? ($student->parent_phone ?? '—') }}</span>
+                <span class="id-strong" style="margin-left:1mm;">{{ $studentAdresse }}</span>
             </td>
             <td colspan="2" class="id-row-cell">
                 <span class="id-tag">P.Principal :</span>
-                <span class="id-strong" style="margin-left:1mm;">{{ $prof_principal['name'] ?? 'M. NGUIEBE' }}</span>
+                <span class="id-strong" style="margin-left:1mm;">{{ $profName }}</span>
             </td>
         </tr>
     </table>
 
-    {{-- ── 3. TABLEAU DES NOTES & MATIÈRES ── --}}
+    {{-- ── 3. TABLEAU DES MATIÈRES & NOTES ── --}}
     <table class="notes-table">
         <thead>
             <tr>
@@ -485,20 +513,18 @@
         <tbody>
             @php
                 $groupesList = !empty($groupes) ? $groupes : [
-                    1 => ['id' => 1, 'nom' => 'Premier groupe', 'matieres' => $notes, 'total_coef' => $total_coef, 'total_note_coef' => $total_note_coef, 'moyenne' => $moyenne_eleve]
+                    1 => ['id' => 1, 'nom' => 'Premier groupe', 'matieres' => ($notes ?? []), 'total_coef' => ($total_coef ?? 0), 'total_note_coef' => ($total_note_coef ?? 0), 'moyenne' => ($moyenne_eleve ?? null)]
                 ];
             @endphp
 
             @foreach($groupesList as $gId => $grp)
-                {{-- Ligne d'en-tête du groupe --}}
                 @if(count($groupesList) > 1)
                     <tr class="group-header-row">
-                        <td colspan="7">{{ strtoupper($grp['nom']) }}</td>
+                        <td colspan="7">{{ strtoupper($grp['nom'] ?? 'GROUPE') }}</td>
                     </tr>
                 @endif
 
-                {{-- Liste des matières du groupe --}}
-                @foreach($grp['matieres'] as $n)
+                @foreach(($grp['matieres'] ?? []) as $n)
                     @php
                         $noteVal = $n['note'] ?? null;
                         $coefMat = $n['coef'] ?? 1;
@@ -507,7 +533,7 @@
                     @endphp
                     <tr>
                         <td class="td-matiere">
-                            {{ $n['nom'] }}
+                            {{ $n['nom'] ?? '—' }}
                             @if(!empty($n['attribut'])) <span style="font-size:5.2pt; color:#64748b;">({{ $n['attribut'] }})</span> @endif
                         </td>
                         <td style="font-weight:bold; {{ $noteVal !== null && $noteVal < 10 ? 'color:#dc2626;' : '' }}">
@@ -525,34 +551,32 @@
                     </tr>
                 @endforeach
 
-                {{-- Ligne sous-total du groupe --}}
                 <tr class="group-subtotal-row">
                     <td colspan="2" class="td-matiere" style="font-weight:bold;">
-                        Total des matières du {{ strtolower($grp['nom']) }}
+                        Total des matières du {{ strtolower($grp['nom'] ?? '') }}
                     </td>
-                    <td style="font-weight:bold;">{{ $grp['total_coef'] }}</td>
-                    <td style="font-weight:bold;">{{ number_format($grp['total_note_coef'], 2) }}</td>
+                    <td style="font-weight:bold;">{{ $grp['total_coef'] ?? 0 }}</td>
+                    <td style="font-weight:bold;">{{ number_format($grp['total_note_coef'] ?? 0, 2) }}</td>
                     <td colspan="2" style="font-weight:bold; text-align:right; padding-right:1mm;">
-                        Moyenne du {{ strtolower($grp['nom']) }} :
+                        Moyenne du {{ strtolower($grp['nom'] ?? '') }} :
                     </td>
                     <td style="font-weight:bold; font-size:6.7pt; color:#0f172a;">
-                        {{ $grp['moyenne'] !== null ? number_format($grp['moyenne'], 2) . ' / 20' : '—' }}
+                        {{ ($grp['moyenne'] ?? null) !== null ? number_format($grp['moyenne'], 2) . ' / 20' : '—' }}
                     </td>
                 </tr>
             @endforeach
 
-            {{-- ── LIGNE TOTAUX GÉNÉRAUX ── --}}
             <tr class="grand-total-row">
                 <td colspan="2" class="td-matiere" style="font-weight:900;">
                     Totaux
                 </td>
-                <td style="font-weight:900;">{{ $total_coef }}</td>
-                <td style="font-weight:900;">{{ number_format($total_note_coef, 2) }}</td>
+                <td style="font-weight:900;">{{ $total_coef ?? 0 }}</td>
+                <td style="font-weight:900;">{{ number_format($total_note_coef ?? 0, 2) }}</td>
                 <td colspan="2" style="font-weight:900; text-align:right; padding-right:1mm;">
-                    Moyenne de la séquence {{ $sequence }} :
+                    Moyenne de la séquence {{ $sequenceVal }} :
                 </td>
-                <td style="font-weight:900; font-size:7.4pt; color:{{ $moyenne_eleve !== null && $moyenne_eleve >= 10 ? '#059669' : '#dc2626' }};">
-                    {{ $moyenne_eleve !== null ? number_format($moyenne_eleve, 2) . ' / 20' : '—' }}
+                <td style="font-weight:900; font-size:7.4pt; color:{{ ($moyenne_eleve ?? null) !== null && $moyenne_eleve >= 10 ? '#059669' : '#dc2626' }};">
+                    {{ ($moyenne_eleve ?? null) !== null ? number_format($moyenne_eleve, 2) . ' / 20' : '—' }}
                 </td>
             </tr>
         </tbody>
@@ -573,19 +597,19 @@
         </thead>
         <tbody>
             <tr>
-                <td style="font-weight:800; text-transform:uppercase; font-size:6.2pt; background:#f8fafc;">Séquence {{ $sequence }}</td>
+                <td style="font-weight:800; text-transform:uppercase; font-size:6.2pt; background:#f8fafc;">Séquence {{ $sequenceVal }}</td>
                 <td style="color:#0f172a; font-size:7.4pt;">
-                    {{ $moyenne_eleve !== null ? number_format($moyenne_eleve, 2) : '—' }}
+                    {{ ($moyenne_eleve ?? null) !== null ? number_format($moyenne_eleve, 2) : '—' }}
                 </td>
-                <td>{{ $moyenne_premier !== null ? number_format($moyenne_premier, 2) : '—' }}</td>
-                <td>{{ $moyenne_dernier !== null ? number_format($moyenne_dernier, 2) : '—' }}</td>
+                <td>{{ ($moyenne_premier ?? null) !== null ? number_format($moyenne_premier, 2) : '—' }}</td>
+                <td>{{ ($moyenne_dernier ?? null) !== null ? number_format($moyenne_dernier, 2) : '—' }}</td>
                 <td style="color:{{ in_array($mention ?? '', ['Médiocre', 'Insuffisant']) ? '#dc2626' : '#0f172a' }};">
                     {{ $mention ?? '—' }}
                 </td>
                 <td style="font-size:7.4pt; color:#0f172a;">
-                    {{ $rang ? $rang . ($rang === 1 ? 'er' : 'e') : '—' }}
+                    {{ ($rang ?? null) ? $rang . ($rang === 1 ? 'er' : 'e') : '—' }}
                 </td>
-                <td>{{ $moyenne_classe !== null ? number_format($moyenne_classe, 2) : '—' }}</td>
+                <td>{{ ($moyenne_classe ?? null) !== null ? number_format($moyenne_classe, 2) : '—' }}</td>
             </tr>
         </tbody>
     </table>
@@ -593,7 +617,6 @@
     {{-- ── 5. BAS DE PAGE : CONSEIL, DISCIPLINE & VISA DIRECTION ── --}}
     <table class="bottom-layout">
         <tr>
-            {{-- VOLET GAUCHE & CENTRE : CONSEIL DE CLASSE, PÉDAGOGIE & DISCIPLINE --}}
             <td style="width: 65%;">
                 <div class="box-title">CONSEIL DE CLASSE &amp; PEDAGOGIE</div>
                 <table class="inner-table">
@@ -632,13 +655,12 @@
                 </table>
             </td>
 
-            {{-- VOLET DROIT : VISA DU CHEF D'ÉTABLISSEMENT --}}
             <td style="width: 35%; padding: 1.5mm; text-align:center;">
                 <div style="font-size:5.8pt; font-style:italic; color:#475569; margin-bottom:1mm; text-align:right;">
-                    {{ $school['city'] ?? 'Ngaoundéré' }}, le {{ now()->format('d/m/Y') }}
+                    {{ $schoolCity }}, le {{ now()->format('d/m/Y') }}
                 </div>
                 <div style="font-weight:800; font-size:6.3pt; text-transform:uppercase; margin-bottom:1.5mm;">
-                    {{ \App\Models\School::formatHeadTitle(is_array($school ?? null) ? ($school['head_title'] ?? null) : ($school->head_title ?? null)) }}
+                    {{ \App\Models\School::formatHeadTitle($schoolHeadTitle) }}
                 </div>
                 <div style="height: 14mm;"></div>
                 <div style="border-top:0.5px dashed #94a3b8; font-size:5.2pt; color:#64748b; padding-top:0.4mm;">
