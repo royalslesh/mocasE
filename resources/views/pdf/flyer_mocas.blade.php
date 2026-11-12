@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<title>MOCAS — Plaquette Officielle de Présentation</title>
+<title>SLAH MOCAS — Digitalisation & Gestion Scolaire Intelligente</title>
 <style>
     @page {
         size: A4 portrait;
@@ -15,7 +15,7 @@
         font-family: 'DejaVu Sans', Arial, Helvetica, sans-serif;
     }
     body {
-        background-color: #f8fafc;
+        background-color: #0b1329;
         color: #0f172a;
         font-size: 8pt;
         line-height: 1.35;
@@ -33,78 +33,100 @@
         page-break-after: auto;
     }
 
-    /* ── HEADER PREMIUM DÉGRADÉ ── */
+    /* ── ARRIÈRE-PLAN DIGITALISATION (TECH MESH & PARTICULES) ── */
+    .digital-bg-layer {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 0;
+        pointer-events: none;
+        opacity: 0.04;
+        background-image: 
+            radial-gradient(#059669 1px, transparent 1px), 
+            radial-gradient(#0284c7 1px, #ffffff 1px);
+        background-size: 20px 20px;
+        background-position: 0 0, 10px 10px;
+    }
+
+    .content-layer {
+        position: relative;
+        z-index: 1;
+    }
+
+    /* ── HERO HEADER NOUVELLE GÉNÉRATION ── */
     .hero-header {
-        background: linear-gradient(135deg, #064e3b 0%, #047857 40%, #0f172a 100%);
-        border-radius: 12px;
-        padding: 6mm 8mm;
+        background: linear-gradient(135deg, #091e3a 0%, #064e3b 50%, #0284c7 100%);
+        border-radius: 14px;
+        padding: 7mm 9mm;
         color: #ffffff;
         margin-bottom: 5mm;
         position: relative;
-        overflow: hidden;
-        box-shadow: 0 4px 15px rgba(4, 120, 87, 0.25);
+        box-shadow: 0 6px 20px rgba(2, 132, 199, 0.25);
     }
     .hero-table {
         width: 100%;
         border-collapse: collapse;
     }
     .hero-title {
-        font-size: 24pt;
+        font-size: 26pt;
         font-weight: 900;
         letter-spacing: -1px;
-        line-height: 1.1;
+        line-height: 1.05;
         color: #ffffff;
     }
     .hero-title span {
-        color: #34d399;
+        color: #38bdf8;
     }
     .hero-tagline {
         font-size: 8.5pt;
-        font-weight: 700;
-        color: #a7f3d0;
+        font-weight: 800;
+        color: #6ee7b7;
         text-transform: uppercase;
-        letter-spacing: 1.5px;
+        letter-spacing: 2px;
         margin-top: 1.5mm;
     }
     .hero-badge-box {
         text-align: right;
         vertical-align: middle;
     }
-    .badge-minesec-glow {
+    .badge-digital-pulse {
         display: inline-block;
-        background: #ffffff;
-        color: #064e3b;
-        padding: 2.5mm 4mm;
-        border-radius: 8px;
-        font-size: 7.5pt;
+        background: rgba(255, 255, 255, 0.15);
+        color: #ffffff;
+        padding: 3mm 4.5mm;
+        border-radius: 10px;
+        font-size: 8pt;
         font-weight: 900;
         text-transform: uppercase;
-        border: 2px solid #34d399;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        border: 1.5px solid #38bdf8;
+        line-height: 1.25;
+        text-align: center;
     }
 
-    /* ── BANNIÈRE OFFRE CHOC DES 5 PREMIÈRES ÉCOLES ── */
+    /* ── BANNIÈRE OFFRE CHOC 100 000 FCFA ── */
     .promo-banner {
-        background: linear-gradient(90deg, #b91c1c 0%, #dc2626 50%, #ea580c 100%);
+        background: linear-gradient(90deg, #dc2626 0%, #ea580c 50%, #f59e0b 100%);
         color: #ffffff;
         border-radius: 10px;
         padding: 3.5mm 6mm;
         margin-bottom: 5mm;
-        box-shadow: 0 3px 10px rgba(220, 38, 38, 0.25);
+        box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
     }
     .promo-table {
         width: 100%;
         border-collapse: collapse;
     }
     .promo-title {
-        font-size: 11pt;
+        font-size: 11.5pt;
         font-weight: 900;
         text-transform: uppercase;
         letter-spacing: 0.5px;
     }
     .promo-sub {
-        font-size: 7pt;
-        color: #fef2f2;
+        font-size: 7.2pt;
+        color: #fff7ed;
         margin-top: 0.5mm;
     }
     .promo-price-tag {
@@ -114,46 +136,86 @@
     .promo-old-price {
         font-size: 8pt;
         text-decoration: line-through;
-        color: #fca5a5;
+        color: #fecaca;
         font-weight: bold;
     }
     .promo-new-price {
-        font-size: 16pt;
+        font-size: 17pt;
         font-weight: 900;
-        color: #fef08a;
+        color: #ffffff;
         line-height: 1;
     }
 
-    /* ── STATS STRIP RAPIDE ── */
-    .stats-table {
-        width: 100%;
-        border-collapse: separate;
-        border-spacing: 2.5mm;
+    /* ── BANDEAU ILLUSTRÉ DE LA DIGITALISATION ── */
+    .digital-showcase-box {
+        background: linear-gradient(135deg, #f0fdf4 0%, #e0f2fe 100%);
+        border: 1.5px solid #bae6fd;
+        border-radius: 12px;
+        padding: 5mm 6mm;
         margin-bottom: 5mm;
     }
-    .stat-card {
-        background: #f0fdf4;
-        border: 1px solid #bbf7d0;
-        border-radius: 8px;
-        padding: 3mm 4mm;
+    .showcase-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .showcase-text-col {
+        width: 62%;
+        vertical-align: middle;
+    }
+    .showcase-art-col {
+        width: 38%;
         text-align: center;
-        width: 25%;
+        vertical-align: middle;
     }
-    .stat-number {
-        font-size: 14pt;
+    .showcase-headline {
+        font-size: 12pt;
         font-weight: 900;
-        color: #059669;
-        line-height: 1.1;
+        color: #0f172a;
+        line-height: 1.2;
+        margin-bottom: 1.5mm;
     }
-    .stat-label {
-        font-size: 6.5pt;
-        font-weight: 800;
+    .showcase-headline span {
+        color: #0284c7;
+    }
+    .showcase-desc {
+        font-size: 7.2pt;
         color: #334155;
-        text-transform: uppercase;
-        margin-top: 0.5mm;
+        line-height: 1.45;
     }
 
-    /* ── 4 PILIERS DU LOGICIEL (MODERN CARDS) ── */
+    /* DIAGRAMME VISUEL CONNECTÉ (TABLETTE / CLOUD) */
+    .device-hub-graphic {
+        background: #0f172a;
+        border-radius: 10px;
+        padding: 3mm;
+        color: #ffffff;
+        text-align: center;
+        border: 2px solid #38bdf8;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    }
+    .device-screen-bar {
+        font-size: 6pt;
+        font-weight: 900;
+        color: #38bdf8;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        margin-bottom: 1.5mm;
+    }
+    .device-icons-grid {
+        display: table;
+        width: 100%;
+    }
+    .device-icon-item {
+        display: table-cell;
+        font-size: 7pt;
+        font-weight: bold;
+        padding: 1.5mm;
+        background: rgba(255,255,255,0.08);
+        border-radius: 6px;
+        margin: 0.5mm;
+    }
+
+    /* ── CARTES DES MODULES MODERNES ── */
     .pillars-table {
         width: 100%;
         border-collapse: separate;
@@ -167,28 +229,24 @@
         padding: 4mm 5mm;
         vertical-align: top;
         width: 50%;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.03);
     }
-    .pillar-card-header {
-        margin-bottom: 2mm;
-    }
-    .pillar-icon {
+    .pillar-icon-bubble {
         display: inline-block;
-        width: 7mm;
-        height: 7mm;
-        line-height: 7mm;
-        border-radius: 7px;
+        width: 7.5mm;
+        height: 7.5mm;
+        line-height: 7.5mm;
+        border-radius: 8px;
         text-align: center;
-        font-size: 9pt;
-        font-weight: 900;
+        font-size: 10pt;
         color: #ffffff;
         margin-right: 2.5mm;
         vertical-align: middle;
     }
-    .icon-emerald { background: linear-gradient(135deg, #059669, #10b981); }
-    .icon-blue    { background: linear-gradient(135deg, #0284c7, #38bdf8); }
-    .icon-purple  { background: linear-gradient(135deg, #7c3aed, #a855f7); }
-    .icon-amber   { background: linear-gradient(135deg, #d97706, #f59e0b); }
+    .grad-emerald { background: linear-gradient(135deg, #059669, #10b981); }
+    .grad-cyan    { background: linear-gradient(135deg, #0284c7, #38bdf8); }
+    .grad-amber   { background: linear-gradient(135deg, #d97706, #f59e0b); }
+    .grad-indigo  { background: linear-gradient(135deg, #4f46e5, #818cf8); }
 
     .pillar-title {
         display: inline-block;
@@ -201,47 +259,40 @@
     .pillar-text {
         font-size: 7.2pt;
         color: #475569;
-        line-height: 1.4;
-    }
-    .pillar-text strong {
-        color: #0f172a;
+        line-height: 1.45;
+        margin-top: 1.5mm;
     }
 
-    /* ── TABLEAU COMPARATIF STYLISÉ ── */
-    .compare-box {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        overflow: hidden;
+    /* ── STATS RAPIDES ── */
+    .stats-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 2.5mm;
         margin-bottom: 5mm;
     }
-    .compare-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 7.2pt;
-    }
-    .compare-table th {
+    .stat-card {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
         padding: 2.5mm 3.5mm;
+        text-align: center;
+        width: 25%;
+    }
+    .stat-number {
+        font-size: 13pt;
         font-weight: 900;
+        color: #0284c7;
+        line-height: 1.1;
+    }
+    .stat-label {
+        font-size: 6.3pt;
+        font-weight: 800;
+        color: #475569;
         text-transform: uppercase;
-        font-size: 7pt;
-    }
-    .compare-th-old {
-        background: #fee2e2;
-        color: #991b1b;
-        width: 50%;
-    }
-    .compare-th-new {
-        background: #d1fae5;
-        color: #065f46;
-        width: 50%;
-    }
-    .compare-table td {
-        padding: 2mm 3.5mm;
-        border-bottom: 1px solid #f1f5f9;
+        margin-top: 0.5mm;
     }
 
-    /* ── BAS DE PAGE 1 ── */
+    /* ── FOOTER PAGE 1 ── */
     .footer-note {
         text-align: center;
         font-size: 6.8pt;
@@ -253,12 +304,12 @@
         right: 12mm;
     }
 
-    /* ── PAGE 2 STYLES ── */
+    /* ── PAGE 2 STYLES : ÉCOSYSTÈME DIGITAL & TARIFS ── */
     .page-title-strip {
-        background: #0f172a;
+        background: linear-gradient(90deg, #091e3a 0%, #0f172a 100%);
         color: #ffffff;
-        border-radius: 8px;
-        padding: 3mm 5mm;
+        border-radius: 10px;
+        padding: 3.5mm 5mm;
         font-size: 11pt;
         font-weight: 900;
         text-transform: uppercase;
@@ -266,62 +317,44 @@
         letter-spacing: 0.5px;
     }
     .page-title-strip span {
-        color: #34d399;
+        color: #38bdf8;
     }
 
-    /* ── CADRE MAQUETTE BULLETIN OFFICIEL ── */
-    .mockup-bulletin {
+    /* ── MATRICE VISUELLE DE L'ÉCOLE DIGITALE ── */
+    .ecosystem-box {
         background: #ffffff;
-        border: 2px solid #059669;
-        border-radius: 10px;
-        padding: 4mm;
+        border: 2px solid #0284c7;
+        border-radius: 12px;
+        padding: 4.5mm 5mm;
         margin-bottom: 5mm;
-        box-shadow: 0 4px 12px rgba(5, 150, 105, 0.1);
-        position: relative;
+        box-shadow: 0 4px 15px rgba(2, 132, 199, 0.08);
     }
-    .watermark-specimen {
-        position: absolute;
-        top: 35%;
-        left: 18%;
-        font-size: 28pt;
+    .eco-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 2mm;
+    }
+    .eco-item {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 3mm 3.5mm;
+        width: 33.33%;
+        vertical-align: top;
+    }
+    .eco-item-title {
+        font-size: 8pt;
         font-weight: 900;
-        color: rgba(5, 150, 105, 0.08);
-        transform: rotate(-20deg);
-        text-transform: uppercase;
-        letter-spacing: 4px;
-        pointer-events: none;
-    }
-    .mockup-header-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 6.8pt;
-        margin-bottom: 2mm;
-        border-bottom: 1px dashed #cbd5e1;
-        padding-bottom: 2mm;
-    }
-
-    .mini-notes-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 6.3pt;
-        text-align: center;
-        margin-bottom: 2mm;
-    }
-    .mini-notes-table th {
-        background: #f1f5f9;
         color: #0f172a;
-        font-weight: 900;
-        padding: 1.2mm 0.5mm;
-        border: 0.5px solid #cbd5e1;
-        text-transform: uppercase;
-        font-size: 5.8pt;
+        margin-bottom: 1mm;
     }
-    .mini-notes-table td {
-        padding: 1mm 0.8mm;
-        border: 0.5px solid #e2e8f0;
+    .eco-item-desc {
+        font-size: 6.8pt;
+        color: #64748b;
+        line-height: 1.35;
     }
 
-    /* ── GRILLE DES 2 OFFRES TARIFAIRES ── */
+    /* ── GRILLE TARIFAIRE ── */
     .pricing-grid {
         width: 100%;
         border-collapse: separate;
@@ -329,20 +362,20 @@
         margin-bottom: 5mm;
     }
     .price-box-promo {
-        background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%);
+        background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);
         border: 2px solid #059669;
-        border-radius: 10px;
-        padding: 4mm 5mm;
+        border-radius: 12px;
+        padding: 4.5mm 5mm;
         vertical-align: top;
         width: 50%;
         text-align: center;
-        box-shadow: 0 4px 12px rgba(5, 150, 105, 0.15);
+        box-shadow: 0 4px 15px rgba(5, 150, 105, 0.15);
     }
     .price-box-standard {
         background: #ffffff;
         border: 1px solid #cbd5e1;
-        border-radius: 10px;
-        padding: 4mm 5mm;
+        border-radius: 12px;
+        padding: 4.5mm 5mm;
         vertical-align: top;
         width: 50%;
         text-align: center;
@@ -350,16 +383,16 @@
     .price-badge-hot {
         background: #dc2626;
         color: #ffffff;
-        font-size: 6.5pt;
+        font-size: 6.8pt;
         font-weight: 900;
         text-transform: uppercase;
-        padding: 1mm 3mm;
+        padding: 1mm 3.5mm;
         border-radius: 20px;
         display: inline-block;
         margin-bottom: 1.5mm;
     }
     .price-number {
-        font-size: 20pt;
+        font-size: 22pt;
         font-weight: 900;
         color: #059669;
         line-height: 1;
@@ -375,11 +408,12 @@
 
     /* ── BANDEAU FINAL CONTACT DIRECT ── */
     .contact-box {
-        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        background: linear-gradient(135deg, #091e3a 0%, #0f172a 100%);
         color: #ffffff;
-        border-radius: 10px;
-        padding: 4.5mm 6mm;
-        box-shadow: 0 4px 15px rgba(15, 23, 42, 0.3);
+        border-radius: 12px;
+        padding: 5mm 6mm;
+        box-shadow: 0 6px 20px rgba(9, 30, 58, 0.35);
+        border: 1px solid rgba(56, 189, 248, 0.3);
     }
     .contact-table {
         width: 100%;
@@ -388,7 +422,7 @@
     .contact-cta {
         font-size: 11pt;
         font-weight: 900;
-        color: #34d399;
+        color: #38bdf8;
         text-transform: uppercase;
         line-height: 1.2;
     }
@@ -398,323 +432,265 @@
         margin-top: 1mm;
     }
     .contact-phone-badge {
-        background: #22c55e;
-        color: #052e16;
-        padding: 2.5mm 4mm;
+        background: #10b981;
+        color: #ffffff;
+        padding: 2.5mm 4.5mm;
         border-radius: 8px;
         font-size: 12pt;
         font-weight: 900;
         display: inline-block;
         letter-spacing: 0.5px;
+        box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4);
     }
 </style>
 </head>
 <body>
 
 <!-- ═══════════════════════════════════════════════════════════════ -->
-<!-- ── PAGE 1 (RECTO) : LE LEADER DU LOGICIEL SCOLAIRE CAMEROUNAIS -->
+<!-- ── PAGE 1 (RECTO) : DIGITALISATION DE LA GESTION SCOLAIRE ──── -->
 <!-- ═══════════════════════════════════════════════════════════════ -->
 <div class="page">
+    <div class="digital-bg-layer"></div>
 
-    <!-- HERO HEADER -->
-    <div class="hero-header">
-        <table class="hero-table">
+    <div class="content-layer">
+        <!-- HERO HEADER -->
+        <div class="hero-header">
+            <table class="hero-table">
+                <tr>
+                    <td style="width:68%;">
+                        <div class="hero-title">SLAH <span>MOCAS</span></div>
+                        <div class="hero-tagline">Plateforme Cloud de Digitalisation Scolaire</div>
+                    </td>
+                    <td class="hero-badge-box">
+                        <div class="badge-digital-pulse">
+                            ⚡ SMART CAMPUS<br>
+                            100% NUMÉRIQUE & CLOUD
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- BANNIÈRE PROMO ÉVÈNEMENTIELLE -->
+        <div class="promo-banner">
+            <table class="promo-table">
+                <tr>
+                    <td style="width: 65%;">
+                        <div class="promo-title">🔥 OFFRE DE LANCEMENT PIONNIERS</div>
+                        <div class="promo-sub">Réservé EXCLUSIVEMENT aux <strong>5 premiers établissements partenaires</strong> !</div>
+                    </td>
+                    <td class="promo-price-tag">
+                        <div class="promo-old-price">200 000 FCFA</div>
+                        <div class="promo-new-price">100 000 F <span style="font-size:8.5pt; color:#ffffff;">/ AN</span></div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- BANDEAU VISUEL DIGITALISATION -->
+        <div class="digital-showcase-box">
+            <table class="showcase-table">
+                <tr>
+                    <td class="showcase-text-col">
+                        <div class="showcase-headline">Transformez Votre Établissement en <span>Campus Connecté</span></div>
+                        <div class="showcase-desc">
+                            Fini les fiches de notes égarées, les calculs manuels et les files d'attente à la scolarité. <strong>SLAH MOCAS centralise toute la vie de votre établissement</strong> sur une plateforme accessible en temps réel sur smartphone, tablette et ordinateur.
+                        </div>
+                    </td>
+                    <td class="showcase-art-col">
+                        <div class="device-hub-graphic">
+                            <div class="device-screen-bar">📱 ECOLE CONNECTEE</div>
+                            <div class="device-icons-grid">
+                                <div class="device-icon-item">📊 Notes</div>
+                                <div class="device-icon-item">💰 Caisse</div>
+                                <div class="device-icon-item">🛡️ Équipe</div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- 4 CHIFFRES CLÉS RAPIDES -->
+        <table class="stats-table">
             <tr>
-                <td style="width:68%;">
-                    <div class="hero-title">SLAH <span>MOCAS</span></div>
-                    <div class="hero-tagline">Logiciel de Gestion Scolaire Nouvelle Génération</div>
+                <td class="stat-card">
+                    <div class="stat-number">100%</div>
+                    <div class="stat-label">Zéro Papier Inutile</div>
                 </td>
-                <td class="hero-badge-box">
-                    <div class="badge-minesec-glow">
-                        ★ 100% CONFORME MINESEC<br>
-                        BARÈME OFFICIEL APC
+                <td class="stat-card">
+                    <div class="stat-number">Temps Réel</div>
+                    <div class="stat-label">Suivi Financier</div>
+                </td>
+                <td class="stat-card">
+                    <div class="stat-number">Anti-Fraude</div>
+                    <div class="stat-label">Verrouillage Notes</div>
+                </td>
+                <td class="stat-card">
+                    <div class="stat-number">24h / 7j</div>
+                    <div class="stat-label">Cloud Sécurisé</div>
+                </td>
+            </tr>
+        </table>
+
+        <!-- LES 4 PILIERS DE LA DIGITALISATION -->
+        <table class="pillars-table">
+            <tr>
+                <td class="pillar-card">
+                    <div>
+                        <span class="pillar-icon-bubble grad-cyan">💻</span>
+                        <span class="pillar-title">Gestion Pédagogique Digitale</span>
+                    </div>
+                    <div class="pillar-text">
+                        Saisie des notes décentralisée par les enseignants depuis leur smartphone. Calculs automatiques instantanés des moyennes générales, classements et bilans sans aucune erreur humaine.
+                    </div>
+                </td>
+
+                <td class="pillar-card">
+                    <div>
+                        <span class="pillar-icon-bubble grad-emerald">💳</span>
+                        <span class="pillar-title">Caisse & Frais de Scolarité</span>
+                    </div>
+                    <div class="pillar-text">
+                        Encaissement instantané des tranches scolaires, génération de reçus électroniques et contrôle total des impayés. Le Chef d'Établissement suit l'état financier en un clin d'œil.
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                <td class="pillar-card">
+                    <div>
+                        <span class="pillar-icon-bubble grad-amber">👥</span>
+                        <span class="pillar-title">Contrôle des Accès & Rôles</span>
+                    </div>
+                    <div class="pillar-text">
+                        Chaque collaborateur (Proviseur, Censeur, Surveillant, Enseignant, Comptable) dispose d'un espace cloisonné. Vos données scolaires sont ultra-protégées contre les fuites et modifications douteuses.
+                    </div>
+                </td>
+
+                <td class="pillar-card">
+                    <div>
+                        <span class="pillar-icon-bubble grad-indigo">📲</span>
+                        <span class="pillar-title">Portail Numérique & Suivi</span>
+                    </div>
+                    <div class="pillar-text">
+                        Suivi des présences, absences et conduite des élèves en temps réel. Clôture des trimestres en quelques heures au lieu de plusieurs semaines de stress.
                     </div>
                 </td>
             </tr>
         </table>
-    </div>
 
-    <!-- BANNIÈRE PROMO ÉVÈNEMENTIELLE -->
-    <div class="promo-banner">
-        <table class="promo-table">
-            <tr>
-                <td style="width: 65%;">
-                    <div class="promo-title">🔥 OFFRE DE LANCEMENT PIONNIERS</div>
-                    <div class="promo-sub">Réservé EXCLUSIVEMENT aux <strong>5 premiers établissements partenaires</strong> de la région !</div>
-                </td>
-                <td class="promo-price-tag">
-                    <div class="promo-old-price">200 000 FCFA</div>
-                    <div class="promo-new-price">100 000 F <span style="font-size:8pt; color:#ffffff;">/ AN</span></div>
-                </td>
-            </tr>
-        </table>
-    </div>
-
-    <!-- 4 CHIFFRES CLÉS RAPIDES -->
-    <table class="stats-table">
-        <tr>
-            <td class="stat-card">
-                <div class="stat-number">3 Sec</div>
-                <div class="stat-label">Par Bulletin</div>
-            </td>
-            <td class="stat-card">
-                <div class="stat-number">0 Erreur</div>
-                <div class="stat-label">Calculs 100% Fiables</div>
-            </td>
-            <td class="stat-card">
-                <div class="stat-number">7 Rôles</div>
-                <div class="stat-label">Accès Cloisonnés</div>
-            </td>
-            <td class="stat-card">
-                <div class="stat-number">100%</div>
-                <div class="stat-label">Accessible Téléphone</div>
-            </td>
-        </tr>
-    </table>
-
-    <!-- LES 4 PILIERS DE LA SOLUTION -->
-    <table class="pillars-table">
-        <tr>
-            <td class="pillar-card">
-                <div class="pillar-card-header">
-                    <span class="pillar-icon icon-emerald">📊</span>
-                    <span class="pillar-title">Bulletins APC en 1 Clic</span>
-                </div>
-                <div class="pillar-text">
-                    Générez instantanément l'intégralité des <strong>bulletins séquentiels et trimestriels</strong> de tout votre établissement. Calcul automatique des moyennes de groupe (Groupe 1 & 2), rangs officiels, mentions APC et tableaux d'honneur.
-                </div>
-            </td>
-
-            <td class="pillar-card">
-                <div class="pillar-card-header">
-                    <span class="pillar-icon icon-blue">🛡️</span>
-                    <span class="pillar-title">Discipline & Absences</span>
-                </div>
-                <div class="pillar-text">
-                    Le Surveillant Général gère les <strong>absences justifiées/non-justifiées</strong>, retards, avertissements et blâmes. Tout s'inscrit automatiquement sur le bulletin pour un compte-rendu rigoureux aux parents.
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td class="pillar-card">
-                <div class="pillar-card-header">
-                    <span class="pillar-icon icon-amber">💰</span>
-                    <span class="pillar-title">Frais de Scolarité & Caisse</span>
-                </div>
-                <div class="pillar-text">
-                    L'Économe ou Comptable encaisse les tranches, édite les reçus officiels et génère l'<strong>état de caisse en temps réel</strong>. Le Proviseur sait à tout moment qui a payé et qui est redevable.
-                </div>
-            </td>
-
-            <td class="pillar-card">
-                <div class="pillar-card-header">
-                    <span class="pillar-icon icon-purple">🔐</span>
-                    <span class="pillar-title">Zéro Triche sur les Notes</span>
-                </div>
-                <div class="pillar-text">
-                    Chaque enseignant dispose de son compte et ne saisit que ses matières. Des <strong>dates limites de saisie</strong> automatiques empêchent formellement toute modification rétroactive suspecte.
-                </div>
-            </td>
-        </tr>
-    </table>
-
-    <!-- COMPARAISON AVANT / APRÈS -->
-    <div class="compare-box">
-        <table class="compare-table">
-            <tr>
-                <th class="compare-th-old">❌ GESTION CLASSIQUE (EXCEL / MANUEL)</th>
-                <th class="compare-th-new">✅ AVEC LE SYSTÈME SLAH MOCAS</th>
-            </tr>
-            <tr>
-                <td>• 2 à 3 semaines de nuits blanches pour clôturer le trimestre</td>
-                <td>• <strong>Clôture complète en 1 après-midi</strong> sans aucun stress</td>
-            </tr>
-            <tr>
-                <td>• Erreurs de formules, mauvais coefficients, contestations des parents</td>
-                <td>• <strong>Barème national certifié</strong>, calculs infaillibles et transparents</td>
-            </tr>
-            <tr>
-                <td>• Risque de perte de données ou virus sur clé USB</td>
-                <td>• <strong>Données sécurisées dans le Cloud</strong>, accessibles 24h/24</td>
-            </tr>
-        </table>
-    </div>
-
-    <div class="footer-note">
-        SLAH MOCAS Éducation Tech • Solution déployée et hébergée • Disponible à Ngaoundéré, Garoua, Maroua, Yaoundé, Douala et tout le Cameroun
+        <div class="footer-note">
+            SLAH MOCAS Éducation Tech • La solution Cloud intelligente pour les établissements modernes d'Afrique
+        </div>
     </div>
 </div>
 
 <!-- ═══════════════════════════════════════════════════════════════ -->
-<!-- ── PAGE 2 (VERSO) : BULLETIN MODÈLE, TARIFS & CONTACT ──────── -->
+<!-- ── PAGE 2 (VERSO) : ÉCOSYSTÈME, TARIFS CHOC & CONTACT ──────── -->
 <!-- ═══════════════════════════════════════════════════════════════ -->
 <div class="page">
+    <div class="digital-bg-layer"></div>
 
-    <div class="page-title-strip">
-        Le Modèle de Bulletin Officiel <span>Conforme aux Exigences MINESEC</span>
+    <div class="content-layer">
+        <div class="page-title-strip">
+            L'Écosystème Digital Complet <span>de Votre Établissement</span>
+        </div>
+
+        <!-- MATRICE VISUELLE DES 6 MODULES CONNECTÉS -->
+        <div class="ecosystem-box">
+            <table class="eco-table">
+                <tr>
+                    <td class="eco-item">
+                        <div class="eco-item-title">📋 1. Fiches & Bulletins</div>
+                        <div class="eco-item-desc">Édition instantanée de tous les états et bilans numériques prêts à imprimer ou à exporter en PDF haute définition.</div>
+                    </td>
+                    <td class="eco-item">
+                        <div class="eco-item-title">⏱ 2. Délais & Échéances</div>
+                        <div class="eco-item-desc">Verrouillage automatique des dates de saisie pour imposer la ponctualité aux équipes pédagogiques.</div>
+                    </td>
+                    <td class="eco-item">
+                        <div class="eco-item-title">📊 3. Tableaux de Bord</div>
+                        <div class="eco-item-desc">Statistiques en direct sur les performances académiques, les taux de réussite et les ratios par matière.</div>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="eco-item">
+                        <div class="eco-item-title">💰 4. Trésorerie & Recettes</div>
+                        <div class="eco-item-desc">Journal de caisse certifié, suivi des versements et traçabilité absolue des entrées financières.</div>
+                    </td>
+                    <td class="eco-item">
+                        <div class="eco-item-title">🛡️ 5. Sauvegarde Cloud</div>
+                        <div class="eco-item-desc">Toutes vos archives scolaires sauvegardées quotidiennement. Aucune perte en cas de panne de PC ou virus.</div>
+                    </td>
+                    <td class="eco-item">
+                        <div class="eco-item-title">🤝 6. Support Dédié 7j/7</div>
+                        <div class="eco-item-desc">Accompagnement personnalisé et formation sur site de vos équipes pour une prise en main immédiate.</div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- GRILLE TARIFAIRE CHOC -->
+        <table class="pricing-grid">
+            <tr>
+                <!-- OFFRE SPÉCIALE 5 PREMIÈRES ÉCOLES -->
+                <td class="price-box-promo">
+                    <div class="price-badge-hot">★ PROMOTION LANCEMENT ★</div>
+                    <div style="font-size:9.5pt; font-weight:900; color:#0f172a; text-transform:uppercase;">5 Premières Écoles</div>
+                    <div class="price-number">100 000 F</div>
+                    <div style="font-size:7pt; color:#059669; font-weight:bold;">PAR AN — ACCÈS ILLIMITÉ</div>
+
+                    <div style="margin-top:2.5mm; font-size:6.8pt; text-align:left; line-height:1.55; color:#334155;">
+                        ✔ <strong>Nombre d'élèves et de classes 100% illimité</strong><br>
+                        ✔ Paramétrage complet de votre établissement offert<br>
+                        ✔ Formation de votre équipe de direction incluse<br>
+                        ✔ <strong>Paiement flexible en 2 tranches accordé</strong>
+                    </div>
+                </td>
+
+                <!-- TARIF NORMAL -->
+                <td class="price-box-standard">
+                    <div style="font-size:6.5pt; font-weight:bold; color:#64748b; text-transform:uppercase; margin-bottom:1mm;">Tarif Standard Régulier</div>
+                    <div style="font-size:9.5pt; font-weight:900; color:#475569; text-transform:uppercase;">Après les 5 Écoles</div>
+                    <div class="price-number-standard">200 000 F</div>
+                    <div style="font-size:7pt; color:#64748b; font-weight:bold;">PAR AN POUR L'ÉTABLISSEMENT</div>
+
+                    <div style="margin-top:2.5mm; font-size:6.8pt; text-align:left; line-height:1.55; color:#64748b;">
+                        • Accès complet à l'ensemble des modules<br>
+                        • Génération illimitée des états et bilans<br>
+                        • Sauvegardes Cloud sécurisées<br>
+                        • Assistance technique continue
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        <!-- BANDEAU CONTACT DIRECT & DÉMONSTRATION -->
+        <div class="contact-box">
+            <table class="contact-table">
+                <tr>
+                    <td style="width:62%; vertical-align:middle;">
+                        <div class="contact-cta">Digitalisez Votre Établissement Dès Aujourd'hui !</div>
+                        <div class="contact-sub">
+                            Contactez-nous pour une démonstration sur mesure de 20 minutes avec votre équipe de direction.
+                        </div>
+                    </td>
+                    <td style="width:38%; text-align:right; vertical-align:middle;">
+                        <div class="contact-phone-badge">
+                            📞 679 54 35 84
+                        </div>
+                        <div style="font-size:7.5pt; color:#a7f3d0; margin-top:1.5mm; font-weight:bold;">
+                            WhatsApp / Appels directs 7j/7
+                        </div>
+                        <div style="font-size:7pt; color:#93c5fd; margin-top:0.5mm;">
+                            Plateforme en ligne : <strong>mocase.alwaysdata.net</strong>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
     </div>
-
-    <!-- MOCKUP VISUEL DU BULLETIN -->
-    <div class="mockup-bulletin">
-        <div class="watermark-specimen">SPÉCIMEN OFFICIEL</div>
-
-        <table class="mockup-header-table">
-            <tr>
-                <td style="width:40%; text-align:left;">
-                    <strong style="color:#0f172a;">RÉPUBLIQUE DU CAMEROUN</strong><br>
-                    <span style="font-size:5.5pt; color:#64748b;">Paix – Travail – Patrie</span><br>
-                    <span style="font-size:5.8pt; font-weight:bold;">MINISTÈRE DES ENSEIGNEMENTS SECONDAIRES</span>
-                </td>
-                <td style="width:20%; text-align:center;">
-                    <div style="display:inline-block; border:1px solid #059669; border-radius:4px; padding:1mm 2mm; font-size:6pt; font-weight:bold; color:#059669;">
-                        LOGO ÉCOLE
-                    </div>
-                </td>
-                <td style="width:40%; text-align:right;">
-                    <strong style="color:#0f172a;">REPUBLIC OF CAMEROON</strong><br>
-                    <span style="font-size:5.5pt; color:#64748b;">Peace – Work – Fatherland</span><br>
-                    <span style="font-size:5.8pt; font-weight:bold;">COMPLEXE SCOLAIRE BILINGUE</span>
-                </td>
-            </tr>
-        </table>
-
-        <!-- IDENTITÉ DE L'ÉLÈVE -->
-        <table style="width:100%; font-size:6.5pt; border:0.5px solid #cbd5e1; background:#f8fafc; margin-bottom:2mm; border-collapse:collapse;">
-            <tr>
-                <td style="padding:1mm 1.5mm;"><strong>Nom :</strong> NDONGO MARIE CLAIRE (F)</td>
-                <td style="padding:1mm 1.5mm;"><strong>Classe :</strong> 5ème A (46 élèves)</td>
-                <td style="padding:1mm 1.5mm;"><strong>Matricule :</strong> 25MC0412</td>
-                <td style="padding:1mm 1.5mm; text-align:right; font-weight:bold; color:#059669;">1er TRIMESTRE</td>
-            </tr>
-        </table>
-
-        <!-- EXTRAIT DES NOTES -->
-        <table class="mini-notes-table">
-            <tr>
-                <th style="width:28%; text-align:left;">Matières</th>
-                <th style="width:9%;">Éval 1</th>
-                <th style="width:9%;">Éval 2</th>
-                <th style="width:10%;">Moyenne</th>
-                <th style="width:7%;">Coef</th>
-                <th style="width:10%;">Total</th>
-                <th style="width:15%;">Appréciation</th>
-                <th style="width:12%;">Enseignant</th>
-            </tr>
-            <tr style="background:#f1f5f9; font-weight:bold; text-align:left;">
-                <td colspan="8" style="padding:0.8mm; color:#0f172a;">PREMIER GROUPE (SCIENCES &amp; LANGUES)</td>
-            </tr>
-            <tr>
-                <td style="text-align:left; font-weight:bold;">Mathématiques</td>
-                <td>15.00</td>
-                <td>14.00</td>
-                <td style="font-weight:bold; color:#059669;">14.50</td>
-                <td>4</td>
-                <td>58.00</td>
-                <td style="font-weight:bold; color:#059669;">Acquis</td>
-                <td style="font-size:5.5pt;">M. FOUDA</td>
-            </tr>
-            <tr>
-                <td style="text-align:left; font-weight:bold;">Français / Expression</td>
-                <td>13.50</td>
-                <td>12.00</td>
-                <td style="font-weight:bold; color:#059669;">12.75</td>
-                <td>5</td>
-                <td>63.75</td>
-                <td style="font-weight:bold; color:#059669;">Acquis</td>
-                <td style="font-size:5.5pt;">Mme BELLA</td>
-            </tr>
-            <tr>
-                <td style="text-align:left; font-weight:bold;">Anglais / English</td>
-                <td>14.00</td>
-                <td>15.50</td>
-                <td style="font-weight:bold; color:#059669;">14.75</td>
-                <td>3</td>
-                <td>44.25</td>
-                <td style="font-weight:bold; color:#059669;">Acquis</td>
-                <td style="font-size:5.5pt;">Mr. JOHN</td>
-            </tr>
-            <tr style="background:#e2e8f0; font-weight:900;">
-                <td colspan="4" style="text-align:left; padding:1.2mm;">RÉSULTAT TRIMESTRIEL GÉNÉRAL</td>
-                <td>24</td>
-                <td>346.50</td>
-                <td colspan="2" style="font-size:7.5pt; color:#059669;">14.43 / 20 — 3e / 46 (Tableau d'Honneur)</td>
-            </tr>
-        </table>
-
-        <!-- FOOTER DISCIPLINE & VISA -->
-        <table style="width:100%; font-size:5.8pt; border-collapse:collapse; margin-top:1.5mm;">
-            <tr>
-                <td style="width:60%; border:0.5px solid #cbd5e1; padding:1mm; background:#fafafa;">
-                    <strong>Discipline :</strong> Absences justifiées : 0h | Non justifiées : 0h | Conduite : <strong>Très Bonne</strong>
-                </td>
-                <td style="width:40%; text-align:center; border:0.5px solid #cbd5e1; padding:1mm;">
-                    <strong>Le Chef d'Établissement</strong><br>
-                    <span style="font-size:5pt; color:#64748b;">(Visa, signature &amp; cachet officiel)</span>
-                </td>
-            </tr>
-        </table>
-    </div>
-
-    <!-- GRILLE TARIFAIRE CHOC -->
-    <table class="pricing-grid">
-        <tr>
-            <!-- OFFRE SPÉCIALE 5 PREMIÈRES ÉCOLES -->
-            <td class="price-box-promo">
-                <div class="price-badge-hot">★ PROMOTION LANCEMENT ★</div>
-                <div style="font-size:9pt; font-weight:900; color:#0f172a; text-transform:uppercase;">5 Premières Écoles</div>
-                <div class="price-number">100 000 F</div>
-                <div style="font-size:7pt; color:#059669; font-weight:bold;">PAR AN — TOUT INCLUS</div>
-
-                <div style="margin-top:2.5mm; font-size:6.8pt; text-align:left; line-height:1.5; color:#334155;">
-                    ✔ <strong>Nombre d'élèves et de classes illimité</strong><br>
-                    ✔ Paramétrage et formation sur site offerts<br>
-                    ✔ Accompagnement technique prioritaire 7j/7<br>
-                    ✔ <strong>Paiement échelonné possible</strong> (en 2 tranches)
-                </div>
-            </td>
-
-            <!-- TARIF NORMAL -->
-            <td class="price-box-standard">
-                <div style="font-size:6.5pt; font-weight:bold; color:#64748b; text-transform:uppercase; margin-bottom:1mm;">Tarif Réglementaire</div>
-                <div style="font-size:9pt; font-weight:900; color:#475569; text-transform:uppercase;">Après les 5 Écoles</div>
-                <div class="price-number-standard">200 000 F</div>
-                <div style="font-size:7pt; color:#64748b; font-weight:bold;">PAR AN POUR L'ÉTABLISSEMENT</div>
-
-                <div style="margin-top:2.5mm; font-size:6.8pt; text-align:left; line-height:1.5; color:#64748b;">
-                    • Accès complet à toutes les fonctionnalités<br>
-                    • Génération illimitée des bulletins et bilans<br>
-                    • Mises à jour MINESEC incluses<br>
-                    • Support standard
-                </div>
-            </td>
-        </tr>
-    </table>
-
-    <!-- BANDEAU DE CONTACT DIRECT & DÉMO -->
-    <div class="contact-box">
-        <table class="contact-table">
-            <tr>
-                <td style="width:62%; vertical-align:middle;">
-                    <div class="contact-cta">Réservez Votre Démo Gratuite Dès Aujourd'hui !</div>
-                    <div class="contact-sub">
-                        Nous venons dans votre établissement pour une démonstration en direct de 20 minutes avec votre équipe de direction.
-                    </div>
-                </td>
-                <td style="width:38%; text-align:right; vertical-align:middle;">
-                    <div class="contact-phone-badge">
-                        📞 679 54 35 84
-                    </div>
-                    <div style="font-size:7.5pt; color:#a7f3d0; margin-top:1.5mm; font-weight:bold;">
-                        WhatsApp / Appels 7j/7
-                    </div>
-                    <div style="font-size:7pt; color:#93c5fd; margin-top:0.5mm;">
-                        Plateforme : <strong>mocase.alwaysdata.net</strong>
-                    </div>
-                </td>
-            </tr>
-        </table>
-    </div>
-
 </div>
 
 </body>
