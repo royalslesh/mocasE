@@ -142,10 +142,15 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
 
     // Academic Management (Proviseur & Censeur)
     Route::middleware(['role:super_admin,proviseur,vice_principal,censeur'])->group(function () {
-        // Importation en masse d'élèves par classe
+        // Importation en masse d'élèves par classe (Mode classique)
         Route::get('/students/import', [\App\Http\Controllers\StudentImportController::class, 'showImport'])->name('students.import');
         Route::post('/students/import', [\App\Http\Controllers\StudentImportController::class, 'processImport'])->name('students.import.process');
         Route::get('/students/import/template', [\App\Http\Controllers\StudentImportController::class, 'downloadTemplate'])->name('students.import.template');
+
+        // Importation Universelle Intelligente (SQL, Excel, CSV avec Mapping interactif)
+        Route::get('/students/universal-import', [\App\Http\Controllers\UniversalImportController::class, 'index'])->name('students.universal_import.index');
+        Route::post('/students/universal-import/analyze', [\App\Http\Controllers\UniversalImportController::class, 'analyze'])->name('students.universal_import.analyze');
+        Route::post('/students/universal-import/execute', [\App\Http\Controllers\UniversalImportController::class, 'execute'])->name('students.universal_import.execute');
 
         Route::resource('students', StudentController::class)->except(['index']);
         Route::post('/students/{student}/reinstate', [StudentController::class, 'reinstate'])->name('students.reinstate');
