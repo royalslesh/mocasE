@@ -27,6 +27,21 @@ Route::get('/bulletin/{matricule}', [VisitorController::class, 'showBulletin'])-
 // Téléchargement PDF public du bulletin (parents, sans authentification)
 Route::get('/bulletin/{matricule}/pdf', [VisitorController::class, 'downloadBulletinPdf'])->name('visitor.bulletin.pdf');
 
+// Flyer officiel de presentation MOCAS (Apercu HTML et Telechargement PDF)
+Route::get('/flyer', function () {
+    return view('pdf.flyer_mocas');
+})->name('flyer.preview');
+
+Route::get('/flyer/pdf', function () {
+    if (app()->bound('dompdf.wrapper')) {
+        $pdf = app('dompdf.wrapper');
+        $pdf->loadView('pdf.flyer_mocas');
+        $pdf->setPaper('A4', 'portrait');
+        return $pdf->download('Plaquette_Presentation_MOCAS.pdf');
+    }
+    return view('pdf.flyer_mocas');
+})->name('flyer.pdf');
+
 
 // =================================================================
 // MOCAS — Assistant IA natif (public + authentifié + super admin)
@@ -94,6 +109,10 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         Route::post('/super-admin/schools/{school}/toggle', [SuperAdminController::class, 'toggleSchoolStatus'])->name('superadmin.schools.toggle');
         Route::post('/super-admin/schools/{school}/consent/toggle', [SuperAdminController::class, 'toggleSuperAdminConsent'])->name('superadmin.schools.consent.toggle');
         Route::post('/super-admin/schools/{school}/change-proviseur', [SuperAdminController::class, 'changeProviseur'])->name('superadmin.schools.change_proviseur');
+
+        // ── Gestion Licences & Droits d'accès ──────────────────────────────
+        Route::get('/super-admin/licenses', [\App\Http\Controllers\SuperAdmin\LicenseController::class, 'index'])->name('superadmin.licenses.index');
+        Route::post('/super-admin/licenses/{school}/action', [\App\Http\Controllers\SuperAdmin\LicenseController::class, 'action'])->name('superadmin.licenses.action');
 
         // These actions require the school's consent (manage dashboard & edit school info):
         Route::middleware(['consent'])->group(function () {

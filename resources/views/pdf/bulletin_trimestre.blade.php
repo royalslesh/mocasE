@@ -342,9 +342,53 @@
         color: #334155;
     }
 
+    /* ── FILIGRANE LOGO ── */
+    .page-container {
+        position: relative;
+    }
+    .watermark {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 0;
+        pointer-events: none;
+        opacity: 0.07;
+        width: 120mm;
+        height: 120mm;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .watermark img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+    .watermark-text {
+        font-size: 32pt;
+        font-weight: 900;
+        color: #0f172a;
+        text-align: center;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        line-height: 1.1;
+    }
+    /* Tout le contenu passe au-dessus du filigrane */
+    .official-header,
+    .identity-container,
+    .notes-table,
+    .eval-summary-table,
+    .bottom-layout,
+    .bareme-footer {
+        position: relative;
+        z-index: 1;
+    }
+
     @media print {
         .no-print { display: none !important; }
         body { margin: 0; padding: 0; background: white; }
+        .watermark { position: fixed; }
     }
     @media screen {
         body { background: #f1f5f9; padding: 20px 0; }
@@ -392,6 +436,26 @@
 </div>
 
 <div class="page-container">
+
+    {{-- ── FILIGRANE LOGO ÉTABLISSEMENT ── --}}
+    <div class="watermark">
+        @php
+            $wmLogoSrc = null;
+            if (!empty($schoolLogo)) {
+                $wmPath = storage_path('app/public/' . ltrim(preg_replace('#^storage/#', '', $schoolLogo), '/'));
+                if (file_exists($wmPath) && is_file($wmPath)) {
+                    $ext = strtolower(pathinfo($wmPath, PATHINFO_EXTENSION));
+                    $mime = in_array($ext, ['jpg','jpeg']) ? 'image/jpeg' : 'image/' . $ext;
+                    $wmLogoSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($wmPath));
+                }
+            }
+        @endphp
+        @if($wmLogoSrc)
+            <img src="{{ $wmLogoSrc }}" alt="filigrane" />
+        @else
+            <div class="watermark-text">{{ $schoolName }}</div>
+        @endif
+    </div>
 
     {{-- ── 1. EN-TÊTE OFFICIEL BILINGUE (LIGNES 1 À 7 DU MODÈLE EXCEL) ── --}}
     <div class="official-header">

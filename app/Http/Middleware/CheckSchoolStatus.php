@@ -50,13 +50,13 @@ class CheckSchoolStatus
             $annualFee = (float) ($school->annual_fee ?? 200000.00);
             $totalPaid = (float) ($school->total_paid ?? 0.00);
             $remaining = max(0, $annualFee - $totalPaid);
-            $quartFee = 50000.00;
+            $quartFee   = $annualFee * 0.25; // 25% de la licence = 1ère tranche minimale
 
             $isTranche1Ok = $totalPaid >= $quartFee;
-            $isSolded = $remaining <= 0;
+            $isSolded     = $remaining <= 0;
 
             $isLateTranche1 = $d1 && !$isTranche1Ok && $now->isAfter($d1);
-            $isLateTranche2 = $d2 && !$isSolded && $now->isAfter($d2);
+            $isLateTranche2 = $d2 && !$isSolded     && $now->isAfter($d2);
 
             $isFinancialBlocked = $school->is_locked_payment || $isLateTranche1 || $isLateTranche2;
 
@@ -65,25 +65,30 @@ class CheckSchoolStatus
                 $isFinancialBlocked = false;
             }
 
-            // Si l'école est en retard financier, on autorise EXCLUSIVEMENT la page de paiement
-            if ($isFinancialBlocked) {
+            // ── Rôles exemptés de la suspension financière ──────────────────
+            // Enseignants et Visiteurs continuent d'accéder même si l'école est en retard
+            $exemptRoles = ['enseignant', 'visiteur'];
+
+            if ($isFinancialBlocked && !in_array($user->role, $exemptRoles)) {
                 $currentRoute = $request->route() ? $request->route()->getName() : '';
-                $allowedPaymentRoutes = [
+                $allowedRoutes = [
                     'school.subscription.index',
                     'school.subscription.submit',
                     'logout',
                     'profile.edit',
                 ];
 
-                if (!in_array($currentRoute, $allowedPaymentRoutes)) {
-                    // Les enseignants et le personnel sont informés
-                    if ($user->role !== 'proviseur') {
-                        auth()->logout();
-                        return redirect()->route('login')->with('error', 'Accès suspendu : L\'échéance financière de votre établissement est arrivée à terme. Veuillez contacter votre Proviseur.');
+                if (!in_array($currentRoute, $allowedRoutes)) {
+                    if ($user->role === 'proviseur') {
+                        // Le Proviseur voit la page de règlement avec un message d'urgence
+                        return redirect()->route('school.subscription.index')
+                            ->with('error', '🔒 Accès suspendu — Régularisez la licence MOCAS via MTN MoMo au 679 543 584 pour rétablir tous les accès.');
                     }
 
-                    // Le Proviseur est redirigé directement sur la page de règlement MTN MoMo
-                    return redirect()->route('school.subscription.index')->with('error', 'Échéance dépassée : Veuillez régulariser la tranche due via MTN Mobile Money (679 543 584) pour débloquer l\'ensemble des accès.');
+                    // Censeur, Comptable, Adjoint → déconnexion avec message clair
+                    auth()->logout();
+                    return redirect()->route('login')
+                        ->with('error', '🔒 Accès suspendu : votre établissement n\'a pas réglé ses droits de licence MOCAS. Contactez votre Proviseur pour débloquer l\'accès.');
                 }
             }
         }
