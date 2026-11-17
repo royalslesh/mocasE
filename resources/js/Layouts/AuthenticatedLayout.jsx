@@ -40,6 +40,7 @@ export default function AuthenticatedLayout({ header, children }) {
                     structureItems.push({ name: 'Salles & Classes', href: route('classes.index'), icon: 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2' });
                     structureItems.push({ name: 'Niveaux (1-7)', href: route('levels.index'), icon: 'M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2z' });
                     structureItems.push({ name: 'Matières', href: route('subjects.index'), icon: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13' });
+                    structureItems.push({ name: 'Structure Bulletins', href: route('bulletin.structure.index'), icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' });
                     structureItems.push({ name: 'Exports & Listes', href: route('exports.index'), icon: 'M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z' });
                 }
             }

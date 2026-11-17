@@ -102,9 +102,18 @@ class ReportController extends Controller
             ->where('classe_id', $classeId)
             ->get();
 
-        // Matières de la classe
+        // Matières de la classe avec ordre personnalisé et groupe
         $classe = Classe::with(['professeurPrincipal', 'school', 'level'])->find($classeId);
-        $matieres = $classe ? $classe->matieres()->get() : collect();
+        $matieres = $classe ? $classe->matieres()
+            ->orderBy('matiere_classe.ordre', 'asc')
+            ->orderBy('matieres.nom', 'asc')
+            ->get() : collect();
+
+        // Groupes personnalisés configurés pour la classe par le Proviseur/Censeur
+        $customGroups = \App\Models\SubjectGroup::where('classe_id', $classeId)
+            ->orderBy('ordre', 'asc')
+            ->get()
+            ->keyBy('id');
 
         // Enseignants attribués par matière
         $teacherAssignments = TeacherAssignment::where('classe_id', $classeId)
@@ -112,15 +121,32 @@ class ReportController extends Controller
             ->get()
             ->keyBy('subject_id');
 
-        // Construction du tableau des notes avec coefficient et groupe
-        $notesFormatees = $matieres->map(function ($matiere) use ($notesEleve, $teacherAssignments) {
+        // Construction du tableau des notes avec coefficient et groupe dynamique
+        $notesFormatees = $matieres->map(function ($matiere) use ($notesEleve, $teacherAssignments, $customGroups) {
             $note = $notesEleve->firstWhere('matiere_id', $matiere->id);
             $coef = $matiere->pivot->coefficient ?? $matiere->coef ?? 1;
             $noteVal = $note ? floatval($note->note) : null;
             $noteCoef = $noteVal !== null ? round($noteVal * $coef, 2) : null;
 
-            $groupeId = $this->determineSubjectGroup($matiere);
-            $groupeNom = $groupeId === 1 ? 'Premier groupe' : 'Deuxième groupe';
+            // Déterminer le groupe : personnalisé si existant, sinon heuristique de repli
+            $pivotGroupId = $matiere->pivot->subject_group_id ?? null;
+            if ($customGroups->isNotEmpty() && $pivotGroupId && $customGroups->has($pivotGroupId)) {
+                $grpObj = $customGroups->get($pivotGroupId);
+                $groupeId = $grpObj->id;
+                $groupeNom = $grpObj->nom;
+                $groupeOrdre = $grpObj->ordre;
+            } elseif ($customGroups->isNotEmpty()) {
+                // Matière sans groupe dans une classe ayant des groupes configurés
+                $groupeId = 999;
+                $groupeNom = 'Autres matières';
+                $groupeOrdre = 999;
+            } else {
+                $gNum = $this->determineSubjectGroup($matiere);
+                $groupeId = $gNum;
+                $groupeNom = $gNum === 1 ? 'Premier groupe' : 'Deuxième groupe';
+                $groupeOrdre = $gNum;
+            }
+
             $teacher = $teacherAssignments->get($matiere->id)?->teacher;
 
             return [
@@ -134,6 +160,8 @@ class ReportController extends Controller
                 'critique'       => $noteVal !== null && $noteVal < 10,
                 'groupe_id'      => $groupeId,
                 'groupe'         => $groupeNom,
+                'groupe_ordre'   => $groupeOrdre,
+                'ordre'          => $matiere->pivot->ordre ?? 0,
                 'enseignant_nom' => $teacher ? $teacher->name : '—',
                 'categori'       => $matiere->categori ?? 'Général',
             ];
@@ -144,17 +172,21 @@ class ReportController extends Controller
         $totalNoteCoef = $notesFormatees->whereNotNull('note_coef')->sum('note_coef');
         $moyenneEleve = $totalCoef > 0 ? round($totalNoteCoef / $totalCoef, 2) : null;
 
-        // Groupes structurés avec sous-totaux
+        // Groupes structurés avec sous-totaux, ordonnés par l'ordre défini
         $groupes = [];
-        $notesParGroupe = $notesFormatees->groupBy('groupe_id')->sortKeys();
+        $notesParGroupe = $notesFormatees->groupBy('groupe_id')->sortBy(function ($mats) {
+            return $mats->first()['groupe_ordre'] ?? 999;
+        });
+
         foreach ($notesParGroupe as $gId => $mats) {
             $gCoef = $mats->whereNotNull('note')->sum('coef');
             $gPoints = $mats->whereNotNull('note_coef')->sum('note_coef');
             $gMoy = $gCoef > 0 ? round($gPoints / $gCoef, 2) : null;
+            $firstMat = $mats->first();
             $groupes[$gId] = [
                 'id'              => $gId,
-                'nom'             => $gId === 1 ? 'Premier groupe' : 'Deuxième groupe',
-                'matieres'        => $mats->values(),
+                'nom'             => $firstMat['groupe'] ?? 'Groupe',
+                'matieres'        => $mats->sortBy('ordre')->values(),
                 'total_coef'      => $gCoef,
                 'total_note_coef' => $gPoints,
                 'moyenne'         => $gMoy,
@@ -329,17 +361,21 @@ class ReportController extends Controller
         $totalNoteCoef = $notesCombinees->whereNotNull('note_coef')->sum('note_coef');
         $moyTri = $totalCoef > 0 ? round($totalNoteCoef / $totalCoef, 2) : null;
 
-        // Groupes trimestriels avec sous-totaux
+        // Groupes trimestriels avec sous-totaux, ordonnés par l'ordre défini
         $groupesTrim = [];
-        $notesTrimParGroupe = $notesCombinees->groupBy('groupe_id')->sortKeys();
+        $notesTrimParGroupe = $notesCombinees->groupBy('groupe_id')->sortBy(function ($mats) {
+            return $mats->first()['groupe_ordre'] ?? 999;
+        });
+
         foreach ($notesTrimParGroupe as $gId => $mats) {
             $gCoef = $mats->whereNotNull('note')->sum('coef');
             $gPoints = $mats->whereNotNull('note_coef')->sum('note_coef');
             $gMoy = $gCoef > 0 ? round($gPoints / $gCoef, 2) : null;
+            $firstMat = $mats->first();
             $groupesTrim[$gId] = [
                 'id'              => $gId,
-                'nom'             => $gId === 1 ? 'Premier groupe' : 'Deuxième groupe',
-                'matieres'        => $mats->values(),
+                'nom'             => $firstMat['groupe'] ?? 'Groupe',
+                'matieres'        => $mats->sortBy('ordre')->values(),
                 'total_coef'      => $gCoef,
                 'total_note_coef' => $gPoints,
                 'moyenne'         => $gMoy,

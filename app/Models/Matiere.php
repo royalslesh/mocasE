@@ -26,6 +26,8 @@ class Matiere extends Model
 
     public function classes()
     {
-        return $this->belongsToMany(Classe::class, 'matiere_classe')->withPivot('coefficient')->withTimestamps();
+        return $this->belongsToMany(Classe::class, 'matiere_classe')
+            ->withPivot('coefficient', 'subject_group_id', 'ordre')
+            ->withTimestamps();
     }
 }

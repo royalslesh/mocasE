@@ -53,7 +53,14 @@ class Classe extends Model
 
     public function matieres()
     {
-        return $this->belongsToMany(Matiere::class, 'matiere_classe')->withPivot('coefficient')->withTimestamps();
+        return $this->belongsToMany(Matiere::class, 'matiere_classe')
+            ->withPivot('coefficient', 'subject_group_id', 'ordre')
+            ->withTimestamps();
+    }
+
+    public function subjectGroups()
+    {
+        return $this->hasMany(SubjectGroup::class)->orderBy('ordre');
     }
 
     public function eleves()

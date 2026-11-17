@@ -187,6 +187,19 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
     // Prof Principal (Proviseur & Censeur)
     Route::middleware(['role:super_admin,proviseur,vice_principal,censeur'])->group(function () {
         Route::put('/classes/{classeId}/principal', [ReportController::class, 'setPrincipalTeacher'])->name('classes.principal');
+
+        // Structure & Groupes des Bulletins
+        Route::get('/bulletin-structure', [\App\Http\Controllers\BulletinStructureController::class, 'index'])->name('bulletin.structure.index');
+        Route::post('/bulletin-structure/groups', [\App\Http\Controllers\BulletinStructureController::class, 'storeGroup'])->name('bulletin.structure.group.store');
+        Route::put('/bulletin-structure/groups/{id}', [\App\Http\Controllers\BulletinStructureController::class, 'updateGroup'])->name('bulletin.structure.group.update');
+        Route::delete('/bulletin-structure/groups/{id}', [\App\Http\Controllers\BulletinStructureController::class, 'deleteGroup'])->name('bulletin.structure.group.delete');
+        Route::post('/bulletin-structure/groups/reorder', [\App\Http\Controllers\BulletinStructureController::class, 'reorderGroups'])->name('bulletin.structure.group.reorder');
+        Route::post('/bulletin-structure/subjects/update', [\App\Http\Controllers\BulletinStructureController::class, 'updateSubject'])->name('bulletin.structure.subject.update');
+        Route::post('/bulletin-structure/subjects/batch-update', [\App\Http\Controllers\BulletinStructureController::class, 'batchUpdateSubjects'])->name('bulletin.structure.subject.batch_update');
+        Route::post('/bulletin-structure/subjects/attach', [\App\Http\Controllers\BulletinStructureController::class, 'attachSubject'])->name('bulletin.structure.subject.attach');
+        Route::post('/bulletin-structure/subjects/detach', [\App\Http\Controllers\BulletinStructureController::class, 'detachSubject'])->name('bulletin.structure.subject.detach');
+        Route::post('/bulletin-structure/auto-init', [\App\Http\Controllers\BulletinStructureController::class, 'autoInitialize'])->name('bulletin.structure.auto_init');
+        Route::post('/bulletin-structure/duplicate', [\App\Http\Controllers\BulletinStructureController::class, 'duplicateStructure'])->name('bulletin.structure.duplicate');
     });
 
     // Staff Management & Deadlines (Proviseur specific)
