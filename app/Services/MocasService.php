@@ -33,68 +33,114 @@ class MocasService
     private float   $temperature     = 0.5;
     private MocasAgentService $agentService;
 
-    public function __construct(?MocasAgentService $agentService = null)
-    {
-        $this->openAiKey   = config('services.openai.api_key') ?: env('OPENAI_API_KEY');
-        $this->openAiModel = config('services.openai.model') ?: env('OPENAI_MODEL', 'gpt-4o-mini');
-        $this->geminiKey   = config('services.gemini.api_key') ?: env('GEMINI_API_KEY');
-        $this->agentService = $agentService ?? new MocasAgentService();
+        public function __construct(?MocasAgentService $agentService = null)
+    {
+        $settings = null;
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('mocas_settings')) {
+                $settings = \App\Models\MocasSetting::current();
+            }
+        } catch (\Throwable $e) {}
+
+        $this->openAiKey   = $settings?->openai_api_key ?: (config('services.openai.api_key') ?: env('OPENAI_API_KEY'));
+        $this->openAiModel = $settings?->openai_model ?: (config('services.openai.model') ?: env('OPENAI_MODEL', 'gpt-4o-mini'));
+        $this->geminiKey   = $settings?->gemini_api_key ?: (config('services.gemini.api_key') ?: env('GEMINI_API_KEY'));
+        $this->geminiModel = $settings?->gemini_model ?: 'gemini-2.0-flash';
+        $this->temperature = (float) ($settings?->temperature ?? 0.70);
+        $this->agentService = $agentService ?? new MocasAgentService();
     }
 
     /**
      * Point d'entrée principal : traite un message et retourne une réponse complète.
      */
-    public function chat(
-        string  $userMessage,
-        ?User   $user,
-        ?School $school,
-        string  $mocasMode,
-        array   $conversationHistory = []
-    ): array {
-        $msg = trim($userMessage);
-        if (empty($msg)) {
-            return $this->errorResponse("Votre message est vide.");
-        }
-
-        $systemPrompt = $this->buildSystemPrompt($user, $school, $mocasMode);
-
-        // ── 1. Traitement prioritaire par l'Agent MOCAS (Mots-clés, validations & machine à états) ──
-        if ($user) {
-            $effectiveSchool = $school ?? ($user->school_id ? School::find($user->school_id) : School::first());
-            if ($effectiveSchool) {
-                $agentResult = $this->agentService->process($msg, $user, $effectiveSchool, $conversationHistory);
-                // Si l'agent a pris en charge le message (ordre avec mot-clé, question de capacité,
-                // slot-filling, confirmation, ou rejet de mot-clé manquant), on retourne immédiatement son résultat.
-                return [
-                    'text'           => $agentResult['text'],
-                    'used_tool'      => $agentResult['used_tool'] ?? false,
-                    'tokens_used'    => 0,
-                    'actions'        => $agentResult['actions'] ?? [],
-                    'error'          => false,
-                    'provider'       => 'mocas_agent',
-                    'pending_action' => $agentResult['pending_action'] ?? null,
-                ];
-            }
-        }
-
-        // ── 2. Mode visiteur public (sans utilisateur/école) ────────────────
-        if (!empty($this->geminiKey)) {
-            $res = $this->callGemini($systemPrompt, $msg, $conversationHistory, []);
-            if ($res['success']) {
-                return $this->formatResult($res, 'gemini');
-            }
-        }
-
-        // ── 3. Moteur local de secours ──────────────────────────────────────
-        $fallback = $this->intelligentFallback($msg, $user, $school, $mocasMode);
-        return [
-            'text'        => $fallback,
-            'used_tool'   => false,
-            'tokens_used' => 0,
-            'actions'     => [],
-            'error'       => false,
-            'provider'    => 'native_kb',
-        ];
+        public function chat(
+        string  $userMessage,
+        ?User   $user,
+        ?School $school,
+        string  $mocasMode,
+        array   $conversationHistory = []
+    ): array {
+        $msg = trim($userMessage);
+        if (empty($msg)) {
+            return $this->errorResponse("Votre message est vide.");
+        }
+
+        $effectiveSchool = $school ?? ($user?->school_id ? School::find($user->school_id) : School::first());
+        $systemPrompt    = $this->buildSystemPrompt($user, $effectiveSchool, $mocasMode);
+
+        // ── 1. Vérifier si c'est un ordre administratif strict (mot-clé obligatoire ou confirmation en attente)
+        $isStrictCommand = false;
+        $leading = MocasCommandRegistry::parseLeadingKeyword($msg);
+        if ($leading !== null) {
+            $isStrictCommand = true;
+        }
+
+        if ($user) {
+            $stateService = app(MocasConversationStateService::class);
+            $st = $stateService->getState($user);
+            if (in_array($st['status'] ?? '', [
+                MocasConversationStateService::STATE_AWAITING_CONFIRMATION,
+                MocasConversationStateService::STATE_COLLECTING_INFORMATION,
+            ])) {
+                $isStrictCommand = true;
+            }
+        }
+
+        // Si ordre administratif strict => MocasAgentService obligatoire
+        if ($isStrictCommand && $user && $effectiveSchool) {
+            $agentResult = $this->agentService->process($msg, $user, $effectiveSchool, $conversationHistory);
+            return [
+                'text'           => $agentResult['text'],
+                'used_tool'      => $agentResult['used_tool'] ?? false,
+                'tokens_used'    => 0,
+                'actions'        => $agentResult['actions'] ?? [],
+                'error'          => false,
+                'provider'       => 'mocas_agent',
+                'pending_action' => $agentResult['pending_action'] ?? null,
+            ];
+        }
+
+        // ── 2. Pour toute question naturelle ou conversation : interroger le LLM avec le Super Contexte si dispo
+        $contextData = $this->fetchContextData($msg, $user, $effectiveSchool);
+
+        if (!empty($this->geminiKey)) {
+            $res = $this->callGemini($systemPrompt, $msg, $conversationHistory, $contextData);
+            if ($res['success']) {
+                return $this->formatResult($res, 'gemini');
+            }
+        }
+
+        if (!empty($this->openAiKey)) {
+            $res = $this->callOpenAi($systemPrompt, $msg, $conversationHistory, $contextData);
+            if ($res['success']) {
+                return $this->formatResult($res, 'openai');
+            }
+        }
+
+        // ── 3. Si aucun LLM externe configuré : moteur local enrichi avec la vérité terrain de l'école
+        if ($user && $effectiveSchool) {
+            $agentResult = $this->agentService->process($msg, $user, $effectiveSchool, $conversationHistory);
+            return [
+                'text'           => $agentResult['text'],
+                'used_tool'      => $agentResult['used_tool'] ?? false,
+                'tokens_used'    => 0,
+                'actions'        => $agentResult['actions'] ?? [],
+                'error'          => false,
+                'provider'       => 'mocas_local_grounded',
+                'pending_action' => $agentResult['pending_action'] ?? null,
+            ];
+        }
+
+        // ── 4. Mode visiteur public fallback
+        $fallback = $this->intelligentFallback($msg, $user, $effectiveSchool, $mocasMode);
+        return [
+            'text'        => $fallback,
+            'used_tool'   => false,
+            'tokens_used' => 0,
+            'actions'     => [],
+            'error'       => false,
+            'provider'    => 'native_kb',
+        ];
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -531,57 +577,96 @@ class MocasService
     // PROMPT SYSTÈME
     // ─────────────────────────────────────────────────────────────────────────
 
-    private function buildSystemPrompt(?User $user, ?School $school, string $mode): string
-    {
-        $schoolName = $school?->name ?? 'Établissement scolaire';
-        $userName   = $user?->name  ?? 'Visiteur';
-        $userRole   = $user?->role  ?? 'visiteur';
-
-        $roleDesc = match($userRole) {
-            'super_admin' => 'Super Administrateur (accès total)',
-            'proviseur'   => 'Proviseur / Chef d\'Établissement',
-            'censeur'     => 'Censeur des Études',
-            'enseignant'  => 'Enseignant',
-            'surveillant' => 'Surveillant Général',
-            default       => 'Visiteur / Parent',
-        };
-
-        $ctx = $school
-            ? "Établissement : {$schoolName} | Année : " . ($school->academic_year ?? date('Y').'-'.(date('Y')+1)) . " | Ville : " . ($school->city ?? 'Cameroun')
-            : "Mode public / visiteur";
-
-        return <<<PROMPT
-Tu es MOCAS, l'assistante IA intégrée à la plateforme mocasE de gestion scolaire.
-
-## Ton identité
-- Créée par **Rayan Ngoula**, ingénieur logiciel et architecte système camerounais.
-- Tu es directement connectée à la base de données de l'établissement et tu peux exécuter des actions réelles.
-
-## Utilisateur actuel
-- Nom : {$userName}
-- Rôle : {$roleDesc}
-- Contexte : {$ctx}
-
-## Règles de comportement
-- Réponds directement, sans introduction répétitive ni formules creuses.
-- Si tu utilises un outil et qu'il retourne un résultat, présente-le clairement et naturellement.
-- Si un outil signale un manque de droits ou d'information, explique-le simplement et propose une alternative.
-- Si tu as besoin d'une information manquante pour exécuter une action, pose UNE seule question précise.
-- Tu peux répondre à toute question générale, pédagogique, scientifique ou administrative.
-- Ne révèle jamais de données d'un autre établissement, ni de clés API ou mots de passe.
-
-## Capacités d'action
-Tu peux directement (via les outils disponibles) :
-- Enregistrer, modifier et consulter les notes des élèves
-- Inscrire de nouveaux élèves et modifier leurs dossiers
-- Créer des classes et affecter des enseignants
-- Enregistrer des sanctions disciplinaires
-- Verrouiller / déverrouiller la saisie des notes
-- Rechercher des élèves et consulter le personnel
-- Générer des PV de délibération
-
-Les droits sont vérifiés automatiquement selon ton rôle. Si une action est refusée, je te l'indiquerai.
-PROMPT;
+        private function buildSystemPrompt(?User $user, ?School $school, string $mode): string
+    {
+        $schoolName = $school?->name ?? 'Établissement scolaire';
+        $userName   = $user?->name  ?? 'Visiteur';
+        $userRole   = $user?->role  ?? 'visiteur';
+
+        $roleDesc = match($userRole) {
+            'super_admin' => 'Super Administrateur (accès total plateforme)',
+            'proviseur'   => 'Proviseur / Chef d\'Établissement',
+            'censeur'     => 'Censeur des Études',
+            'enseignant'  => 'Enseignant',
+            'surveillant' => 'Surveillant Général',
+            default       => 'Visiteur / Parent / Élève',
+        };
+
+        // Extraction des classes réelles de l'établissement
+        $classesDetail = 'Aucune classe enregistrée.';
+        $matieresDetail = 'Programme officiel APC.';
+        $trainingRulesText = '';
+
+        if ($school) {
+            $classes = Classe::where('school_id', $school->id)->withCount('eleves')->orderBy('nom')->get();
+            if ($classes->isNotEmpty()) {
+                $classesDetail = $classes->map(fn($c) => "{$c->nom} ({$c->eleves_count} élèves)")->implode(', ');
+            }
+
+            $matieres = Matiere::where('school_id', $school->id)->orderBy('nom')->get();
+            if ($matieres->isNotEmpty()) {
+                $matieresDetail = $matieres->map(fn($m) => "{$m->nom} (coef {$m->coef})")->implode(', ');
+            }
+
+            try {
+                if (\Illuminate\Support\Facades\Schema::hasTable('mocas_knowledge_base')) {
+                    $knowledges = \App\Models\MocasKnowledge::where('is_active', true)
+                        ->where(function($q) use ($school) {
+                            $q->whereNull('school_id')->orWhere('school_id', $school->id);
+                        })
+                        ->orderByDesc('priority')
+                        ->take(20)
+                        ->get();
+
+                    if ($knowledges->isNotEmpty()) {
+                        $trainingRulesText .= "\n\n### Savoirs & Règles d'Entraînement Personnalisés (Super Admin) :\n";
+                        foreach ($knowledges as $k) {
+                            if ($k->type === 'qa_example') {
+                                $trainingRulesText .= "• EXEMPLE CALIBRÉ : Si l'utilisateur demande « {$k->trigger_question} », réponds idéalement : « {$k->content} »\n";
+                            } else {
+                                $trainingRulesText .= "• RÈGLE [{$k->category}] {$k->title} : {$k->content}\n";
+                            }
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {}
+        }
+
+        $humanizationTone = "Tu es MOCAS, une IA scolaire extrêmement intelligente, vivante, humaine, empathique et chaleureuse. Tu t'exprimes avec fluidité, politesse et clarté. Tu ne récites jamais de phrases toutes faites ou robotiques. Tu prépares également le suivi scolaire approfondi pour les élèves du secondaire et du primaire.";
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('mocas_settings')) {
+                $st = \App\Models\MocasSetting::current();
+                if (!empty($st->humanization_tone)) {
+                    $humanizationTone = $st->humanization_tone;
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        return <<<PROMPT
+Tu es MOCAS, l'assistante et conseillère IA intégrée à la plateforme mocasE.
+
+## TON IDENTITÉ ET ESPRIT
+- Créée et conçue par **Rayan Ngoula**, ingénieur logiciel et architecte système camerounais.
+- {$humanizationTone}
+
+## INTERLOCUTEUR ACTUEL
+- Nom : {$userName}
+- Rôle : {$roleDesc}
+- Établissement actif : {$schoolName}
+- Ville / Région : " . ($school?->ville ?? 'Cameroun') . " " . ($school?->region ?? '') . "
+- Année scolaire : " . ($school?->annee_scolaire ?? '2024-2025') . "
+
+## 🏛️ VÉRITÉ TERRAIN DE L'ÉTABLISSEMENT ({$schoolName})
+- **CLASSES QUI EXISTENT RÉELLEMENT** : {$classesDetail}
+  ⚠️ **CONSIGNE FONDAMENTALE** : Seules les classes ci-dessus existent dans l'établissement !
+  Si l'interlocuteur demande des informations sur une classe qui N'EST PAS dans cette liste (comme par exemple la « 6ème 3 » si elle n'y figure pas), NE DÉBITE PAS de phrases génériques ou robotiques. Réponds avec fluidité et humanité en expliquant que la classe demandée n'existe pas dans l'établissement, mentionne les classes du même niveau qui existent réellement, et propose ton aide pour la créer ou consulter une autre classe !
+- **MATIÈRES ENSEIGNÉES** : {$matieresDetail}{$trainingRulesText}
+
+## RÈGLES DE CONVERSATION
+- Sois naturelle, concise, précise et encourageante.
+- Si on te demande « Quel est le nom de l'établissement ? », réponds directement avec le nom exact de l'école ({$schoolName}).
+- Si une question porte sur la pédagogie, les programmes ou le suivi scolaire d'un élève, sois perspicace et donne des conseils avisés.
+PROMPT;
     }
 
     // ─────────────────────────────────────────────────────────────────────────

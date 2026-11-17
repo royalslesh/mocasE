@@ -2450,7 +2450,125 @@ class MocasAgentService
             ];
         }
 
-        // ── 12. Effectif / Statistiques ────────────────────────────────────────
+        // ── 0A. Q&A et Directives d'entraînement personnalisées du Super Admin ────────
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('mocas_knowledge_base')) {
+                $customQAs = \App\Models\MocasKnowledge::where('is_active', true)
+                    ->where(function($q) use ($school) {
+                        $q->whereNull('school_id')->orWhere('school_id', $school->id);
+                    })
+                    ->where('type', 'qa_example')
+                    ->whereNotNull('trigger_question')
+                    ->orderByDesc('priority')
+                    ->get();
+
+                foreach ($customQAs as $qa) {
+                    $tNorm = MocasCommandRegistry::normalizeString($qa->trigger_question);
+                    if (!empty($tNorm) && (str_contains($norm, $tNorm) || str_contains($tNorm, $norm) || (strlen($norm) > 10 && similar_text($norm, $tNorm) > 75))) {
+                        return [
+                            'text'      => $qa->content,
+                            'used_tool' => true,
+                            'actions'   => [],
+                        ];
+                    }
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // ── 0B. Nom de l'établissement / Où sommes-nous ? ───────────────────────
+        if (preg_match('/\b(nom\s+(?:de\s+l[\'\s]?|du\s+)?(?:etablissement|ecole|college|lycee)|quel\s+est\s+(?:le\s+nom|notre\s+etablissement|notre\s+ecole)|comment\s+s[\'\s]?appelle\s+(?:l[\'\s]?etablissement|l[\'\s]?ecole|notre\s+ecole)|c[\'\s]?est\s+quelle\s+ecole|ou\s+sommes[\s\-]nous|on\s+est\s+ou)\b/ui', $norm)) {
+            $classesCount  = Classe::where('school_id', $school->id)->count();
+            $studentsCount = Eleve::where('school_id', $school->id)->count();
+            $villeText     = $school->ville ? " situé à **{$school->ville}**" : "";
+            $deviseText    = $school->devise ? "\n📖 *Devise : « {$school->devise} »*" : "";
+
+            return [
+                'text'      => "Nous sommes actuellement connectés à l'établissement **{$school->name}**{$villeText}.{$deviseText}\n\n"
+                    . "• 📅 Année scolaire en cours : **" . ($school->annee_scolaire ?? '2024-2025') . "**\n"
+                    . "• 👥 Effectif : **{$studentsCount} élève(s)** réparti(s) dans **{$classesCount} classe(s)**.\n\n"
+                    . "Que souhaitez-vous consulter ou accomplir pour {$school->name} ?",
+                'used_tool' => true,
+                'actions'   => [
+                    ['label' => 'Tableau de bord', 'href' => '/dashboard'],
+                    ['label' => 'Classes', 'href' => '/classes'],
+                    ['label' => 'Élèves', 'href' => '/students'],
+                ],
+            ];
+        }
+
+        // ── 12. Effectif ciblé par classe OU Statistiques globales ───────────────
+        // Détection d'une question sur une classe spécifique (ex: "en 6ème 3", "classe de 6ème 3", "effectif de 3ème A")
+        if (preg_match('/\b(?:dans|en|de\s+la|pour\s+la|classe\s+de)\s+([0-9]{1,2}(?:ere|eme|e|er)?\s*[a-z0-9\s\-]+|terminale\s*[a-z0-9]+|premiere\s*[a-z0-9]+|seconde\s*[a-z0-9]+|tle\s*[a-z0-9]+|cm2|cm1|ce2|ce1|cp|sil)\b/ui', $message, $mClasse) ||
+            preg_match('/\b([0-9]{1,2}(?:ere|eme|e|er)\s*[0-9a-z]+)\b/ui', $message, $mClasse)) {
+
+            $nomCandidat = trim($mClasse[1]);
+            // Nettoyer d'éventuels mots parasites à la fin
+            $nomCandidat = preg_replace('/\s+(?:svp|merci|stp|donne|donnez|montre|affiche).*$/i', '', $nomCandidat);
+
+            // 1. Chercher si cette classe existe dans l'établissement
+            $classeTrouvee = Classe::where('school_id', $school->id)
+                ->where(function($q) use ($nomCandidat) {
+                    $compact = str_replace(' ', '', $nomCandidat);
+                    $q->where('nom', 'LIKE', $nomCandidat)
+                      ->orWhere('nom', 'LIKE', "%{$nomCandidat}%")
+                      ->orWhereRaw("REPLACE(nom, ' ', '') LIKE ?", ["%{$compact}%"]);
+                })
+                ->first();
+
+            if ($classeTrouvee) {
+                $effTotal = $classeTrouvee->eleves()->count();
+                $garcons  = $classeTrouvee->eleves()->where('sexe', 'M')->count();
+                $filles   = $effTotal - $garcons;
+                $profP    = $classeTrouvee->professeurPrincipal ? $classeTrouvee->professeurPrincipal->name : 'Non assigné';
+
+                return [
+                    'text'      => "🏫 **Classe de {$classeTrouvee->nom}** ({$school->name}) :\n\n"
+                        . "• 👥 **Effectif total** : **{$effTotal}** élève(s)\n"
+                        . "• 👦 Garçons : **{$garcons}** | 👧 Filles : **{$filles}**\n"
+                        . "• 👨‍🏫 Professeur Principal : **{$profP}**\n\n"
+                        . "Souhaitez-vous consulter le registre des élèves ou saisir les notes de cette classe ?",
+                    'used_tool' => true,
+                    'actions'   => [
+                        ['label' => "Voir les élèves ({$classeTrouvee->nom})", 'href' => "/students?classe_id={$classeTrouvee->id}"],
+                        ['label' => "Saisie des notes", 'href' => "/grades/create?classe_id={$classeTrouvee->id}"],
+                    ],
+                ];
+            } else {
+                // LA CLASSE N'EXISTE PAS DANS L'ÉTABLISSEMENT :
+                // On recherche intelligemment les classes existantes du même niveau
+                preg_match('/([0-9]{1,2}|terminale|premiere|seconde|tle|cm2|cm1|ce2|ce1|cp|sil)/ui', $nomCandidat, $mNiv);
+                $niveauPrefix = $mNiv[1] ?? '';
+
+                $classesDuNiveau = Classe::where('school_id', $school->id)
+                    ->when($niveauPrefix, fn($q) => $q->where('nom', 'LIKE', "%{$niveauPrefix}%"))
+                    ->withCount('eleves')
+                    ->orderBy('nom')
+                    ->get();
+
+                if ($classesDuNiveau->isNotEmpty()) {
+                    $listeNoms = $classesDuNiveau->map(fn($c) => "**{$c->nom}** ({$c->eleves_count} él.)")->implode(', ');
+                    $texte = "Dans notre établissement (**{$school->name}**), la classe de **{$nomCandidat}** n'existe pas.\n\n"
+                        . "📌 Les classes de ce niveau actuellement configurées sont : {$listeNoms}.\n\n"
+                        . "Souhaitez-vous des détails sur l'une de ces classes, ou souhaitez-vous que nous créions la classe de **{$nomCandidat}** ?";
+                } else {
+                    $toutesClasses = Classe::where('school_id', $school->id)->take(8)->pluck('nom')->implode(', ');
+                    $texte = "Dans notre établissement (**{$school->name}**), la classe de **{$nomCandidat}** n'existe pas.\n\n"
+                        . ($toutesClasses ? "À titre d'exemple, voici quelques classes actives : **{$toutesClasses}**.\n\n" : "")
+                        . "Souhaitez-vous que je vous aide à créer la classe de **{$nomCandidat}** dès maintenant ?";
+                }
+
+                return [
+                    'text'      => $texte,
+                    'used_tool' => true,
+                    'actions'   => [
+                        ['label' => 'Créer cette classe', 'href' => '/classes'],
+                        ['label' => 'Toutes les classes', 'href' => '/classes'],
+                    ],
+                ];
+            }
+        }
+
+        // Statistiques globales de l'établissement si aucun nom de classe n'était précisé
         if (preg_match('/\b(effectif|combien\s+d.?eleve|nombre\s+d.?eleve|stat(istique)?s?)\b/u', $norm)) {
             $nbEleves   = Eleve::whereHas('classe', fn($q) => $q->where('school_id', $school->id))->count();
             $nbClasses  = Classe::where('school_id', $school->id)->count();

@@ -298,7 +298,16 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
 
     // Annales Super Admin — toutes épreuves de tous les établissements
     Route::middleware(['role:super_admin'])->group(function () {
-        Route::get('/super-admin/annales', [\App\Http\Controllers\EpreuveController::class, 'annalesAdmin'])->name('epreuves.annales.admin');
+                Route::get('/super-admin/annales', [\App\Http\Controllers\EpreuveController::class, 'annalesAdmin'])->name('epreuves.annales.admin');
+
+        // Studio d'Entraînement & Cerveau MOCAS
+        Route::get('/super-admin/mocas/brain', [\App\Http\Controllers\MocasTrainingController::class, 'index'])->name('superadmin.mocas.brain');
+        Route::post('/super-admin/mocas/settings', [\App\Http\Controllers\MocasTrainingController::class, 'updateSettings'])->name('superadmin.mocas.settings.update');
+        Route::post('/super-admin/mocas/knowledge', [\App\Http\Controllers\MocasTrainingController::class, 'storeKnowledge'])->name('superadmin.mocas.knowledge.store');
+        Route::put('/super-admin/mocas/knowledge/{id}', [\App\Http\Controllers\MocasTrainingController::class, 'updateKnowledge'])->name('superadmin.mocas.knowledge.update');
+        Route::delete('/super-admin/mocas/knowledge/{id}', [\App\Http\Controllers\MocasTrainingController::class, 'deleteKnowledge'])->name('superadmin.mocas.knowledge.destroy');
+        Route::post('/super-admin/mocas/test-chat', [\App\Http\Controllers\MocasTrainingController::class, 'testChat'])->name('superadmin.mocas.test_chat');
+        Route::post('/super-admin/mocas/learn-correction', [\App\Http\Controllers\MocasTrainingController::class, 'learnCorrection'])->name('superadmin.mocas.learn_correction');
     });
 
     // Journal d'Audit & Non-Répudiation (Tous les profils habilités SAUF Enseignants)
