@@ -209,7 +209,7 @@ export default function Index({ auth, classes, levels, filieres, teachers = [] }
                                 <label className="block text-[10px] font-black text-gray-400 dark:opacity-50 uppercase tracking-widest mb-3 px-1">
                                     1. Sub-système / Section
                                 </label>
-                                <div className="grid grid-cols-3 gap-2">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                     <button
                                         type="button"
                                         onClick={() => handleSectionChange('francophone')}

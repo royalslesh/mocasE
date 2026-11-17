@@ -297,7 +297,7 @@ export default function Show({ auth, student, seq_data, trim_data, current_seq, 
                 </div>
 
                 {/* ── Identité Élève ──────────────────────────────────────── */}
-                <div className="grid grid-cols-2 gap-0 rounded-xl overflow-hidden border-2" style={{ borderColor: theme.main }}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 rounded-xl overflow-hidden border-2" style={{ borderColor: theme.main }}>
                     <div className="p-4 space-y-2 border-r" style={{ borderColor: theme.main }}>
                         <div><span className="text-xs font-bold uppercase tracking-wide text-gray-400">Nom & Prénom</span>
                             <p className="font-extrabold text-gray-900 dark:text-white mt-0.5">{student.nom?.toUpperCase()} {student.prenom}</p></div>
@@ -320,7 +320,7 @@ export default function Show({ auth, student, seq_data, trim_data, current_seq, 
                 </div>
 
                 {/* ── Stats rapides de classe ──────────────────────────────── */}
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                     <StatCard label="Moyenne" value={data.moyenne_eleve !== null && data.moyenne_eleve !== undefined ? `${parseFloat(data.moyenne_eleve).toFixed(2)}/20` : '—'} sub="de l'élève" color={data.moyenne_eleve >= 10 ? '#059669' : '#dc2626'} />
                     <StatCard label="Rang" value={data.rang ?? '—'} sub={`/ ${data.effectif_total ?? '—'} élèves`} color={theme.main} />
                     <StatCard label="1er de classe" value={data.moyenne_premier !== null && data.moyenne_premier !== undefined ? parseFloat(data.moyenne_premier).toFixed(2) : '—'} sub="/20" color={theme.main} />

@@ -12,6 +12,7 @@ use App\Models\Eleve;
 use App\Models\Bulletin;
 use App\Models\Classe;
 use App\Models\Matiere;
+use App\Models\Epreuve;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Foundation\Application;
@@ -199,5 +200,93 @@ class VisitorController extends Controller
         }
 
         return view($viewName, $viewData);
+    }
+
+    /**
+     * Annales publiques par matricule élève
+     * Le visiteur accède aux épreuves validées de la classe de l'élève
+     */
+    public function showAnnales(string $matricule, Request $request)
+    {
+        $eleve = Eleve::where('MATRICULE', strtoupper(trim($matricule)))
+            ->with('classe')
+            ->first();
+
+        if (!$eleve) {
+            return Inertia::render('Visitor/Annales', [
+                'eleve'     => null,
+                'epreuves'  => [],
+                'classe'    => null,
+                'school'    => null,
+                'error'     => 'Aucun élève trouvé avec le matricule « ' . strtoupper($matricule) . ' ».',
+                'searched'  => strtoupper($matricule),
+            ]);
+        }
+
+        $school = School::find($eleve->school_id);
+        $classe = $eleve->classe;
+
+        // Récupérer toutes les épreuves VALIDÉES de la classe de l'élève
+        $epreuves = Epreuve::with(['matiere:id,nom,coef', 'teacher:id,name'])
+            ->where('school_id', $eleve->school_id)
+            ->where('classe_id', $eleve->classe_id)
+            ->where('statut', 'valide')
+            ->orderBy('sequence')
+            ->orderBy('matiere_id')
+            ->get(['id', 'matiere_id', 'teacher_id', 'titre', 'sequence', 'trimestre', 'duree', 'coefficient', 'total_points', 'created_at']);
+
+        // Regrouper par matière
+        $parMatiere = $epreuves->groupBy('matiere_id')->map(function ($items) {
+            $matiere = $items->first()->matiere;
+            return [
+                'matiere'  => $matiere,
+                'epreuves' => $items->values(),
+            ];
+        })->values();
+
+        return Inertia::render('Visitor/Annales', [
+            'eleve'      => $eleve->only(['id', 'nom', 'prenom', 'MATRICULE', 'classe_id', 'school_id']),
+            'epreuves'   => $parMatiere,
+            'classe'     => $classe ? $classe->only(['id', 'nom', 'niveau']) : null,
+            'school'     => $school ? $school->only(['id', 'name', 'logo', 'ville', 'region']) : null,
+            'error'      => null,
+            'searched'   => strtoupper($matricule),
+        ]);
+    }
+
+    /**
+     * Téléchargement public du PDF sujet d'une épreuve annale (sans corrigé)
+     */
+    public function downloadAnnalePdf(int $epreuveId, string $matricule)
+    {
+        $eleve = Eleve::where('MATRICULE', strtoupper(trim($matricule)))->first();
+        if (!$eleve) abort(404, 'Matricule introuvable.');
+
+        $epreuve = Epreuve::with(['classe', 'matiere', 'teacher', 'parties.elements.questions'])
+            ->where('school_id', $eleve->school_id)
+            ->where('classe_id', $eleve->classe_id)
+            ->where('statut', 'valide')
+            ->findOrFail($epreuveId);
+
+        $school = School::find($eleve->school_id);
+
+        $viewData = [
+            'epreuve'   => $epreuve,
+            'school'    => $school,
+            'isCorrige' => false, // JAMAIS le corrigé aux visiteurs
+        ];
+
+        if (app()->bound('dompdf.wrapper')) {
+            $pdf = app('dompdf.wrapper');
+            $pdf->loadView('pdf.epreuve', $viewData);
+            $pdf->setPaper('A4', 'portrait');
+            $filename = 'EPREUVE_'
+                . str_replace([' ', "'"], '_', strtolower($epreuve->matiere->nom ?? 'matiere'))
+                . '_' . str_replace([' ', "'"], '_', strtolower($epreuve->classe->nom ?? 'classe'))
+                . '_seq' . $epreuve->sequence . '.pdf';
+            return $pdf->download($filename);
+        }
+
+        return view('pdf.epreuve', $viewData);
     }
 }

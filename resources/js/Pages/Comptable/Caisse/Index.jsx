@@ -50,7 +50,7 @@ function StudentCard({ eleve, onSelect }) {
                 </span>
             </div>
             {eleve.total_exigible > 0 && (
-                <div className="mt-3 grid grid-cols-3 gap-2 text-xs pt-2 border-t border-gray-100 dark:border-gray-700">
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-2 border-t border-gray-100 dark:border-gray-700">
                     <div>
                         <div className="text-gray-400">Total Exigible</div>
                         <div className="font-bold text-gray-800 dark:text-gray-200">{formatFCFA(eleve.total_exigible)}</div>

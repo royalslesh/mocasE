@@ -26,6 +26,9 @@ Route::post('/schools/{school}/admission', [VisitorController::class, 'submitAdm
 Route::get('/bulletin/{matricule}', [VisitorController::class, 'showBulletin'])->name('visitor.bulletin');
 // Téléchargement PDF public du bulletin (parents, sans authentification)
 Route::get('/bulletin/{matricule}/pdf', [VisitorController::class, 'downloadBulletinPdf'])->name('visitor.bulletin.pdf');
+// Annales publiques par matricule élève (visiteurs — sujet seulement, jamais corrigé)
+Route::get('/annales/{matricule}', [VisitorController::class, 'showAnnales'])->name('visitor.annales');
+Route::get('/annales/{matricule}/epreuve/{epreuve_id}/pdf', [VisitorController::class, 'downloadAnnalePdf'])->name('visitor.annales.pdf');
 
 // Flyer officiel de presentation MOCAS (Apercu HTML et Telechargement PDF)
 Route::get('/flyer', function () {
@@ -168,6 +171,19 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         Route::post('/grades', [GradeController::class, 'store'])->name('grades.store');
         Route::post('/grades/single', [GradeController::class, 'storeSingle'])->name('grades.single');
         Route::post('/extensions/request', [\App\Http\Controllers\DeadlineController::class, 'requestExtension'])->name('extensions.request');
+
+        // Module de Conception des Épreuves & Examens (Enseignants & Direction)
+        Route::get('/epreuves', [\App\Http\Controllers\EpreuveController::class, 'index'])->name('epreuves.index');
+        Route::get('/epreuves/create', [\App\Http\Controllers\EpreuveController::class, 'create'])->name('epreuves.create');
+        Route::post('/epreuves', [\App\Http\Controllers\EpreuveController::class, 'store'])->name('epreuves.store');
+        Route::get('/epreuves/{id}/edit', [\App\Http\Controllers\EpreuveController::class, 'edit'])->name('epreuves.edit');
+        Route::post('/epreuves/{id}/save-structure', [\App\Http\Controllers\EpreuveController::class, 'saveStructure'])->name('epreuves.save_structure');
+        Route::post('/epreuves/{id}/submit', [\App\Http\Controllers\EpreuveController::class, 'submit'])->name('epreuves.submit');
+        Route::post('/epreuves/{id}/review', [\App\Http\Controllers\EpreuveController::class, 'review'])->name('epreuves.review');
+        Route::delete('/epreuves/{id}', [\App\Http\Controllers\EpreuveController::class, 'destroy'])->name('epreuves.destroy');
+        Route::get('/epreuves/{id}/pdf/{mode?}', [\App\Http\Controllers\EpreuveController::class, 'downloadPdf'])->name('epreuves.pdf');
+        // Annales (toutes épreuves validées) — personnel authentifié
+        Route::get('/annales', [\App\Http\Controllers\EpreuveController::class, 'annales'])->name('epreuves.annales');
     });
 
     // Student & Report Routes
@@ -278,6 +294,11 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         // État Financier & Recouvrement
         Route::get('/finances/etat-financier', [\App\Http\Controllers\StudentPaymentController::class, 'etatFinancier'])->name('finances.etat_financier');
         Route::get('/finances/etat-financier/print', [\App\Http\Controllers\StudentPaymentController::class, 'printEtatFinancier'])->name('finances.etat_financier.print');
+    });
+
+    // Annales Super Admin — toutes épreuves de tous les établissements
+    Route::middleware(['role:super_admin'])->group(function () {
+        Route::get('/super-admin/annales', [\App\Http\Controllers\EpreuveController::class, 'annalesAdmin'])->name('epreuves.annales.admin');
     });
 
     // Journal d'Audit & Non-Répudiation (Tous les profils habilités SAUF Enseignants)

@@ -483,7 +483,7 @@ export default function Index({ auth, students, classes = [] }) {
 
                             <div>
                                 <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Filtre du Statut</label>
-                                <div className="grid grid-cols-3 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     {[
                                         { id: 'tous', label: 'Tous' },
                                         { id: 'nouveaux', label: 'Nouveaux' },
