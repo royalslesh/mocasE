@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 
 export default function Index({ auth, epreuves, classes, matieres, filters, isTeacher }) {
+    const [deletingId, setDeletingId] = useState(null);
+
     const handleFilterChange = (key, value) => {
         router.get(route('epreuves.index'), {
             ...filters,
@@ -10,24 +12,32 @@ export default function Index({ auth, epreuves, classes, matieres, filters, isTe
         }, { preserveState: true });
     };
 
+    const handleDelete = (epreuve) => {
+        if (!confirm(`Supprimer définitivement l'épreuve "${epreuve.titre}" ? Cette action est irréversible.`)) return;
+        setDeletingId(epreuve.id);
+        router.delete(route('epreuves.destroy', epreuve.id), {
+            onFinish: () => setDeletingId(null),
+        });
+    };
+
     const getStatutBadge = (statut) => {
         switch (statut) {
             case 'valide':
                 return (
                     <span className="px-2.5 py-1 text-[11px] font-black rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                        ✔ Validée (Prête à imprimer)
+                        Validée
                     </span>
                 );
             case 'en_attente':
                 return (
                     <span className="px-2.5 py-1 text-[11px] font-black rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                        ⏳ En attente de validation
+                        En attente
                     </span>
                 );
             default:
                 return (
                     <span className="px-2.5 py-1 text-[11px] font-black rounded-full bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-gray-300">
-                        📝 Brouillon
+                        Brouillon
                     </span>
                 );
         }
@@ -178,7 +188,7 @@ export default function Index({ auth, epreuves, classes, matieres, filters, isTe
                                             {/* Durée & Coef */}
                                             <td className="py-4 px-5">
                                                 <div className="font-bold text-gray-800 dark:text-gray-200">
-                                                    ⏱ {epreuve.duree}
+                                                    {epreuve.duree}
                                                 </div>
                                                 <div className="text-gray-400 text-[11px]">
                                                     Coef : {epreuve.coefficient}
@@ -194,11 +204,11 @@ export default function Index({ auth, epreuves, classes, matieres, filters, isTe
                                             <td className="py-4 px-5 text-center">
                                                 {epreuve.corrige_complet ? (
                                                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                                                        ✔ Rempli
+                                                        Saisi
                                                     </span>
                                                 ) : (
                                                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-500">
-                                                        ⚠️ Incomplet
+                                                        Incomplet
                                                     </span>
                                                 )}
                                             </td>
@@ -214,7 +224,7 @@ export default function Index({ auth, epreuves, classes, matieres, filters, isTe
                                                         className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/20 text-gray-800 dark:text-gray-200 transition-colors"
                                                         title="Télécharger l'épreuve élève en PDF"
                                                     >
-                                                        📄 Sujet
+                                                        PDF Sujet
                                                     </a>
 
                                                     {/* Téléchargement PDF Corrigé */}
@@ -225,7 +235,7 @@ export default function Index({ auth, epreuves, classes, matieres, filters, isTe
                                                         className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 transition-colors"
                                                         title="Télécharger le guide du correcteur en PDF"
                                                     >
-                                                        ✔ Corrigé
+                                                        PDF Corrigé
                                                     </a>
 
                                                     {/* Bouton Éditer */}
@@ -235,12 +245,58 @@ export default function Index({ auth, epreuves, classes, matieres, filters, isTe
                                                     >
                                                         Éditer
                                                     </Link>
+
+                                                    {/* Bouton Supprimer — uniquement si brouillon ou par admin */}
+                                                    {(epreuve.statut === 'brouillon' || auth.user?.role === 'super_admin') && (
+                                                        <button
+                                                            onClick={() => handleDelete(epreuve)}
+                                                            disabled={deletingId === epreuve.id}
+                                                            className="p-1 text-gray-400 hover:text-red-500 rounded-lg transition-colors disabled:opacity-50"
+                                                            title="Supprimer cette épreuve"
+                                                        >
+                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                            </svg>
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
+                        </div>
+                    </div>
+                )}
+
+                {/* ── PAGINATION ── */}
+                {epreuves.last_page > 1 && (
+                    <div className="flex items-center justify-between mt-4 px-1">
+                        <p className="text-xs text-gray-500 font-medium">
+                            {epreuves.from}–{epreuves.to} sur <strong>{epreuves.total}</strong> épreuve(s)
+                        </p>
+                        <div className="flex items-center gap-1">
+                            {epreuves.links.map((link, i) => (
+                                link.url ? (
+                                    <Link
+                                        key={i}
+                                        href={link.url}
+                                        preserveState
+                                        className={`px-3 py-1 text-xs font-bold rounded-lg transition-colors ${
+                                            link.active
+                                                ? 'bg-emerald-600 text-white shadow-sm'
+                                                : 'bg-white dark:bg-slate-800 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/10'
+                                        }`}
+                                        dangerouslySetInnerHTML={{ __html: link.label }}
+                                    />
+                                ) : (
+                                    <span
+                                        key={i}
+                                        className="px-3 py-1 text-xs font-bold text-gray-300 dark:text-gray-600"
+                                        dangerouslySetInnerHTML={{ __html: link.label }}
+                                    />
+                                )
+                            ))}
                         </div>
                     </div>
                 )}

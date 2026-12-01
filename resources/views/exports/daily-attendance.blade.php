@@ -358,16 +358,11 @@
             • Ne pas plier la feuille ni tacher les 4 repères carrés noirs situés aux angles de la page.
         </div>
 
-        <div class="signature-zone">
-            <div class="sig-box">
-                <p>Le Surveillant Général</p>
-                <div class="sig-line"></div>
-                <span style="font-size:5pt;color:#64748b;">Visa &amp; Contrôle d'appel</span>
-            </div>
+        <div class="signature-zone" style="justify-content: flex-end;">
             <div class="sig-box">
                 <p>{{ \App\Models\School::formatHeadTitle(is_array($school ?? null) ? ($school['head_title'] ?? null) : ($school->head_title ?? null)) }}</p>
                 <div class="sig-line"></div>
-                <span style="font-size:5pt;color:#64748b;">Direction de l'établissement</span>
+                <span style="font-size:5pt;color:#64748b;">Signature &amp; Cachet Officiel</span>
             </div>
         </div>
     </div>

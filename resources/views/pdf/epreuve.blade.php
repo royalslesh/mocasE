@@ -5,7 +5,7 @@
     <title>{{ $isCorrige ? 'CORRIGÉ' : 'ÉPREUVE' }} — {{ $epreuve->matiere->nom ?? 'Matière' }} — {{ $epreuve->classe->nom ?? 'Classe' }}</title>
     <style>
         @page {
-            margin: 8mm 10mm 10mm 10mm;
+            margin: 9mm 12mm 11mm 12mm;
             size: A4 portrait;
         }
         * {
@@ -19,32 +19,49 @@
             color: #0f172a;
             line-height: 1.35;
             background: #ffffff;
+            word-wrap: break-word;
         }
 
-        /* Filigrane discret */
+        /* Filigrane discret et centré */
         .watermark {
             position: fixed;
-            top: 35%;
-            left: 15%;
-            width: 70%;
+            top: 30%;
+            left: 0;
+            right: 0;
             text-align: center;
-            opacity: 0.04;
             z-index: -1000;
+        }
+        .watermark-img {
+            max-width: 130mm;
+            max-height: 130mm;
+            opacity: 0.055;
+            filter: grayscale(100%);
+        }
+        .watermark-text {
+            font-size: 38pt;
+            font-weight: 900;
+            color: #0f172a;
+            opacity: 0.045;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            line-height: 1.2;
         }
 
         /* En-tête officiel */
         .header-table {
             width: 100%;
+            table-layout: fixed;
             border-collapse: collapse;
             margin-bottom: 2mm;
-            border-bottom: 1px solid #1e293b;
+            border-bottom: 1.2px solid #0f172a;
             padding-bottom: 2mm;
         }
         .hdr-col {
             vertical-align: top;
             text-align: center;
-            font-size: 6pt;
+            font-size: 6.2pt;
             line-height: 1.25;
+            word-wrap: break-word;
         }
         .rep-title {
             font-weight: 800;
@@ -62,26 +79,28 @@
         /* Cartouche de l'épreuve */
         .cartouche-table {
             width: 100%;
+            table-layout: fixed;
             border-collapse: collapse;
             border: 1.2px solid #0f172a;
-            margin-bottom: 3.5mm;
+            margin-bottom: 3mm;
             background-color: #f8fafc;
         }
         .cartouche-table td {
             padding: 1.8mm 2.5mm;
             border: 0.6px solid #cbd5e1;
             font-size: 8pt;
+            word-wrap: break-word;
         }
 
         /* Bannière Corrigé */
         .corrige-banner {
-            background-color: #059669;
+            background-color: #047857;
             color: #ffffff;
             font-weight: 900;
             text-align: center;
             font-size: 8.5pt;
             padding: 1.5mm;
-            margin-bottom: 3mm;
+            margin-bottom: 2.5mm;
             text-transform: uppercase;
             letter-spacing: 0.8px;
         }
@@ -107,14 +126,13 @@
             border-left: 3px solid #0f172a;
             background-color: #f8fafc;
             padding: 2.5mm 3.5mm;
-            margin: 2mm 0 3mm 0;
+            margin: 2mm 0 2.5mm 0;
             font-size: 8pt;
-            font-style: italic;
             line-height: 1.35;
+            word-wrap: break-word;
         }
         .context-title {
             font-weight: 800;
-            font-style: normal;
             text-transform: uppercase;
             font-size: 7.5pt;
             margin-bottom: 1mm;
@@ -124,18 +142,56 @@
         /* Tableaux dans l'épreuve */
         .exam-table {
             width: 100%;
+            table-layout: fixed;
             border-collapse: collapse;
             margin: 2mm 0 3mm 0;
+            word-wrap: break-word;
         }
         .exam-table th, .exam-table td {
             border: 0.8px solid #334155;
             padding: 1.8mm 2.5mm;
             font-size: 7.8pt;
             text-align: left;
+            word-wrap: break-word;
         }
         .exam-table th {
             background-color: #e2e8f0;
             font-weight: 800;
+            color: #0f172a;
+        }
+
+        /* Documents ressources APC */
+        .doc-box {
+            border: 0.8px solid #94a3b8;
+            background-color: #f8fafc;
+            padding: 2mm 2.5mm;
+            margin-bottom: 2.5mm;
+            word-wrap: break-word;
+        }
+        .doc-title {
+            font-size: 7.5pt;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: #1e293b;
+            margin-bottom: 1mm;
+        }
+
+        /* Illustration / Image */
+        .exam-image-box {
+            text-align: center;
+            margin: 2.5mm 0 3mm 0;
+        }
+        .exam-image {
+            max-height: 80mm;
+            border: 0.8px solid #cbd5e1;
+            padding: 1mm;
+            background: #ffffff;
+        }
+        .exam-image-caption {
+            font-size: 7.2pt;
+            font-style: italic;
+            color: #475569;
+            margin-top: 1mm;
         }
 
         /* Questions */
@@ -150,6 +206,7 @@
         }
         .q-text {
             display: inline;
+            word-wrap: break-word;
         }
         .q-pts {
             float: right;
@@ -171,11 +228,12 @@
         /* Cadre Corrigé */
         .corrige-box {
             background-color: #ecfdf5;
-            border: 1px solid #10b981;
+            border: 1px solid #059669;
             padding: 2mm 3mm;
             margin: 1.5mm 0 2.5mm 6mm;
             border-radius: 2px;
             font-size: 8pt;
+            word-wrap: break-word;
         }
         .corrige-label {
             font-weight: 900;
@@ -187,7 +245,7 @@
 
         /* Pied de page */
         .footer-note {
-            margin-top: 5mm;
+            margin-top: 4mm;
             padding-top: 2mm;
             border-top: 0.6px dashed #94a3b8;
             text-align: center;
@@ -199,8 +257,15 @@
 <body>
 
     {{-- Filigrane du logo ou du nom de l'école --}}
+    @php
+        $wmLogo = \App\Services\OfficialHeaderService::resolveImageSrc($school->logo_path ?? null);
+    @endphp
     <div class="watermark">
-        <h1 style="font-size: 55pt; color: #94a3b8;">{{ $school->name ?? 'MOCAS' }}</h1>
+        @if($wmLogo)
+            <img src="{{ $wmLogo }}" class="watermark-img" alt="Logo Filigrane">
+        @else
+            <div class="watermark-text">{{ $school->name ?? 'MOCAS' }}</div>
+        @endif
     </div>
 
     {{-- Bannière spéciale Corrigé --}}
@@ -211,34 +276,9 @@
     @endif
 
     {{-- ── EN-TÊTE OFFICIEL BILINGUE ── --}}
-    <table class="header-table">
-        <tr>
-            <td class="hdr-col" style="width: 40%;">
-                <div class="rep-title">RÉPUBLIQUE DU CAMEROUN</div>
-                <div style="font-style: italic;">Paix – Travail – Patrie</div>
-                <div>MINISTÈRE DES ENSEIGNEMENTS SECONDAIRES</div>
-                <div>DÉLÉGATION RÉGIONALE DU {{ strtoupper($school->region ?? 'LITTORAL') }}</div>
-                <div class="school-name">{{ $school->name ?? 'ÉTABLISSEMENT SCOLAIRE' }}</div>
-            </td>
-            <td class="hdr-col" style="width: 20%; vertical-align: middle;">
-                @if(!empty($school->logo_path))
-                    <img src="{{ public_path('storage/' . $school->logo_path) }}" style="max-height: 16mm; max-width: 22mm;" alt="Logo">
-                @else
-                    <div style="font-size: 16pt; font-weight: 900; color: #0f172a;">MOCAS</div>
-                @endif
-                <div style="font-size: 6pt; margin-top: 1mm; font-weight: bold;">
-                    Année : {{ $school->academic_year ?? '2025/2026' }}
-                </div>
-            </td>
-            <td class="hdr-col" style="width: 40%;">
-                <div class="rep-title">REPUBLIC OF CAMEROON</div>
-                <div style="font-style: italic;">Peace – Work – Fatherland</div>
-                <div>MINISTRY OF SECONDARY EDUCATION</div>
-                <div>REGIONAL DELEGATION FOR THE {{ strtoupper($school->region ?? 'LITTORAL') }}</div>
-                <div class="school-name">{{ $school->name ?? 'SCHOOL' }}</div>
-            </td>
-        </tr>
-    </table>
+    @include('partials.bilingual-school-header', [
+        'school' => $school ?? null,
+    ])
 
     {{-- ── CARTOUCHE DE L'ÉPREUVE ── --}}
     <table class="cartouche-table">
@@ -284,7 +324,7 @@
 
     {{-- Consignes générales --}}
     @if(!empty($epreuve->consignes_generales))
-        <div style="font-size: 7.2pt; font-style: italic; margin-bottom: 3mm; color: #475569;">
+        <div style="font-size: 7.2pt; font-style: italic; margin-bottom: 2.5mm; color: #475569;">
             <strong>Consignes :</strong> {{ $epreuve->consignes_generales }}
         </div>
     @endif
@@ -310,34 +350,84 @@
                 </div>
             @endif
 
-            {{-- Type : Texte d'étude ou Situation-problème --}}
+            {{-- Contexte textuel --}}
             @if(!empty($element->contexte))
                 <div class="context-box">
                     @if($element->type === 'situation_probleme')
-                        <div class="context-title">📌 Contexte / Situation-Problème :</div>
+                        <div class="context-title">Contexte / Situation-Problème :</div>
                     @elseif($element->type === 'texte_questions')
-                        <div class="context-title">📖 Texte :</div>
+                        <div class="context-title">Texte support :</div>
+                    @elseif($element->type === 'dissertation')
+                        <div class="context-title">Sujet :</div>
                     @endif
                     {!! nl2br(e($element->contexte)) !!}
+                    @if(!empty($element->data['auteur']) || !empty($element->data['source']))
+                        <div style="text-align: right; font-style: italic; font-size: 7.2pt; margin-top: 1mm; color: #475569;">
+                            — {{ $element->data['auteur'] ?? '' }}{{ (!empty($element->data['auteur']) && !empty($element->data['source'])) ? ', ' : '' }}{{ $element->data['source'] ?? '' }}
+                        </div>
+                    @endif
                 </div>
             @endif
 
-            {{-- Type : Multi-Documents (si présents dans data['documents']) --}}
-            @if(!empty($element->data['documents']) && is_array($element->data['documents']))
-                @foreach($element->data['documents'] as $docIdx => $doc)
-                    <div style="border: 0.8px solid #94a3b8; background-color: #f1f5f9; padding: 2mm; margin-bottom: 2mm;">
-                        <strong style="font-size: 7.5pt; text-transform: uppercase;">
-                            Document {{ $docIdx + 1 }} : {{ $doc['titre'] ?? 'Document ressource' }}
-                        </strong>
-                        <div style="font-size: 7.8pt; margin-top: 1mm;">
-                            {!! nl2br(e($doc['contenu'] ?? '')) !!}
-                        </div>
-                    </div>
-                @endforeach
+            {{-- Image / Schéma --}}
+            @php
+                $rawImg = $element->data['image_url'] ?? '';
+                $localImgPath = null;
+                if ($rawImg) {
+                    if (str_starts_with($rawImg, 'http') && str_contains($rawImg, '/storage/')) {
+                        $rel = substr($rawImg, strpos($rawImg, '/storage/') + 9);
+                        $localImgPath = public_path('storage/' . $rel);
+                    } elseif (str_starts_with($rawImg, '/storage/')) {
+                        $localImgPath = public_path(substr($rawImg, 1));
+                    } elseif (str_starts_with($rawImg, 'storage/')) {
+                        $localImgPath = public_path($rawImg);
+                    } elseif (file_exists(public_path($rawImg))) {
+                        $localImgPath = public_path($rawImg);
+                    }
+                }
+            @endphp
+            @if($localImgPath && file_exists($localImgPath))
+                <div class="exam-image-box">
+                    <img src="{{ $localImgPath }}" class="exam-image" style="max-width: {{ $element->data['width_percent'] ?? 75 }}%;" alt="Schéma">
+                    @if(!empty($element->data['caption']))
+                        <div class="exam-image-caption">{{ $element->data['caption'] }}</div>
+                    @endif
+                </div>
+            @elseif(!empty($rawImg))
+                <div class="exam-image-box">
+                    <img src="{{ $rawImg }}" class="exam-image" style="max-width: {{ $element->data['width_percent'] ?? 75 }}%;" alt="Schéma">
+                    @if(!empty($element->data['caption']))
+                        <div class="exam-image-caption">{{ $element->data['caption'] }}</div>
+                    @endif
+                </div>
             @endif
 
-            {{-- Type : Tableau structuré (si présent dans data['table']) --}}
-            @if(!empty($element->data['table']) && !empty($element->data['table']['rows']))
+            {{-- 1. Tableau de Correspondances / Appariement --}}
+            @if(($element->type === 'tableau_correspondance' || ($element->data['table_mode'] ?? '') === 'correspondance') && !empty($element->data['pairs']))
+                <table class="exam-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 50%;">{{ $element->data['col_a_label'] ?? 'Colonne A' }}</th>
+                            <th style="width: 50%;">{{ $element->data['col_b_label'] ?? 'Colonne B' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($element->data['pairs'] as $pair)
+                            <tr>
+                                <td style="vertical-align: top;">
+                                    <strong>{{ $pair['left_code'] ?? ($loop->iteration . '.') }}</strong> {{ $pair['left_text'] ?? '' }}
+                                </td>
+                                <td style="vertical-align: top;">
+                                    <strong>{{ $pair['right_code'] ?? (chr(96 + $loop->iteration) . '.') }}</strong> {{ $pair['right_text'] ?? '' }}
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+
+            {{-- 2. Tableau de Données / Analyse --}}
+            @if(($element->type === 'tableau_donnees' || $element->type === 'tableau' || ($element->data['table_mode'] ?? '') === 'donnees') && !empty($element->data['table']['rows']))
                 <table class="exam-table">
                     @if(!empty($element->data['table']['headers']))
                         <thead>
@@ -358,6 +448,45 @@
                         @endforeach
                     </tbody>
                 </table>
+            @endif
+
+            {{-- Documents multiples (situation-problème) --}}
+            @if(!empty($element->data['documents']) && is_array($element->data['documents']))
+                @foreach($element->data['documents'] as $docIdx => $doc)
+                    <div class="doc-box">
+                        <div class="doc-title">
+                            Document {{ $docIdx + 1 }} : {{ $doc['titre'] ?? 'Ressource' }}
+                        </div>
+                        <div style="font-size: 7.8pt;">
+                            {!! nl2br(e($doc['contenu'] ?? '')) !!}
+                        </div>
+                    </div>
+                @endforeach
+            @endif
+
+            {{-- Grille de critères pour dissertation --}}
+            @if($element->type === 'dissertation' && !empty($element->data['criteres']) && is_array($element->data['criteres']))
+                <div style="margin: 2mm 0 3mm 0;">
+                    <div style="font-size: 7.5pt; font-weight: 800; text-transform: uppercase; color: #475569; margin-bottom: 1mm;">
+                        Barème d'évaluation :
+                    </div>
+                    <table class="exam-table">
+                        <thead>
+                            <tr>
+                                <th>Critère d'évaluation</th>
+                                <th style="width: 25%; text-align: right;">Points alloués</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($element->data['criteres'] as $crit)
+                                <tr>
+                                    <td>{{ $crit['nom'] ?? '' }}</td>
+                                    <td style="text-align: right; font-weight: bold;">{{ number_format($crit['points'] ?? 0, 2) }} pt(s)</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             @endif
 
             {{-- Questions de l'élément --}}
@@ -382,7 +511,7 @@
                     @if($isCorrige)
                         <div class="corrige-box">
                             <div class="corrige-label">
-                                ✔ Réponse attendue :
+                                Réponse attendue :
                             </div>
                             <div style="color: #065f46; font-weight: 600;">
                                 {!! nl2br(e($q->reponse_attendue ?? 'Non renseigné.')) !!}

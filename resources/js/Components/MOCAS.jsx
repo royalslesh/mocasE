@@ -758,7 +758,17 @@ export default function MOCAS() {
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                                                <div className="flex items-center gap-1.5">
+                            {user?.role === 'super_admin' && (
+                                <Link
+                                    href={route('superadmin.mocas.brain')}
+                                    className="p-1.5 sm:p-2 rounded-xl bg-violet-600/50 hover:bg-violet-600 text-white transition-colors flex items-center gap-1 text-[11px] font-black border border-violet-400/30"
+                                    title="Studio d'Entraînement & Cerveau de MOCAS"
+                                >
+                                    <span>🧠</span>
+                                    <span className="hidden sm:inline">Cerveau IA</span>
+                                </Link>
+                            )}
                             {/* Bouton Guide Vocal */}
                             <button
                                 onClick={() => setShowVoiceGuide(v => !v)}

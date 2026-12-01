@@ -50,7 +50,7 @@ export default function Brain({ auth, settings, schools, selectedSchool, knowled
             ...prev,
             {
                 role: 'assistant',
-                content: `Contexte basculé vers : **${sc?.name || 'Établissement'}** (${sc?.ville || ''}). Posez-moi vos questions !`,
+                content: `Contexte basculé vers : **${sc?.name || 'Établissement'}** (${sc?.city || ''}). Posez-moi vos questions !`,
                 provider: 'system'
             }
         ]);
@@ -253,7 +253,7 @@ export default function Brain({ auth, settings, schools, selectedSchool, knowled
                                         className="w-full text-xs font-bold rounded-xl border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/5 text-gray-900 dark:text-white px-3 py-2.5 focus:ring-2 focus:ring-violet-400"
                                     >
                                         {schools.map(s => (
-                                            <option key={s.id} value={s.id}>{s.name} ({s.ville || 'Cameroun'})</option>
+                                            <option key={s.id} value={s.id}>{s.name} ({s.city || 'Cameroun'})</option>
                                         ))}
                                     </select>
                                 </div>
@@ -265,7 +265,7 @@ export default function Brain({ auth, settings, schools, selectedSchool, knowled
                                     </p>
                                     <div className="p-3 bg-gray-50 dark:bg-white/5 rounded-xl text-xs space-y-1.5 text-gray-700 dark:text-gray-300">
                                         <p><strong>École :</strong> {selectedSchool?.name || '—'}</p>
-                                        <p><strong>Ville :</strong> {selectedSchool?.ville || '—'}</p>
+                                        <p><strong>Ville :</strong> {selectedSchool?.city || '—'}</p>
                                         <p><strong>Classes réelles ({classesPreview?.length || 0}) :</strong></p>
                                         <div className="flex flex-wrap gap-1 mt-1 max-h-32 overflow-y-auto">
                                             {classesPreview?.map(c => (

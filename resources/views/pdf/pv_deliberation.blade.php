@@ -274,32 +274,10 @@
 <div class="page-container">
 
     {{-- EN-TÊTE OFFICIEL BILINGUE --}}
-    <div class="official-header">
-        <table class="header-table">
-            <tr>
-                <td class="hdr-left">
-                    <div class="rep-title">RÉPUBLIQUE DU CAMEROUN</div>
-                    <div class="rep-sub">Paix – Travail – Patrie</div>
-                    <div>MINISTÈRE DES ENSEIGNEMENTS SECONDAIRES</div>
-                    @if(!empty($school->city))
-                        <div>DÉLÉGATION RÉGIONALE / DÉPARTEMENTALE</div>
-                    @endif
-                </td>
-                <td class="hdr-center">
-                    <div class="school-name">{{ $school->name ?? 'ÉTABLISSEMENT SCOLAIRE' }}</div>
-                    <div class="school-details">
-                        {{ $school->city ?? '' }} @if(!empty($school->contacts)) — Contacts : {{ $school->contacts }} @endif
-                    </div>
-                </td>
-                <td class="hdr-right">
-                    <div class="rep-title">REPUBLIC OF CAMEROON</div>
-                    <div class="rep-sub">Peace – Work – Fatherland</div>
-                    <div>MINISTRY OF SECONDARY EDUCATION</div>
-                    <div style="margin-top:0.6mm; font-weight:bold;">Année Scolaire : {{ $classe->annee_academique ?? ($school->academic_year ?? '2025/2026') }}</div>
-                </td>
-            </tr>
-        </table>
-    </div>
+    @include('partials.bilingual-school-header', [
+        'school'       => $school ?? null,
+        'academicYear' => $classe->annee_academique ?? ($school->academic_year ?? null),
+    ])
 
     {{-- BANDEAU TITRE DU PV --}}
     <div class="pv-banner">
@@ -395,26 +373,18 @@
                 </table>
             </td>
 
-            {{-- SIGNATURES OFFICIELLES --}}
-            <td class="panel-signatures">
-                <div style="text-align:right; font-size:5.5pt; font-style:italic; margin-bottom:1mm; color:#475569;">
-                    Fait à {{ $school->city ?? 'Ngaoundéré' }}, le {{ now()->format('d/m/Y') }}
+            {{-- SIGNATURE OFFICIELLE DU CHEF D'ÉTABLISSEMENT --}}
+            <td class="panel-signatures" style="text-align:center;">
+                <div style="text-align:right; font-size:5.5pt; font-style:italic; margin-bottom:1.5mm; color:#475569;">
+                    {{ !empty($school->city) ? 'Fait à ' . $school->city . ', le ' : 'Le ' }}{{ now()->format('d/m/Y') }}
                 </div>
-                <div class="panel-title">SIGNATURES DES MEMBRES DU CONSEIL DE CLASSE</div>
-                <table class="sig-table">
-                    <tr>
-                        <td>
-                            <div style="font-weight:bold; text-transform:uppercase;">Le Professeur Principal</div>
-                            <div class="sig-space"></div>
-                            <div style="border-top:0.5px dashed #94a3b8; font-size:5pt; color:#64748b; padding-top:0.3mm;">{{ $prof_principal ? $prof_principal->name : 'Signature' }}</div>
-                        </td>
-                        <td>
-                            <div style="font-weight:bold; text-transform:uppercase;">{{ \App\Models\School::formatHeadTitle(is_array($school ?? null) ? ($school['head_title'] ?? null) : ($school->head_title ?? null)) }}</div>
-                            <div class="sig-space"></div>
-                            <div style="border-top:0.5px dashed #94a3b8; font-size:5pt; color:#64748b; padding-top:0.3mm;">Signature &amp; Cachet</div>
-                        </td>
-                    </tr>
-                </table>
+                <div style="font-weight:bold; text-transform:uppercase; font-size:6.2pt; color:#0f172a;">
+                    {{ \App\Models\School::formatHeadTitle(is_array($school ?? null) ? ($school['head_title'] ?? null) : ($school->head_title ?? null)) }}
+                </div>
+                <div class="sig-space"></div>
+                <div style="border-top:0.5px dashed #94a3b8; font-size:5pt; color:#64748b; padding-top:0.4mm; width:70%; margin:0 auto;">
+                    Signature &amp; Cachet Officiel
+                </div>
             </td>
         </tr>
     </table>

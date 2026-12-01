@@ -5,7 +5,10 @@ namespace App\Services;
 use App\Models\School;
 use App\Models\User;
 use App\Models\Eleve;
-use App\Models\Classe;
+use App\Models\Classe;
+use App\Models\Matiere;
+use App\Models\MocasKnowledge;
+use App\Models\MocasSetting;
 use App\Models\Note;
 use App\Models\GradingDeadline;
 use Illuminate\Support\Facades\Http;
@@ -653,7 +656,7 @@ Tu es MOCAS, l'assistante et conseillère IA intégrée à la plateforme mocasE.
 - Nom : {$userName}
 - Rôle : {$roleDesc}
 - Établissement actif : {$schoolName}
-- Ville / Région : " . ($school?->ville ?? 'Cameroun') . " " . ($school?->region ?? '') . "
+- Ville / Région : " . (($school?->city ?? null) ?? 'Cameroun') . " " . ($school?->region ?? '') . "
 - Année scolaire : " . ($school?->annee_scolaire ?? '2024-2025') . "
 
 ## 🏛️ VÉRITÉ TERRAIN DE L'ÉTABLISSEMENT ({$schoolName})

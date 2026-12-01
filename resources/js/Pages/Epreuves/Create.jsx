@@ -6,11 +6,11 @@ export default function Create({ auth, classes, matieres }) {
     const { data, setData, post, processing, errors } = useForm({
         classe_id: classes[0]?.id || '',
         matiere_id: matieres[0]?.id || '',
-        titre: 'Évaluation Séquentielle',
+        titre: '',
         sequence: 1,
         duree: '2h00',
         coefficient: matieres[0]?.coef || 2,
-        consignes_generales: 'Calculatrices autorisées. L\'épreuve est notée sur 20 points.',
+        consignes_generales: '',
     });
 
     const handleSubjectChange = (subjectId) => {
@@ -182,7 +182,7 @@ export default function Create({ auth, classes, matieres }) {
                                 disabled={processing}
                                 className="px-6 py-2.5 text-xs font-black rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-md shadow-emerald-600/20 transition-all"
                             >
-                                {processing ? 'Création...' : 'Créer & Composer les Parties →'}
+                                {processing ? 'Initialisation...' : 'Créer et passer à l\'atelier'}
                             </button>
                         </div>
                     </form>

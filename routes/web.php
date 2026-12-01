@@ -26,6 +26,7 @@ Route::post('/schools/{school}/admission', [VisitorController::class, 'submitAdm
 Route::get('/bulletin/{matricule}', [VisitorController::class, 'showBulletin'])->name('visitor.bulletin');
 // Téléchargement PDF public du bulletin (parents, sans authentification)
 Route::get('/bulletin/{matricule}/pdf', [VisitorController::class, 'downloadBulletinPdf'])->name('visitor.bulletin.pdf');
+Route::get('/bulletin/{matricule}/excel', [VisitorController::class, 'downloadBulletinPdf'])->name('visitor.bulletin.excel');
 // Annales publiques par matricule élève (visiteurs — sujet seulement, jamais corrigé)
 Route::get('/annales/{matricule}', [VisitorController::class, 'showAnnales'])->name('visitor.annales');
 Route::get('/annales/{matricule}/epreuve/{epreuve_id}/pdf', [VisitorController::class, 'downloadAnnalePdf'])->name('visitor.annales.pdf');
@@ -176,6 +177,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         Route::get('/epreuves', [\App\Http\Controllers\EpreuveController::class, 'index'])->name('epreuves.index');
         Route::get('/epreuves/create', [\App\Http\Controllers\EpreuveController::class, 'create'])->name('epreuves.create');
         Route::post('/epreuves', [\App\Http\Controllers\EpreuveController::class, 'store'])->name('epreuves.store');
+        Route::post('/epreuves/upload-image', [\App\Http\Controllers\EpreuveController::class, 'uploadImage'])->name('epreuves.upload_image');
         Route::get('/epreuves/{id}/edit', [\App\Http\Controllers\EpreuveController::class, 'edit'])->name('epreuves.edit');
         Route::post('/epreuves/{id}/save-structure', [\App\Http\Controllers\EpreuveController::class, 'saveStructure'])->name('epreuves.save_structure');
         Route::post('/epreuves/{id}/submit', [\App\Http\Controllers\EpreuveController::class, 'submit'])->name('epreuves.submit');
@@ -194,6 +196,9 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         Route::get('/reports/{id}/pdf/seq/{sequence}', [ReportController::class, 'downloadPdf'])->name('reports.pdf.seq');
         Route::get('/reports/{id}/pdf/tri/{trimestre}', [ReportController::class, 'downloadPdfTrimestre'])->name('reports.pdf.tri');
         Route::get('/reports/class/{classeId}/sequence/{sequence?}', [ReportController::class, 'classBulletins'])->name('reports.class.bulletins');
+        Route::get('/reports/{id}/excel/seq/{sequence}', [ReportController::class, 'downloadExcel'])->name('reports.excel.seq');
+        Route::get('/reports/{id}/excel/tri/{trimestre}', [ReportController::class, 'downloadExcelTrimestre'])->name('reports.excel.tri');
+        Route::get('/reports/class/{classeId}/excel/sequence/{sequence?}', [ReportController::class, 'classBulletinsExcel'])->name('reports.class.excel');
         // Tableaux d'Honneur (Moyenne >= 14/20)
         Route::get('/reports/{id}/tableau-honneur/seq/{sequence}', [ReportController::class, 'downloadTableauHonneur'])->name('reports.tableau.seq');
         Route::get('/reports/{id}/tableau-honneur/tri/{trimestre}', [ReportController::class, 'downloadTableauHonneurTrimestre'])->name('reports.tableau.tri');
@@ -261,7 +266,9 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
     Route::middleware(['role:super_admin,proviseur,vice_principal,censeur'])->group(function () {
         Route::get('/exports', [\App\Http\Controllers\ExportController::class, 'index'])->name('exports.index');
         Route::get('/exports/students', [\App\Http\Controllers\ExportController::class, 'studentList'])->name('exports.students');
+        Route::get('/exports/students/excel', [\App\Http\Controllers\ExportController::class, 'studentList'])->name('exports.students.excel');
         Route::get('/exports/staff', [\App\Http\Controllers\ExportController::class, 'staffList'])->name('exports.staff');
+        Route::get('/exports/staff/excel', [\App\Http\Controllers\ExportController::class, 'staffList'])->name('exports.staff.excel');
         Route::get('/exports/id-cards', [\App\Http\Controllers\ExportController::class, 'idCards'])->name('exports.id_cards');
         Route::get('/exports/students/csv', [\App\Http\Controllers\ExportController::class, 'studentListCsv'])->name('exports.students.csv');
         Route::get('/exports/pv-deliberation', [\App\Http\Controllers\ExportController::class, 'pvDeliberation'])->name('exports.pv_deliberation');
@@ -294,6 +301,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         // État Financier & Recouvrement
         Route::get('/finances/etat-financier', [\App\Http\Controllers\StudentPaymentController::class, 'etatFinancier'])->name('finances.etat_financier');
         Route::get('/finances/etat-financier/print', [\App\Http\Controllers\StudentPaymentController::class, 'printEtatFinancier'])->name('finances.etat_financier.print');
+        Route::get('/finances/etat-financier/excel', [\App\Http\Controllers\StudentPaymentController::class, 'printEtatFinancier'])->name('finances.etat_financier.excel');
     });
 
     // Annales Super Admin — toutes épreuves de tous les établissements
@@ -313,6 +321,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
     // Journal d'Audit & Non-Répudiation (Tous les profils habilités SAUF Enseignants)
     Route::middleware(['role:super_admin,proviseur,vice_principal,censeur,comptable'])->group(function () {
         Route::get('/audit-logs', [\App\Http\Controllers\AuditLogController::class, 'index'])->name('audit.index');
+        Route::get('/audit-logs/export/excel', [\App\Http\Controllers\AuditLogController::class, 'exportExcel'])->name('audit.excel');
     });
 
 Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

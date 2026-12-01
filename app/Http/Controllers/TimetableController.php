@@ -8,6 +8,8 @@ use App\Models\Matiere;
 use App\Models\School;
 use App\Models\Timetable;
 use App\Models\User;
+use App\Services\DocumentExcelExporter;
+use App\Services\ExcelExportService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -271,6 +273,12 @@ class TimetableController extends Controller
                 (object) ['order' => 6, 'heure_debut' => '13:15', 'heure_fin' => '14:15', 'matiere' => (object) ['nom' => 'Période 6'], 'teacher' => null],
                 (object) ['order' => 7, 'heure_debut' => '14:15', 'heure_fin' => '15:15', 'matiere' => (object) ['nom' => 'Période 7'], 'teacher' => null],
             ]);
+        }
+
+        if ($request->query('format') === 'excel') {
+            $sheets = DocumentExcelExporter::buildDailyAttendanceSheets($school, $classe, $date, ucfirst($jour), $slots);
+            $filename = 'feuille_appel_' . str_replace([' ', "'"], '_', strtolower($classe->nom)) . '_' . $date->format('Y-m-d') . '.xlsx';
+            return app(ExcelExportService::class)->download($filename, $sheets);
         }
 
         return view('exports.daily-attendance', [

@@ -6,6 +6,8 @@ use App\Models\Classe;
 use App\Models\Level;
 use App\Models\User;
 use App\Models\School;
+use App\Services\DocumentExcelExporter;
+use App\Services\ExcelExportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -80,6 +82,11 @@ class ExportController extends Controller
             }
         });
 
+        if ($request->query('format') === 'excel' || $request->routeIs('exports.students.excel')) {
+            $sheets = DocumentExcelExporter::buildStudentListSheets($classes, $school, $filtre);
+            return app(ExcelExportService::class)->download('liste_eleves_' . date('Y-m-d') . '.xlsx', $sheets);
+        }
+
         // Générer HTML → retourner en vue imprimable
         return view('exports.student-list', [
             'classes' => $classes,
@@ -113,6 +120,11 @@ class ExportController extends Controller
         }
 
         $staff = $query->orderBy('role')->orderBy('name')->get();
+
+        if ($request->query('format') === 'excel' || $request->routeIs('exports.staff.excel')) {
+            $sheets = DocumentExcelExporter::buildStaffListSheets($staff, $school);
+            return app(ExcelExportService::class)->download('liste_personnel_' . date('Y-m-d') . '.xlsx', $sheets);
+        }
 
         return view('exports.staff-list', [
             'staff'  => $staff,
@@ -153,12 +165,21 @@ class ExportController extends Controller
 
         $students = $query->orderBy('classe_id')->orderBy('nom')->get();
 
-        return view('exports.id-cards', [
+        $viewData = [
             'students' => $students,
             'school'   => $school,
             'user'     => $user,
             'classeId' => $classeId,
-        ]);
+        ];
+
+        if ($request->query('format') === 'pdf' && app()->bound('dompdf.wrapper')) {
+            $pdf = app('dompdf.wrapper');
+            $pdf->loadView('exports.id-cards', $viewData);
+            $pdf->setPaper('A4', 'portrait');
+            return $pdf->download('cartes_scolaires_' . date('Y-m-d') . '.pdf');
+        }
+
+        return view('exports.id-cards', $viewData);
     }
 
     /**
@@ -409,6 +430,12 @@ class ExportController extends Controller
             ],
             'prof_principal'        => $classe->professeurPrincipal,
         ];
+
+        if ($request->query('format') === 'excel') {
+            $sheets = DocumentExcelExporter::buildPvDeliberationSheets($viewData);
+            $filename = 'PV_' . str_replace([' ', "'"], '_', strtolower($classe->nom)) . '_' . ($isTrimestre ? 'Trim' : 'Seq') . $periode . '.xlsx';
+            return app(ExcelExportService::class)->download($filename, $sheets);
+        }
 
         if ($request->query('format') === 'pdf' && app()->bound('dompdf.wrapper')) {
             $pdf = app('dompdf.wrapper');

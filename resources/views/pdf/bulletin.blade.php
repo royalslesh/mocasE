@@ -6,15 +6,15 @@
 @php
     // ── Normalisation sécurisée de $student (Objet ou Array) ──
     $studentObj = is_object($student ?? null) ? $student : (object)($student ?? []);
-    $studentNom = $studentObj->nom ?? ($student['nom'] ?? '');
-    $studentPrenom = $studentObj->prenom ?? ($student['prenom'] ?? '');
-    $studentMatricule = $studentObj->MATRICULE ?? ($studentObj->matricule ?? ($student['MATRICULE'] ?? ($student['matricule'] ?? '—')));
-    $studentSexe = ($studentObj->sexe ?? ($student['sexe'] ?? 'M')) === 'F' ? 'F' : 'M';
-    $studentLieu = $studentObj->lieu_naissance ?? ($student['lieu_naissance'] ?? '—');
-    $studentAdresse = $studentObj->adresse ?? ($student['adresse'] ?? ($studentObj->parent_phone ?? ($student['parent_phone'] ?? '—')));
-    
+    $studentNom = $studentObj->nom ?? '';
+    $studentPrenom = $studentObj->prenom ?? '';
+    $studentMatricule = $studentObj->MATRICULE ?? ($studentObj->matricule ?? '—');
+    $studentSexe = ($studentObj->sexe ?? 'M') === 'F' ? 'F' : 'M';
+    $studentLieu = $studentObj->lieu_naissance ?? '—';
+    $studentAdresse = $studentObj->adresse ?? ($studentObj->parent_phone ?? '—');
+
     $studentDateNaiss = '—';
-    $rawDate = $studentObj->date_naissance ?? ($student['date_naissance'] ?? null);
+    $rawDate = $studentObj->date_naissance ?? null;
     if ($rawDate) {
         try {
             $studentDateNaiss = \Carbon\Carbon::parse($rawDate)->format('d/m/Y');
@@ -25,22 +25,17 @@
 
     // ── Normalisation sécurisée de $school (Objet ou Array) ──
     $schoolObj = is_object($school ?? null) ? $school : (object)($school ?? []);
-    $schoolName = $schoolObj->name ?? ($school['name'] ?? 'COMPLEXE SCOLAIRE BILINGUE ERIC ET NATHAN');
-    $schoolCity = $schoolObj->city ?? ($school['city'] ?? 'Ngaoundéré');
-    $schoolRegion = $schoolObj->region ?? ($school['region'] ?? 'ADAMAOUA');
-    $schoolDepartement = $schoolObj->departement ?? ($school['departement'] ?? 'VINA');
-    $schoolContacts = $schoolObj->contacts ?? ($school['contacts'] ?? '');
-    $schoolLogo = $schoolObj->logo_path ?? ($school['logo_path'] ?? null);
-    $schoolYear = $schoolObj->academic_year ?? ($school['academic_year'] ?? '2025-2026');
-    $schoolHeadTitle = $schoolObj->head_title ?? ($school['head_title'] ?? null);
+    $schoolCity = $schoolObj->city ?? '';
+    $schoolYear = $schoolObj->academic_year ?? (date('Y') . '-' . (date('Y') + 1));
+    $schoolHeadTitle = $schoolObj->head_title ?? null;
 
     // ── Normalisation classe_info ──
-    $classeNom = is_array($classe_info ?? null) ? ($classe_info['nom'] ?? '5è') : ($classe_info->nom ?? '5è');
+    $classeNom = is_array($classe_info ?? null) ? ($classe_info['nom'] ?? '—') : ($classe_info->nom ?? '—');
     $classeSection = is_array($classe_info ?? null) ? ($classe_info['section'] ?? null) : ($classe_info->section ?? null);
     $anneeAcad = is_array($classe_info ?? null) ? ($classe_info['annee_academique'] ?? $schoolYear) : ($classe_info->annee_academique ?? $schoolYear);
 
     // ── Normalisation prof_principal ──
-    $profName = 'M. NGUIEBE';
+    $profName = 'Non assigné';
     if (!empty($prof_principal)) {
         $profName = is_array($prof_principal) ? ($prof_principal['name'] ?? 'Non assigné') : ($prof_principal->name ?? 'Non assigné');
     }
@@ -48,31 +43,8 @@
     $sequenceVal = (int)($sequence ?? 1);
 
     // ── Résolution photo élève ──
-    $studentPhotoSrc = null;
-    $rawPhoto = $studentObj->photo_path ?? ($student['photo_path'] ?? null);
-    if ($rawPhoto) {
-        if (str_starts_with($rawPhoto, 'http://') || str_starts_with($rawPhoto, 'https://')) {
-            $studentPhotoSrc = $rawPhoto;
-        } else {
-            $cleanPath = ltrim(preg_replace('#^storage/#', '', $rawPhoto), '/');
-            $candidates = [
-                storage_path('app/public/' . $cleanPath),
-                public_path('storage/' . $cleanPath),
-                public_path($cleanPath),
-            ];
-            foreach ($candidates as $filePath) {
-                if (file_exists($filePath) && is_file($filePath)) {
-                    $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
-                    $mime = in_array($ext, ['jpg', 'jpeg']) ? 'image/jpeg' : 'image/' . $ext;
-                    $studentPhotoSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($filePath));
-                    break;
-                }
-            }
-            if (!$studentPhotoSrc) {
-                $studentPhotoSrc = asset('storage/' . $cleanPath);
-            }
-        }
-    }
+    $rawPhoto = $studentObj->photo_path ?? null;
+    $studentPhotoSrc = \App\Services\OfficialHeaderService::resolveImageSrc($rawPhoto);
 @endphp
 <title>Bulletin de Notes — {{ $studentNom }} {{ $studentPrenom }} — Séquence {{ $sequenceVal }}</title>
 <style>
@@ -390,60 +362,10 @@
 <div class="page-container">
 
     {{-- ── 1. EN-TÊTE OFFICIEL BILINGUE ── --}}
-    <div class="official-header">
-        <table class="header-table">
-            <tr>
-                {{-- VOLET ANGLAIS (GAUCHE) --}}
-                <td class="hdr-left">
-                    <div class="rep-title">REPUBLIC OF CAMEROON</div>
-                    <div class="rep-sub">Peace – Work – Fatherland</div>
-                    <div class="separator-stars">********</div>
-                    <div>MINISTRY OF SECONDARY EDUCATION</div>
-                    <div class="separator-stars">*********</div>
-                    <div>REGIONAL DELEGATION OF SECONDARY EDUCATION OF {{ strtoupper($schoolRegion) }}</div>
-                    <div class="separator-stars">********</div>
-                    <div>DIVISIONAL DELEGATION OF {{ strtoupper($schoolDepartement) }}</div>
-                    <div class="separator-stars">*******</div>
-                    <div class="school-name-hdr">{{ strtoupper($schoolName) }}</div>
-                    <div class="separator-stars">***********</div>
-                    @if(!empty($schoolContacts))
-                        <div>Tél : {{ $schoolContacts }}</div>
-                    @endif
-                    <div style="font-weight:bold; margin-top:0.3mm;">School Year {{ $anneeAcad }}</div>
-                </td>
-
-                {{-- LOGO ÉCOLE / ARMOIRIES (CENTRE) --}}
-                <td class="hdr-center">
-                    @if(!empty($schoolLogo))
-                        <img src="{{ asset('storage/' . $schoolLogo) }}" alt="Logo" style="max-height: 14mm; max-width: 20mm; display:block; margin:0 auto;" />
-                    @else
-                        <div style="font-size:7pt; font-weight:bold; color:#64748b; border:1px dashed #cbd5e1; padding:3mm; border-radius:4px; display:inline-block;">
-                            ARMOIRIES / LOGO
-                        </div>
-                    @endif
-                </td>
-
-                {{-- VOLET FRANÇAIS (DROITE) --}}
-                <td class="hdr-right">
-                    <div class="rep-title">RÉPUBLIQUE DU CAMEROUN</div>
-                    <div class="rep-sub">Paix – Travail – Patrie</div>
-                    <div class="separator-stars">********</div>
-                    <div>MINISTÈRE DES ENSEIGNEMENTS SECONDAIRES</div>
-                    <div class="separator-stars">*********</div>
-                    <div>DÉLÉGATION RÉGIONALE DES ENSEIGNEMENTS SECONDAIRES DE {{ strtoupper($schoolRegion) }}</div>
-                    <div class="separator-stars">********</div>
-                    <div>DÉLÉGATION DÉPARTEMENTALE DE {{ strtoupper($schoolDepartement) }}</div>
-                    <div class="separator-stars">********</div>
-                    <div class="school-name-hdr">{{ strtoupper($schoolName) }}</div>
-                    <div class="separator-stars">**********</div>
-                    @if(!empty($schoolContacts))
-                        <div>Tél : {{ $schoolContacts }}</div>
-                    @endif
-                    <div style="font-weight:bold; margin-top:0.3mm;">Année Scolaire {{ $anneeAcad }}</div>
-                </td>
-            </tr>
-        </table>
-    </div>
+    @include('partials.bilingual-school-header', [
+        'school'       => $school ?? null,
+        'academicYear' => $anneeAcad,
+    ])
 
     {{-- ── 2. BANDEAU TITRE + IDENTITÉ ÉLÈVE + PHOTO ── --}}
     <table class="identity-container">

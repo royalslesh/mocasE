@@ -2479,7 +2479,7 @@ class MocasAgentService
         if (preg_match('/\b(nom\s+(?:de\s+l[\'\s]?|du\s+)?(?:etablissement|ecole|college|lycee)|quel\s+est\s+(?:le\s+nom|notre\s+etablissement|notre\s+ecole)|comment\s+s[\'\s]?appelle\s+(?:l[\'\s]?etablissement|l[\'\s]?ecole|notre\s+ecole)|c[\'\s]?est\s+quelle\s+ecole|ou\s+sommes[\s\-]nous|on\s+est\s+ou)\b/ui', $norm)) {
             $classesCount  = Classe::where('school_id', $school->id)->count();
             $studentsCount = Eleve::where('school_id', $school->id)->count();
-            $villeText     = $school->ville ? " situé à **{$school->ville}**" : "";
+            $villeText     = ($school->city ?? null) ? " situé à **{($school->city ?? null)}**" : "";
             $deviseText    = $school->devise ? "\n📖 *Devise : « {$school->devise} »*" : "";
 
             return [
@@ -2870,7 +2870,7 @@ class MocasAgentService
         if (empty($name)) return null;
 
         $clean = trim($name);
-        $norm = self::normalizeString($clean);
+        $norm = MocasCommandRegistry::normalizeString($clean);
 
         // Alias courants dans le système camerounais
         if ($norm === 'ecm' || $norm === 'ec' || str_contains($norm, 'civique') || str_contains($norm, 'citoyennete')) {
@@ -2942,10 +2942,10 @@ class MocasAgentService
         if ($found) return $found;
 
         // 3. Recherche par mots-clés séparés (ex: "TROISIEME" et "ESPAGNOL")
-        $words = preg_split('/\s+/u', self::normalizeString($mapped));
+        $words = preg_split('/\s+/u', MocasCommandRegistry::normalizeString($mapped));
         $classes = Classe::where('school_id', $schoolId)->get();
         foreach ($classes as $c) {
-            $cNorm = self::normalizeString($c->nom);
+            $cNorm = MocasCommandRegistry::normalizeString($c->nom);
             $allMatch = true;
             foreach ($words as $w) {
                 if (mb_strlen($w) >= 3 && !str_contains($cNorm, $w)) {

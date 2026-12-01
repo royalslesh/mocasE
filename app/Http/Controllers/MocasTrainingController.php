@@ -18,7 +18,7 @@ class MocasTrainingController extends Controller
     public function index(Request $request)
     {
         $settings = MocasSetting::current();
-        $schools  = School::where('is_active', true)->orderBy('name')->get(['id', 'name', 'ville']);
+        $schools  = School::where('is_active', true)->orderBy('name')->get(['id', 'name', 'city']);
 
         $selectedSchoolId = $request->query('school_id', $schools->first()?->id);
         $selectedSchool   = $selectedSchoolId ? School::find($selectedSchoolId) : $schools->first();

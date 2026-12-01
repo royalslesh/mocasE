@@ -398,67 +398,18 @@
     if (!$student) {
         $student = new \App\Models\Eleve();
     }
-    $studentPhotoSrc = null;
     $rawPhoto = $student->photo_path ?? null;
-    if ($rawPhoto) {
-        if (str_starts_with($rawPhoto, 'http://') || str_starts_with($rawPhoto, 'https://')) {
-            $studentPhotoSrc = $rawPhoto;
-        } else {
-            $cleanPath = ltrim(preg_replace('#^storage/#', '', $rawPhoto), '/');
-            $candidates = [
-                storage_path('app/public/' . $cleanPath),
-                public_path('storage/' . $cleanPath),
-                public_path($cleanPath),
-            ];
-            foreach ($candidates as $filePath) {
-                if (file_exists($filePath) && is_file($filePath)) {
-                    $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
-                    $mime = in_array($ext, ['jpg', 'jpeg']) ? 'image/jpeg' : 'image/' . $ext;
-                    $studentPhotoSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($filePath));
-                    break;
-                }
-            }
-            if (!$studentPhotoSrc) {
-                $studentPhotoSrc = asset('storage/' . $cleanPath);
-            }
-        }
-    }
+    $studentPhotoSrc = \App\Services\OfficialHeaderService::resolveImageSrc($rawPhoto);
+    $anneeAcad = $rep['classe_info']['annee_academique'] ?? ($school->academic_year ?? (date('Y') . '-' . (date('Y') + 1)));
 @endphp
 
 <div class="page-container {{ !$loop->last ? 'page-break' : '' }}">
 
     {{-- EN-TÊTE OFFICIEL BILINGUE --}}
-    <div class="official-header">
-        <table class="header-table">
-            <tr>
-                <td class="hdr-left">
-                    <div class="rep-title">RÉPUBLIQUE DU CAMEROUN</div>
-                    <div class="rep-sub">Paix – Travail – Patrie</div>
-                    <div>MINISTÈRE DES ENSEIGNEMENTS SECONDAIRES</div>
-                    @if(!empty($school->city))
-                        <div>DÉLÉGATION RÉGIONALE / DÉPARTEMENTALE</div>
-                    @endif
-                </td>
-                <td class="hdr-center">
-                    @if(!empty($school->logo_path))
-                        <img src="{{ asset('storage/' . $school->logo_path) }}" alt="Logo" style="max-height: 14mm; max-width: 20mm; display:block; margin:0 auto;" />
-                    @endif
-                    <div class="school-name">{{ $school->name ?? 'ÉTABLISSEMENT SCOLAIRE' }}</div>
-                    @if(!empty($school->city) || !empty($school->contacts))
-                        <div class="school-details">
-                            {{ $school->city ?? '' }} @if(!empty($school->contacts)) — Tél: {{ $school->contacts }} @endif
-                        </div>
-                    @endif
-                </td>
-                <td class="hdr-right">
-                    <div class="rep-title">REPUBLIC OF CAMEROON</div>
-                    <div class="rep-sub">Peace – Work – Fatherland</div>
-                    <div>MINISTRY OF SECONDARY EDUCATION</div>
-                    <div style="margin-top:1mm; font-weight:bold;">Année Scolaire : {{ $rep['classe_info']['annee_academique'] ?? ($school->academic_year ?? '2025/2026') }}</div>
-                </td>
-            </tr>
-        </table>
-    </div>
+    @include('partials.bilingual-school-header', [
+        'school'       => $rep['school'] ?? $school ?? null,
+        'academicYear' => $anneeAcad,
+    ])
 
     {{-- BANDEAU TITRE DU BULLETIN --}}
     <div class="title-banner">
@@ -695,35 +646,27 @@
                             Conduite : <strong>{{ $rep['discipline']['conduite'] ?? 'Bonne' }}</strong>
                         </td>
                     </tr>
-                </table>
-            </td>
-
-            {{-- OBSERVATIONS ET SIGNATURES --}}
-            <td class="panel-col-signatures">
-                <div style="text-align:right; font-size:6.5pt; font-style:italic; margin-bottom:1.5mm;">
-                    Fait à {{ $school->city ?? 'Ngaoundéré' }}, le {{ now()->format('d/m/Y') }}
-                </div>
-                <div class="panel-title">OBSERVATIONS &amp; SIGNATURES OFFICIELLES</div>
-
-                <table class="signatures-table">
                     <tr>
-                        <td>
-                            <div style="font-weight:bold; text-transform:uppercase;">Signature Parents</div>
-                            <div class="sig-space"></div>
-                            <div style="border-top:1px dashed #94a3b8; font-size:5.5pt; color:#64748b; padding-top:0.5mm;">Vu et pris connaissance</div>
-                        </td>
-                        <td>
-                            <div style="font-weight:bold; text-transform:uppercase;">Le P. Principal</div>
-                            <div class="sig-space"></div>
-                            <div style="border-top:1px dashed #94a3b8; font-size:5.5pt; color:#64748b; padding-top:0.5mm;">{{ $rep['prof_principal']['name'] ?? 'Signature' }}</div>
-                        </td>
-                        <td>
-                            <div style="font-weight:bold; text-transform:uppercase;">{{ \App\Models\School::formatHeadTitle(is_array($school ?? null) ? ($school['head_title'] ?? null) : ($school->head_title ?? null)) }}</div>
-                            <div class="sig-space"></div>
-                            <div style="border-top:1px dashed #94a3b8; font-size:5.5pt; color:#64748b; padding-top:0.5mm;">Signature &amp; Cachet</div>
+                        <td style="font-weight:bold;">SIGNATURE PARENTS</td>
+                        <td colspan="2" style="height:6mm; vertical-align:bottom; font-size:5pt; color:#64748b;">
+                            Vu et pris connaissance
                         </td>
                     </tr>
                 </table>
+            </td>
+
+            {{-- VISA DIRECTION (SIGNATURE UNIQUE DU CHEF D'ÉTABLISSEMENT) --}}
+            <td class="panel-col-signatures" style="text-align:center;">
+                <div style="text-align:right; font-size:6.5pt; font-style:italic; margin-bottom:2mm;">
+                    {{ !empty($school->city) ? 'Fait à ' . $school->city . ', le ' : 'Le ' }}{{ now()->format('d/m/Y') }}
+                </div>
+                <div style="font-weight:900; font-size:7pt; text-transform:uppercase; margin-bottom:1.5mm; color:#0f172a;">
+                    {{ \App\Models\School::formatHeadTitle(is_array($school ?? null) ? ($school['head_title'] ?? null) : ($school->head_title ?? null)) }}
+                </div>
+                <div style="height: 14mm;"></div>
+                <div style="border-top:1px dashed #94a3b8; font-size:5.8pt; color:#64748b; padding-top:0.8mm; width:75%; margin:0 auto;">
+                    Signature &amp; Cachet Officiel
+                </div>
             </td>
         </tr>
     </table>

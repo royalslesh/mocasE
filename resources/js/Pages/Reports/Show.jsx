@@ -209,6 +209,14 @@ export default function Show({ auth, student, seq_data, trim_data, current_seq, 
         window.open(route('reports.pdf.tri', { id: student.id, trimestre }), '_blank');
     };
 
+    const downloadExcelSeq = () => {
+        window.location.href = route('reports.excel.seq', { id: student.id, sequence: current_seq });
+    };
+
+    const downloadExcelTri = () => {
+        window.location.href = route('reports.excel.tri', { id: student.id, trimestre });
+    };
+
     const getWhatsAppUrl = (phone, message) => {
         if (!phone) return null;
         let clean = String(phone).replace(/[^0-9]/g, '');
@@ -458,6 +466,21 @@ export default function Show({ auth, student, seq_data, trim_data, current_seq, 
                                 <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
                                 PDF Trimestre {trimestre}
                             </button>
+                        )}
+                        {/* Télécharger Excel séquentiel & trimestriel */}
+                        {can_print && (
+                            <>
+                                <button onClick={downloadExcelSeq}
+                                    className="px-4 py-2 rounded-lg text-sm font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 transition-all flex items-center">
+                                    <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                                    Excel Séq {current_seq}
+                                </button>
+                                <button onClick={downloadExcelTri}
+                                    className="px-4 py-2 rounded-lg text-sm font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 transition-all flex items-center">
+                                    <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                                    Excel Trim {trimestre}
+                                </button>
+                            </>
                         )}
 
                         {/* Envoyer aux parents via WhatsApp (100% GRATUIT) */}

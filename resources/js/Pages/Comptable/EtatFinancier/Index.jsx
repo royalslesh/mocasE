@@ -29,6 +29,13 @@ export default function EtatFinancierIndex({ school, classes = [], eleves = [], 
         window.open(`${route('finances.etat_financier.print')}?${params.toString()}`, '_blank');
     };
 
+    const handleExportExcel = () => {
+        const params = new URLSearchParams();
+        if (selectedClasse) params.append('classe_id', selectedClasse);
+        if (selectedStatut && selectedStatut !== 'tous') params.append('statut', selectedStatut);
+        window.location.href = `${route('finances.etat_financier.excel')}?${params.toString()}`;
+    };
+
     // Filtrage local en temps réel sur la recherche textuelle
     const filteredEleves = eleves.filter((e) => {
         if (!searchQuery) return true;
@@ -76,15 +83,26 @@ export default function EtatFinancierIndex({ school, classes = [], eleves = [], 
                         </p>
                     </div>
 
-                    <button
-                        onClick={handlePrint}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-black uppercase tracking-widest text-white rounded-xl shadow-md transition-all hover:opacity-90 active:scale-95 bg-emerald-600 hover:bg-emerald-700"
-                    >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                        </svg>
-                        Imprimer l'État Officiel
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                            onClick={handleExportExcel}
+                            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-black uppercase tracking-widest rounded-xl border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition-all active:scale-95"
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            Exporter Excel (.xlsx)
+                        </button>
+                        <button
+                            onClick={handlePrint}
+                            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-black uppercase tracking-widest text-white rounded-xl shadow-md transition-all hover:opacity-90 active:scale-95 bg-emerald-600 hover:bg-emerald-700"
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                            </svg>
+                            Imprimer l'État Officiel
+                        </button>
+                    </div>
                 </div>
             }
         >

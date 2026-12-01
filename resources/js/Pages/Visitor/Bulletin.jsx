@@ -291,6 +291,16 @@ export default function Bulletin({ eleve, school, notes = [], sequences = [], cu
                                 </a>
 
                                 <a
+                                    href={`/bulletin/${eleve.MATRICULE}/excel?seq=${currentSeq}`}
+                                    className="inline-flex items-center justify-center gap-2 px-5 py-3.5 text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 font-black rounded-2xl text-xs uppercase tracking-widest transition-all hover:bg-emerald-100 active:scale-95"
+                                >
+                                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                    Excel (.xlsx)
+                                </a>
+
+                                <a
                                     href={`https://wa.me/?text=${encodeURIComponent(`Bonjour, voici le bulletin de notes officiel de ${eleve.nom} ${eleve.prenom} (Matricule : ${eleve.MATRICULE}) pour la Séquence ${currentSeq} :\n${typeof window !== 'undefined' ? window.location.origin : ''}/bulletin/${eleve.MATRICULE}?seq=${currentSeq}`)}`}
                                     target="_blank"
                                     rel="noopener noreferrer"

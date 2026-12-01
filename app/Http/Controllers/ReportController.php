@@ -9,6 +9,8 @@ use App\Models\Note;
 use App\Models\School;
 use App\Models\TeacherAssignment;
 use App\Models\User;
+use App\Services\DocumentExcelExporter;
+use App\Services\ExcelExportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -294,18 +296,19 @@ class ReportController extends Controller
             'classe_info' => [
                 'id'               => $classe?->id,
                 'nom'              => $classe?->nom,
-                'annee_academique' => $classe?->annee_academique ?? (date('Y') . '-' . (date('Y') + 1)),
+                'annee_academique' => $classe?->annee_academique ?? ($school?->academic_year ?? (date('Y') . '-' . (date('Y') + 1))),
                 'section'          => $classe?->section,
             ],
             'school' => $school ? [
                 'name'          => $school->name,
+                'code'          => $school->code,
                 'head_title'    => $school->head_title,
                 'city'          => $school->city,
                 'region'        => $school->region,
                 'departement'   => $school->departement,
                 'contacts'      => $school->contacts,
                 'logo_path'     => $school->logo_path,
-                'academic_year' => $school->academic_year ?? '2025/2026',
+                'academic_year' => $school->academic_year ?? (date('Y') . '-' . (date('Y') + 1)),
                 'theme_color'   => $school->theme_color ?? 'emerald',
             ] : null,
         ];
@@ -579,6 +582,61 @@ class ReportController extends Controller
      */
     public function classBulletins(Request $request, $classeId, $sequence = 1)
     {
+        $payload = $this->buildClassBulletinsPayload($request, $classeId, $sequence);
+
+        return view('pdf.class_bulletins', $payload);
+    }
+
+    /**
+     * Export Excel (.xlsx) individuel d'un bulletin séquentiel
+     */
+    public function downloadExcel(Request $request, $id, $sequence)
+    {
+        $student = Eleve::with('classe')->findOrFail($id);
+        $data = $this->buildReportData($student, (int) $sequence);
+        $sheet = DocumentExcelExporter::buildStudentBulletinSheet($data, $student, "Bulletin Seq {$sequence}");
+        $filename = 'bulletin_' . str_replace(' ', '_', strtolower($student->nom)) . '_seq' . (int) $sequence . '.xlsx';
+
+        return app(ExcelExportService::class)->download($filename, [$sheet]);
+    }
+
+    /**
+     * Export Excel (.xlsx) individuel d'un bulletin trimestriel
+     */
+    public function downloadExcelTrimestre(Request $request, $id, $trimestre)
+    {
+        $student = Eleve::with('classe')->findOrFail($id);
+        $data = $this->buildTrimData($student, (int) $trimestre);
+        $sheet = DocumentExcelExporter::buildStudentBulletinSheet($data, $student, "Bulletin Trim {$trimestre}");
+        $filename = 'bulletin_' . str_replace(' ', '_', strtolower($student->nom)) . '_tri' . (int) $trimestre . '.xlsx';
+
+        return app(ExcelExportService::class)->download($filename, [$sheet]);
+    }
+
+    /**
+     * Export Excel (.xlsx) groupé de tous les bulletins d'une classe (récap + 1 feuille/élève)
+     */
+    public function classBulletinsExcel(Request $request, $classeId, $sequence = 1)
+    {
+        $payload = $this->buildClassBulletinsPayload($request, $classeId, $sequence);
+        $periode = $payload['isTrimestre'] ? $payload['trimestre'] : $payload['sequence'];
+
+        $sheets = DocumentExcelExporter::buildClassBulletinsWorkbook(
+            $payload['reports'],
+            $payload['classe'],
+            $payload['school'],
+            $payload['isTrimestre'],
+            $periode
+        );
+
+        $tag = $payload['isTrimestre'] ? ('trim' . $payload['trimestre']) : ('seq' . $payload['sequence']);
+        $filename = 'bulletins_' . str_replace([' ', "'"], '_', strtolower($payload['classe']->nom)) . '_' . $tag . '.xlsx';
+
+        return app(ExcelExportService::class)->download($filename, $sheets);
+    }
+
+    private function buildClassBulletinsPayload(Request $request, $classeId, $sequence): array
+    {
         $classe = Classe::with(['school', 'level'])->findOrFail($classeId);
         $school = $classe->school ?? School::find($classe->school_id);
 
@@ -589,7 +647,7 @@ class ReportController extends Controller
 
         $reports = [];
         $isTrimestre = $request->query('mode') === 'trimestre';
-        $trimestre = (int) ceil(((int)$sequence) / 2);
+        $trimestre = (int) ceil(((int) $sequence) / 2);
 
         foreach ($students as $student) {
             $rep = $isTrimestre
@@ -599,14 +657,161 @@ class ReportController extends Controller
             $reports[] = $rep;
         }
 
-        return view('pdf.class_bulletins', [
+        return [
             'reports'     => $reports,
             'classe'      => $classe,
             'school'      => $school,
             'sequence'    => (int) $sequence,
             'trimestre'   => $trimestre,
             'isTrimestre' => $isTrimestre,
-        ]);
+        ];
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // TABLEAUX D'HONNEUR (Séquentiel, Trimestriel & Par Classe)
+    // ─────────────────────────────────────────────────────────────────────────
+    public function downloadTableauHonneur(Request $request, $id, $sequence)
+    {
+        $student = Eleve::with('classe.professeurPrincipal')->findOrFail($id);
+        $seq = max(1, min(6, (int) $sequence));
+        $data = $this->buildReportData($student, $seq);
+
+        if ($data['moyenne_eleve'] === null || $data['moyenne_eleve'] < 12) {
+            return back()->with('error', "Cet élève n'est pas encore éligible au Tableau d'Honneur pour la Séquence {$seq}.");
+        }
+
+        $school = School::find($student->school_id);
+        $viewData = [
+            'school' => $school ?? $data['school'],
+            'single' => [
+                'student'      => $student,
+                'moyenne'      => $data['moyenne_eleve'],
+                'rang'         => $data['rang'],
+                'total_eleves' => $data['effectif_total'],
+                'classe'       => $student->classe,
+                'term_label'   => "Séquence {$seq}",
+            ],
+        ];
+
+        return $this->renderTableauHonneurResponse(
+            $request,
+            $viewData,
+            'tableau_honneur_' . str_replace(' ', '_', strtolower($student->nom)) . "_seq{$seq}.pdf"
+        );
+    }
+
+    public function downloadTableauHonneurTrimestre(Request $request, $id, $trimestre)
+    {
+        $student = Eleve::with('classe.professeurPrincipal')->findOrFail($id);
+        $trim = max(1, min(3, (int) $trimestre));
+        $data = $this->buildTrimData($student, $trim);
+
+        if ($data['moyenne_eleve'] === null || $data['moyenne_eleve'] < 12) {
+            return back()->with('error', "Cet élève n'est pas encore éligible au Tableau d'Honneur pour le Trimestre {$trim}.");
+        }
+
+        $trimLabels = [1 => '1er Trimestre', 2 => '2ème Trimestre', 3 => '3ème Trimestre'];
+        $school = School::find($student->school_id);
+        $viewData = [
+            'school' => $school ?? $data['school'],
+            'single' => [
+                'student'      => $student,
+                'moyenne'      => $data['moyenne_eleve'],
+                'rang'         => $data['rang'],
+                'total_eleves' => $data['effectif_total'],
+                'classe'       => $student->classe,
+                'term_label'   => $trimLabels[$trim] ?? "Trimestre {$trim}",
+            ],
+        ];
+
+        return $this->renderTableauHonneurResponse(
+            $request,
+            $viewData,
+            'tableau_honneur_' . str_replace(' ', '_', strtolower($student->nom)) . "_tri{$trim}.pdf"
+        );
+    }
+
+    public function classTableauHonneur(Request $request, $classeId, $sequence = 1)
+    {
+        $payload = $this->buildClassBulletinsPayload($request, $classeId, $sequence);
+        $isTrim = $payload['isTrimestre'];
+        $termLabel = $isTrim
+            ? ('Trimestre ' . $payload['trimestre'])
+            : ('Séquence ' . $payload['sequence']);
+
+        $honorees = collect($payload['reports'])
+            ->filter(function ($rep) {
+                $moy = $rep['moyenne_eleve'] ?? null;
+                $disc = $rep['discipline'] ?? [];
+                return $moy !== null && $moy >= 14 && ($disc['blames'] ?? 0) === 0 && ($disc['exclusions'] ?? 0) === 0;
+            })
+            ->sortBy(fn($rep) => $rep['rang'] ?? 99999)
+            ->map(function ($rep) use ($payload, $termLabel) {
+                return [
+                    'student'      => $rep['student'],
+                    'moyenne'      => $rep['moyenne_eleve'],
+                    'rang'         => $rep['rang'],
+                    'total_eleves' => $rep['effectif_total'],
+                    'classe'       => $payload['classe'],
+                    'term_label'   => $termLabel,
+                ];
+            })
+            ->values();
+
+        if ($request->query('format') === 'excel') {
+            $headers = ['Rang', 'Matricule', 'Nom', 'Prénom', 'Classe', 'Moyenne /20', 'Distinction'];
+            $header = ExcelExportService::buildOfficialHeaderRows(
+                $payload['school'],
+                "TABLEAU D'HONNEUR — {$payload['classe']->nom} — {$termLabel}",
+                count($headers),
+                $payload['classe']->annee_academique ?? null
+            );
+            $rows = $header['rows'];
+            $rows[] = array_map(fn($h) => ExcelExportService::cell($h, ExcelExportService::STYLE_HEADER), $headers);
+            foreach ($honorees as $item) {
+                $st = $item['student'];
+                $moy = (float) $item['moyenne'];
+                $dist = $moy >= 18 ? "Prix d'Excellence" : ($moy >= 16 ? 'Félicitations' : "Tableau d'Honneur");
+                $rows[] = [
+                    ExcelExportService::cell((int) ($item['rang'] ?? 0), ExcelExportService::STYLE_CELL_INT, 'n'),
+                    ExcelExportService::cell($st->MATRICULE ?? '—', ExcelExportService::STYLE_CELL_CENTER),
+                    ExcelExportService::cell(mb_strtoupper((string) $st->nom, 'UTF-8'), ExcelExportService::STYLE_CELL),
+                    ExcelExportService::cell((string) $st->prenom, ExcelExportService::STYLE_CELL),
+                    ExcelExportService::cell($payload['classe']->nom, ExcelExportService::STYLE_CELL_CENTER),
+                    ExcelExportService::cell($moy, ExcelExportService::STYLE_GOOD, 'n'),
+                    ExcelExportService::cell($dist, ExcelExportService::STYLE_CELL_CENTER),
+                ];
+            }
+            $tag = $isTrim ? ('tri' . $payload['trimestre']) : ('seq' . $payload['sequence']);
+            return app(ExcelExportService::class)->download(
+                'tableau_honneur_' . str_replace([' ', "'"], '_', strtolower($payload['classe']->nom)) . "_{$tag}.xlsx",
+                [['name' => "Tableau d'Honneur", 'rows' => $rows, 'merges' => $header['merges']]]
+            );
+        }
+
+        $viewData = [
+            'school'   => $payload['school'],
+            'honorees' => $honorees,
+        ];
+
+        $tag = $isTrim ? ('tri' . $payload['trimestre']) : ('seq' . $payload['sequence']);
+        return $this->renderTableauHonneurResponse(
+            $request,
+            $viewData,
+            'tableaux_honneur_' . str_replace([' ', "'"], '_', strtolower($payload['classe']->nom)) . "_{$tag}.pdf"
+        );
+    }
+
+    private function renderTableauHonneurResponse(Request $request, array $viewData, string $filename)
+    {
+        if ($request->query('format') !== 'html' && app()->bound('dompdf.wrapper')) {
+            $pdf = app('dompdf.wrapper');
+            $pdf->loadView('pdf.tableau_honneur', $viewData);
+            $pdf->setPaper('A4', 'landscape');
+            return $pdf->download($filename);
+        }
+
+        return view('pdf.tableau_honneur', $viewData);
     }
 
     // ─────────────────────────────────────────────────────────────────────────

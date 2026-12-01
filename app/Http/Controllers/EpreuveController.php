@@ -66,19 +66,27 @@ class EpreuveController extends Controller
 
         if ($user->role === 'enseignant') {
             // Uniquement les classes et matières attribuées à cet enseignant
-            $assignments = TeacherAssignment::where('teacher_id', $user->id)->get();
-            $assignedClassIds = $assignments->pluck('classe_id')->unique();
-            $assignedSubjectIds = $assignments->pluck('subject_id')->unique();
+            $assignments = TeacherAssignment::where('user_id', $user->id)->get();
+            $assignedClassIds = $assignments->pluck('classe_id')->filter()->unique();
+            $assignedSubjectIds = $assignments->pluck('subject_id')->filter()->unique();
 
-            $classes = Classe::where('school_id', $schoolId)
-                ->whereIn('id', $assignedClassIds)
-                ->orderBy('nom')
-                ->get(['id', 'nom']);
+            if ($assignments->isNotEmpty()) {
+                $classesQuery = Classe::where('school_id', $schoolId);
+                if ($assignedClassIds->isNotEmpty() && !$assignments->contains('classe_id', null)) {
+                    $classesQuery->whereIn('id', $assignedClassIds);
+                }
+                $classes = $classesQuery->orderBy('nom')->get(['id', 'nom']);
 
-            $matieres = Matiere::where('school_id', $schoolId)
-                ->whereIn('id', $assignedSubjectIds)
-                ->orderBy('nom')
-                ->get(['id', 'nom', 'coef']);
+                $matieresQuery = Matiere::where('school_id', $schoolId);
+                if ($assignedSubjectIds->isNotEmpty()) {
+                    $matieresQuery->whereIn('id', $assignedSubjectIds);
+                }
+                $matieres = $matieresQuery->orderBy('nom')->get(['id', 'nom', 'coef']);
+            } else {
+                // Pas d'affectations spécifiques enregistrées -> accès à toutes les classes et matières de l'école
+                $classes = Classe::where('school_id', $schoolId)->orderBy('nom')->get(['id', 'nom']);
+                $matieres = Matiere::where('school_id', $schoolId)->orderBy('nom')->get(['id', 'nom', 'coef']);
+            }
         } else {
             $classes = Classe::where('school_id', $schoolId)->orderBy('nom')->get(['id', 'nom']);
             $matieres = Matiere::where('school_id', $schoolId)->orderBy('nom')->get(['id', 'nom', 'coef']);
@@ -141,6 +149,25 @@ class EpreuveController extends Controller
 
         return redirect()->route('epreuves.edit', $epreuve->id)
             ->with('success', 'Épreuve créée. Vous pouvez maintenant composer vos parties et questions.');
+    }
+
+    /**
+     * Upload d'une image pour un bloc d'épreuve (schéma, document, illustration)
+     */
+    public function uploadImage(Request $request)
+    {
+        $request->validate([
+            'image' => 'required|image|mimes:jpeg,png,jpg,webp,svg,gif|max:5120',
+        ]);
+
+        $path = $request->file('image')->store('epreuves/images', 'public');
+        $url = asset('storage/' . $path);
+
+        return response()->json([
+            'success' => true,
+            'url'     => $url,
+            'path'    => $path,
+        ]);
     }
 
     /**

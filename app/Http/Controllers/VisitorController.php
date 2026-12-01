@@ -183,14 +183,21 @@ class VisitorController extends Controller
             $viewData = $reportController->buildTrimData($eleve, $trimestre);
             $viewData['student'] = $eleve;
             $viewName = 'pdf.bulletin_trimestre';
-            $filename = 'bulletin_' . str_replace([' ', "'"], '_', strtolower($eleve->nom)) . '_trim' . $trimestre . '.pdf';
+            $baseName = 'bulletin_' . str_replace([' ', "'"], '_', strtolower($eleve->nom)) . '_trim' . $trimestre;
         } else {
             $sequence = max(1, (int) $request->query('seq', 1));
             $viewData = $reportController->buildReportData($eleve, $sequence);
             $viewData['student'] = $eleve;
             $viewName = 'pdf.bulletin';
-            $filename = 'bulletin_' . str_replace([' ', "'"], '_', strtolower($eleve->nom)) . '_seq' . $sequence . '.pdf';
+            $baseName = 'bulletin_' . str_replace([' ', "'"], '_', strtolower($eleve->nom)) . '_seq' . $sequence;
         }
+
+        if ($request->query('format') === 'excel' || $request->routeIs('visitor.bulletin.excel')) {
+            $sheet = \App\Services\DocumentExcelExporter::buildStudentBulletinSheet($viewData, $eleve);
+            return app(\App\Services\ExcelExportService::class)->download($baseName . '.xlsx', [$sheet]);
+        }
+
+        $filename = $baseName . '.pdf';
 
         if (app()->bound('dompdf.wrapper')) {
             $pdf = app('dompdf.wrapper');
@@ -248,7 +255,7 @@ class VisitorController extends Controller
             'eleve'      => $eleve->only(['id', 'nom', 'prenom', 'MATRICULE', 'classe_id', 'school_id']),
             'epreuves'   => $parMatiere,
             'classe'     => $classe ? $classe->only(['id', 'nom', 'niveau']) : null,
-            'school'     => $school ? $school->only(['id', 'name', 'logo', 'ville', 'region']) : null,
+            'school'     => $school ? $school->only(['id', 'name', 'logo', 'city', 'region']) : null,
             'error'      => null,
             'searched'   => strtoupper($matricule),
         ]);

@@ -36,6 +36,14 @@ export default function Index({ auth, students, classes = [] }) {
         setShowExportModal(false);
     };
 
+    const handleExportStudentsExcel = () => {
+        const params = new URLSearchParams();
+        if (exportClasse) params.append('classe_id', exportClasse);
+        if (exportFiltre) params.append('filtre', exportFiltre);
+        window.location.href = `${route('exports.students.excel')}?${params.toString()}`;
+        setShowExportModal(false);
+    };
+
     const handlePrintCards = () => {
         const params = new URLSearchParams();
         if (exportClasse) params.append('classe_id', exportClasse);
@@ -49,6 +57,15 @@ export default function Index({ auth, students, classes = [] }) {
             return;
         }
         window.open(`/reports/class/${exportClasse}/sequence/${exportSequence}`, '_blank');
+        setShowExportModal(false);
+    };
+
+    const handleExportClassBulletinsExcel = () => {
+        if (!exportClasse) {
+            alert('Veuillez sélectionner une classe spécifique pour exporter les bulletins en Excel.');
+            return;
+        }
+        window.location.href = `/reports/class/${exportClasse}/excel/sequence/${exportSequence}`;
         setShowExportModal(false);
     };
 
@@ -561,6 +578,22 @@ export default function Index({ auth, students, classes = [] }) {
                                 >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
                                     Liste d'Appel (PDF)
+                                </button>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <button
+                                    onClick={handleExportClassBulletinsExcel}
+                                    className="py-3 px-4 text-xs font-black uppercase tracking-wider text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/30 border border-teal-300 dark:border-teal-700 rounded-xl sm:rounded-2xl transition-all hover:bg-teal-100 active:scale-95 flex items-center justify-center gap-2"
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                                    Bulletins Excel (.xlsx)
+                                </button>
+                                <button
+                                    onClick={handleExportStudentsExcel}
+                                    className="py-3 px-4 text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-700 rounded-xl sm:rounded-2xl transition-all hover:bg-emerald-100 active:scale-95 flex items-center justify-center gap-2"
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                                    Liste Élèves Excel (.xlsx)
                                 </button>
                             </div>
                             <button

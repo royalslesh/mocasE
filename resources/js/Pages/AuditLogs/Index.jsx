@@ -114,8 +114,23 @@ export default function AuditLogsIndex({ school, logs, stats = {}, allowedCatego
                         </p>
                     </div>
 
-                    <div className="text-xs font-mono text-gray-500 bg-gray-100 dark:bg-gray-800 px-3.5 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700">
-                        Profil actif : <strong className="text-gray-800 dark:text-gray-200">{getRoleBadge(userRole)}</strong>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <a
+                            href={route('audit.excel', {
+                                category: selectedCategory || undefined,
+                                periode: selectedPeriode !== 'tous' ? selectedPeriode : undefined,
+                                search: search || undefined,
+                            })}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 transition-all"
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            Exporter Excel (.xlsx)
+                        </a>
+                        <div className="text-xs font-mono text-gray-500 bg-gray-100 dark:bg-gray-800 px-3.5 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700">
+                            Profil actif : <strong className="text-gray-800 dark:text-gray-200">{getRoleBadge(userRole)}</strong>
+                        </div>
                     </div>
                 </div>
             }

@@ -8,6 +8,8 @@ use App\Models\School;
 use App\Models\SchoolFeeConfig;
 use App\Models\StudentPayment;
 use App\Services\AuditLogger;
+use App\Services\DocumentExcelExporter;
+use App\Services\ExcelExportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -476,6 +478,11 @@ class StudentPaymentController extends Controller
         });
 
         $classe = $classeId ? Classe::find($classeId) : null;
+
+        if ($request->query('format') === 'excel' || $request->routeIs('finances.etat_financier.excel')) {
+            $sheets = DocumentExcelExporter::buildEtatFinancierSheets($school, $eleves, $classe, $statut);
+            return app(ExcelExportService::class)->download('etat_financier_' . date('Y-m-d') . '.xlsx', $sheets);
+        }
 
         return view('exports.etat-financier', [
             'school'   => $school,
