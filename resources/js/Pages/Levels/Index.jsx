@@ -64,6 +64,28 @@ export default function Index({ auth, levels, available_censeurs, available_surv
             <Head title="Niveaux" />
 
             <div className="space-y-10">
+                {/* Initialisation rapide par cycle (Maternelle / Primaire / Secondaire) */}
+                <div className="bg-white dark:bg-[var(--dark-bg)] p-6 rounded-3xl shadow-sm border border-gray-100 dark:border-white/5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600">Multi-Cycles (MINEDUB &amp; MINESEC)</p>
+                        <h3 className="text-sm font-black text-gray-900 dark:text-white">Initialiser les niveaux d'un cycle en 1 clic</h3>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'maternelle', section: 'francophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-pink-50 text-pink-700 hover:bg-pink-100 transition-colors">
+                            + Maternelle FR
+                        </button>
+                        <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'maternelle', section: 'anglophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-pink-50 text-pink-700 hover:bg-pink-100 transition-colors">
+                            + Nursery EN
+                        </button>
+                        <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'primaire', section: 'francophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors">
+                            + Primaire FR (SIL-CM2)
+                        </button>
+                        <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'primaire', section: 'anglophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors">
+                            + Primary EN (Class 1-6)
+                        </button>
+                    </div>
+                </div>
+
                 {/* Edit Form Card (Visible only when editing) */}
                 {isEditing && (
                     <div className="bg-white dark:bg-[var(--dark-bg)] p-10 rounded-[2.5rem] shadow-2xl border border-gray-100 dark:border-white/5 animate-in fade-in slide-in-from-top duration-500">

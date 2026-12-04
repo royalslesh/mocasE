@@ -187,6 +187,14 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         Route::get('/epreuves/{id}/pdf/{mode?}', [\App\Http\Controllers\EpreuveController::class, 'downloadPdf'])->name('epreuves.pdf');
         // Annales (toutes épreuves validées) — personnel authentifié
         Route::get('/annales', [\App\Http\Controllers\EpreuveController::class, 'annales'])->name('epreuves.annales');
+
+        // Espace Maîtresse (Primaire / Maternelle : Profils élèves, Fiches à colorier/lire/dictée, Cahier de texte virtuel)
+        Route::get('/maitresse', [\App\Http\Controllers\MaitresseController::class, 'index'])->name('maitresse.workspace');
+        Route::post('/maitresse/skill-profiles', [\App\Http\Controllers\MaitresseController::class, 'storeSkillProfile'])->name('maitresse.skill_profiles.store');
+        Route::post('/maitresse/sheets', [\App\Http\Controllers\MaitresseController::class, 'storeSheet'])->name('maitresse.sheets.store');
+        Route::get('/maitresse/sheets/{id}/pdf', [\App\Http\Controllers\MaitresseController::class, 'downloadSheetPdf'])->name('maitresse.sheets.pdf');
+        Route::post('/maitresse/logbooks', [\App\Http\Controllers\MaitresseController::class, 'storeLogbook'])->name('maitresse.logbooks.store');
+        Route::post('/maitresse/logbooks/{id}/review', [\App\Http\Controllers\MaitresseController::class, 'reviewLogbook'])->name('maitresse.logbooks.review');
     });
 
     // Student & Report Routes

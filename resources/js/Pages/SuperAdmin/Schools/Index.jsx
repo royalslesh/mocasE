@@ -12,7 +12,10 @@ export default function Index({ schools }) {
         proviseur_email: '',
         adjoint_name: '',
         adjoint_email: '',
-        sections_config: { anglophone: 0, francophone: 0 },
+        cycle: 'secondaire',
+        section: 'francophone',
+        head_title: 'Proviseur',
+        sections_config: { anglophone: 0, francophone: 1 },
         theme_color: 'emerald'
     });
 
@@ -180,6 +183,52 @@ export default function Index({ schools }) {
                                 <div>
                                     <p className="text-sm font-black text-blue-900 dark:text-blue-100 uppercase tracking-tight">Identifiants par défaut</p>
                                     <p className="text-xs font-bold text-blue-600/80 dark:text-blue-400 mt-1">Le mot de passe provisoire pour le Proviseur sera <span className="bg-white dark:bg-[#0a0f0d] px-2 py-0.5 rounded-md text-blue-900 dark:text-blue-100 border border-blue-200 dark:border-blue-800">Mocas2026</span></p>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className="space-y-2">
+                                    <label className="text-xs font-black uppercase tracking-widest px-2" style={{ color: 'var(--primary-color)' }}>Cycle de l'école</label>
+                                    <select
+                                        value={data.cycle}
+                                        onChange={e => {
+                                            const c = e.target.value;
+                                            setData(prev => ({
+                                                ...prev,
+                                                cycle: c,
+                                                head_title: c === 'secondaire' ? 'Proviseur' : 'Directeur',
+                                            }));
+                                        }}
+                                        className="w-full bg-gray-50 dark:bg-white/5 border-0 rounded-2xl p-4 font-bold text-gray-900 dark:text-white"
+                                    >
+                                        <option value="secondaire">Secondaire (MINESEC)</option>
+                                        <option value="primaire">Primaire (MINEDUB)</option>
+                                        <option value="maternelle">Maternelle (MINEDUB)</option>
+                                    </select>
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-black uppercase tracking-widest px-2" style={{ color: 'var(--primary-color)' }}>Sous-système</label>
+                                    <select
+                                        value={data.section}
+                                        onChange={e => setData('section', e.target.value)}
+                                        className="w-full bg-gray-50 dark:bg-white/5 border-0 rounded-2xl p-4 font-bold text-gray-900 dark:text-white"
+                                    >
+                                        <option value="francophone">Francophone</option>
+                                        <option value="anglophone">Anglophone</option>
+                                    </select>
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-black uppercase tracking-widest px-2" style={{ color: 'var(--primary-color)' }}>Titre du Chef</label>
+                                    <select
+                                        value={data.head_title}
+                                        onChange={e => setData('head_title', e.target.value)}
+                                        className="w-full bg-gray-50 dark:bg-white/5 border-0 rounded-2xl p-4 font-bold text-gray-900 dark:text-white"
+                                    >
+                                        <option value="Proviseur">Proviseur</option>
+                                        <option value="Directeur">Directeur</option>
+                                        <option value="Directrice">Directrice</option>
+                                        <option value="Principal">Principal</option>
+                                    </select>
                                 </div>
                             </div>
 

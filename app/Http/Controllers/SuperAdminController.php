@@ -29,15 +29,26 @@ class SuperAdminController extends Controller
             'proviseur_email' => 'required|email|unique:users,email',
             'adjoint_name' => 'nullable|string|max:255',
             'adjoint_email' => 'nullable|email|unique:users,email',
+            'cycle' => 'nullable|in:secondaire,primaire,maternelle',
+            'section' => 'nullable|in:francophone,anglophone',
+            'head_title' => 'nullable|string|max:100',
             'sections_config' => 'nullable|array',
             'theme_color' => 'nullable|string|max:50',
         ]);
 
-        return DB::transaction(function () use ($request) {
+        $cycle = $request->input('cycle', 'secondaire');
+        $section = $request->input('section', 'francophone');
+        $defaultHeadTitle = in_array($cycle, ['primaire', 'maternelle'], true) ? 'Directeur' : 'Proviseur';
+        $sectionsConfig = array_merge($request->sections_config ?? [], [
+            'cycle'   => $cycle,
+            'section' => $section,
+        ]);
+
+        return DB::transaction(function () use ($request, $cycle, $section, $defaultHeadTitle, $sectionsConfig) {
             $school = School::create([
                 'name' => $request->name,
-                'head_title' => $request->head_title ?: 'Proviseur',
-                'sections_config' => $request->sections_config,
+                'head_title' => $request->head_title ?: $defaultHeadTitle,
+                'sections_config' => $sectionsConfig,
                 'theme_color' => $request->theme_color ?? 'emerald',
                 'super_admin_consent' => true, // Granted by default — Proviseur can revoke
             ]);
@@ -63,26 +74,19 @@ class SuperAdminController extends Controller
                 $school->update(['adjoint_id' => $adjoint->id]);
             }
 
-            // Automate creation of 7 levels for the new school
-            $defaultLevels = [
-                ['name' => 'Sixième', 'order' => 1],
-                ['name' => 'Cinquième', 'order' => 2],
-                ['name' => 'Quatrième', 'order' => 3],
-                ['name' => 'Troisième', 'order' => 4],
-                ['name' => 'Seconde', 'order' => 5],
-                ['name' => 'Première', 'order' => 6],
-                ['name' => 'Terminale', 'order' => 7],
-            ];
+            // Automate creation of official levels according to the chosen cycle (Secondaire, Primaire, Maternelle)
+            $defaultLevels = \App\Services\EducationCycleService::getPresetLevels($cycle, $section);
 
             foreach ($defaultLevels as $levelData) {
                 \App\Models\Level::create([
-                    'name' => $levelData['name'],
-                    'order' => $levelData['order'],
+                    'name'      => $levelData['name'],
+                    'section'   => $levelData['section'],
+                    'order'     => $levelData['order'],
                     'school_id' => $school->id,
                 ]);
             }
 
-            return redirect()->back()->with('success', 'École, Proviseur et Niveaux créés avec succès.');
+            return redirect()->back()->with('success', "École ({$cycle}), Responsable et Niveaux créés avec succès.");
         });
     }
 
