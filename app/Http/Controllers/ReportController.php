@@ -505,27 +505,56 @@ class ReportController extends Controller
             ]);
         }
 
-        $sequence = (int) $request->query('seq', 1);
+        $sequence = max(1, min(6, (int) $request->query('seq', 1)));
         $trimestre = (int) ceil($sequence / 2);
         $isTrimestre = $request->query('mode') === 'trimestre';
 
-        $data = $isTrimestre
-            ? $this->buildTrimData($student, $trimestre)
-            : $this->buildReportData($student, $sequence);
+        $seqData = $this->buildReportData($student, $sequence);
+        $trimData = $this->buildTrimData($student, $trimestre);
+        $data = $isTrimestre ? $trimData : $seqData;
+
+        $availableSeqs = Note::where('eleve_id', $student->id)
+            ->where('classe_id', $student->classe_id)
+            ->select('sequence')
+            ->distinct()
+            ->orderBy('sequence')
+            ->pluck('sequence')
+            ->map(fn($s) => (int) $s)
+            ->values();
+
+        $isSigned = \App\Models\ReportCardSignature::where('student_id', $student->id)
+            ->where('term', "Séquence {$sequence}")
+            ->exists();
+
+        $headerData = \App\Services\OfficialHeaderService::build(
+            $school ?? ($seqData['school'] ?? null),
+            $seqData['classe_info']['annee_academique'] ?? null
+        );
+        if (!empty($school?->logo_url)) {
+            $headerData['logo_src'] = $school->logo_url;
+        }
 
         return Inertia::render('Reports/Show', [
-            'report'      => $data,
-            'student'     => array_merge($student->toArray(), [
+            'report'         => $data,
+            'seq_data'       => $seqData,
+            'trim_data'      => $trimData,
+            'header_data'    => $headerData,
+            'student'        => array_merge($student->toArray(), [
                 'photo_url' => $student->photo_path
                     ? (str_starts_with($student->photo_path, 'http')
                         ? $student->photo_path
                         : asset('storage/' . $student->photo_path))
                     : null,
             ]),
-            'is_published'=> true,
-            'currentSeq'  => $sequence,
-            'currentTrim' => $trimestre,
-            'isTrimMode'  => $isTrimestre,
+            'is_published'   => true,
+            'current_seq'    => $sequence,
+            'currentSeq'     => $sequence,
+            'currentTrim'    => $trimestre,
+            'isTrimMode'     => $isTrimestre,
+            'available_seqs' => $availableSeqs->isNotEmpty() ? $availableSeqs : collect([1, 2, 3, 4, 5, 6]),
+            'is_signed'      => $isSigned,
+            'can_sign'       => in_array($user->role, ['proviseur', 'super_admin'], true),
+            'can_print'      => true,
         ]);
     }
 

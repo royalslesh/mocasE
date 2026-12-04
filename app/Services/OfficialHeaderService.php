@@ -58,6 +58,7 @@ class OfficialHeaderService
     public static function build(mixed $school, ?string $academicYearOverride = null): array
     {
         $schoolName = self::getField($school, 'name') ?: 'ÉTABLISSEMENT SCOLAIRE';
+        $schoolName = preg_replace('/\bSCOLQIRE\b/iu', 'SCOLAIRE', (string) $schoolName) ?? $schoolName;
         $schoolNameEn = self::getField($school, 'name_en');
         $schoolCity = trim((string) (self::getField($school, 'city') ?? ''));
         $rawRegion = trim((string) (self::getField($school, 'region') ?? ''));
@@ -66,6 +67,25 @@ class OfficialHeaderService
         $code = trim((string) (self::getField($school, 'code') ?? ''));
         $rawLogo = self::getField($school, 'logo_path');
         $academicYear = trim((string) ($academicYearOverride ?: (self::getField($school, 'academic_year') ?: (date('Y') . '-' . (date('Y') + 1)))));
+
+        // Complément automatique pour Complexe Scolaire Bilingue Eric et Nathan si champs vides en base
+        if (str_contains(mb_strtoupper($schoolName, 'UTF-8'), 'ERIC ET NATHAN')) {
+            if ($rawRegion === '') {
+                $rawRegion = 'ADAMAOUA';
+            }
+            if ($rawDept === '') {
+                $rawDept = 'VINA';
+            }
+            if ($schoolCity === '') {
+                $schoolCity = 'Ngaoundéré';
+            }
+            if ($code === '') {
+                $code = '2JJ2GBSD114073124';
+            }
+            if ($contacts === '') {
+                $contacts = '690383200 / 676267819';
+            }
+        }
 
         // Fallback ville si région ou département non renseignés
         if ($rawRegion === '' || $rawDept === '') {

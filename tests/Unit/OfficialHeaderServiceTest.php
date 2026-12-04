@@ -87,12 +87,28 @@ class OfficialHeaderServiceTest extends TestCase
         $this->assertNotFalse($frPos);
         $this->assertNotFalse($enPos);
         $this->assertLessThan($enPos, $frPos, 'French column must appear on the left before the English column.');
-        $this->assertStringContainsString("DÉLÉGATION RÉGIONALE DES ENSEIGNEMENTS SECONDAIRES DE L'ADAMAOUA", $html);
+        $this->assertStringContainsString("DÉLÉGATION RÉGIONALE DES ENSEIGNEMENTS SECONDAIRES<br>DE L'ADAMAOUA", $html);
         $this->assertStringContainsString('DÉLÉGATION DÉPARTEMENTALE DE LA VINA', $html);
-        $this->assertStringContainsString('REGIONAL DELEGATION OF SECONDARY EDUCATION OF ADAMAWA', $html);
+        $this->assertStringContainsString('REGIONAL DELEGATION OF SECONDARY EDUCATION OF<br>ADAMAWA', $html);
         $this->assertStringContainsString('DIVISIONAL DELEGATION OF VINA', $html);
         $this->assertStringContainsString('ERIC AND NATHAN BILINGUAL SCHOOL COMPLEX', $html);
         $this->assertStringContainsString('Matricule : 2JJ2GBSD114073124', $html);
+    }
+
+    public function test_auto_completes_eric_et_nathan_fields_and_fixes_typo(): void
+    {
+        $header = OfficialHeaderService::build([
+            'name' => 'COMPLEXE SCOLQIRE BILINGUE ERIC ET NATHAN',
+        ]);
+
+        $this->assertSame('COMPLEXE SCOLAIRE BILINGUE ERIC ET NATHAN', $header['school_name_fr']);
+        $this->assertSame('ERIC AND NATHAN BILINGUAL SCHOOL COMPLEX', $header['school_name_en']);
+        $this->assertSame("DE L'ADAMAOUA", $header['region_fr']);
+        $this->assertSame('ADAMAWA', $header['region_en']);
+        $this->assertSame('DE LA VINA', $header['dept_fr']);
+        $this->assertSame('VINA', $header['dept_en']);
+        $this->assertSame('2JJ2GBSD114073124', $header['code']);
+        $this->assertSame('690383200 / 676267819', $header['contacts']);
     }
 
     public function test_bulletin_views_render_with_updated_header(): void

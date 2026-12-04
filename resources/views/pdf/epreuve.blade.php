@@ -47,35 +47,6 @@
             line-height: 1.2;
         }
 
-        /* En-tête officiel */
-        .header-table {
-            width: 100%;
-            table-layout: fixed;
-            border-collapse: collapse;
-            margin-bottom: 2mm;
-            border-bottom: 1.2px solid #0f172a;
-            padding-bottom: 2mm;
-        }
-        .hdr-col {
-            vertical-align: top;
-            text-align: center;
-            font-size: 6.2pt;
-            line-height: 1.25;
-            word-wrap: break-word;
-        }
-        .rep-title {
-            font-weight: 800;
-            text-transform: uppercase;
-            font-size: 6.8pt;
-        }
-        .school-name {
-            font-size: 8.5pt;
-            font-weight: 900;
-            text-transform: uppercase;
-            color: #0f172a;
-            margin: 1mm 0;
-        }
-
         /* Cartouche de l'épreuve */
         .cartouche-table {
             width: 100%;

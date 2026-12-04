@@ -152,7 +152,7 @@ function StatCard({ label, value, sub, color }) {
 // ═══════════════════════════════════════════════════════════════════════════════
 // PAGE PRINCIPALE
 // ═══════════════════════════════════════════════════════════════════════════════
-export default function Show({ auth, student, seq_data, trim_data, current_seq, available_seqs, is_signed, can_sign, can_print, is_published = true, message }) {
+export default function Show({ auth, student, seq_data, trim_data, header_data, current_seq, available_seqs, is_signed, can_sign, can_print, is_published = true, message }) {
     const { school_name } = usePage().props;
     const [activeTab, setActiveTab] = useState('seq'); // 'seq' | 'tri'
     const [signing, setSigning] = useState(false);
@@ -280,25 +280,97 @@ export default function Show({ auth, student, seq_data, trim_data, current_seq, 
                     ))}
                 </div>
 
-                {/* ── En-tête Établissement (aperçu) ─────────────────────── */}
-                <div className="rounded-xl overflow-hidden border-2 shadow-sm" style={{ borderColor: theme.main }}>
-                    <div className="px-5 py-3 flex items-center justify-between" style={{ backgroundColor: theme.main }}>
-                        <div className="text-white">
-                            <div className="text-xs font-bold">RÉPUBLIQUE DU CAMEROUN — Paix Travail Patrie</div>
+                {/* ── En-tête Établissement Officiel Bilingue (aperçu) ─────── */}
+                <div className="rounded-xl overflow-hidden border-2 shadow-sm bg-white dark:bg-gray-900" style={{ borderColor: theme.main }}>
+                    <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center text-gray-900 dark:text-gray-100">
+                        {/* Volet Français (Gauche) */}
+                        <div className="md:col-span-5 text-center text-[11px] leading-snug space-y-0.5">
+                            <div className="font-black uppercase tracking-wide">RÉPUBLIQUE DU CAMEROUN</div>
+                            <div className="italic text-[10px] text-gray-600 dark:text-gray-400">Paix – Travail – Patrie</div>
+                            <div className="text-[9px] text-gray-400 tracking-widest">*********</div>
+                            <div className="font-bold uppercase">MINISTÈRE DES ENSEIGNEMENTS SECONDAIRES</div>
+                            {header_data?.region_fr && (
+                                <>
+                                    <div className="text-[9px] text-gray-400 tracking-widest">*********</div>
+                                    <div className="uppercase">
+                                        DÉLÉGATION RÉGIONALE DES ENSEIGNEMENTS SECONDAIRES<br />
+                                        {header_data.region_fr}
+                                    </div>
+                                </>
+                            )}
+                            {header_data?.dept_fr && (
+                                <>
+                                    <div className="text-[9px] text-gray-400 tracking-widest">*********</div>
+                                    <div className="uppercase">DÉLÉGATION DÉPARTEMENTALE {header_data.dept_fr}</div>
+                                </>
+                            )}
+                            <div className="text-[9px] text-gray-400 tracking-widest">*********</div>
+                            <div className="font-black text-xs uppercase" style={{ color: theme.text }}>
+                                {header_data?.school_name_fr ?? data?.school?.name ?? school_name ?? 'ÉTABLISSEMENT SCOLAIRE'}
+                            </div>
+                            <div className="text-[9px] text-gray-400 tracking-widest">***********</div>
+                            {(header_data?.contacts || data?.school?.contacts) && (
+                                <div className="text-[10px]">Tél : {header_data?.contacts ?? data?.school?.contacts}</div>
+                            )}
+                            <div className="font-bold text-[10px]">
+                                Année Scolaire {header_data?.academic_year ?? data?.classe_info?.annee_academique ?? ''}
+                            </div>
+                            {(header_data?.code || data?.school?.code) && (
+                                <div className="text-[10px]">Matricule : {header_data?.code ?? data?.school?.code}</div>
+                            )}
                         </div>
-                        <div className="text-white text-right">
-                            <div className="text-xs font-bold">REPUBLIC OF CAMEROON — Peace Work Fatherland</div>
+
+                        {/* Logo (Centre) */}
+                        <div className="md:col-span-2 flex items-center justify-center">
+                            {header_data?.logo_src ? (
+                                <img src={header_data.logo_src} alt="Logo" className="max-h-20 max-w-24 object-contain" />
+                            ) : (
+                                <div className="px-3 py-4 border border-dashed border-gray-300 rounded-lg text-[10px] font-bold text-gray-400 text-center">
+                                    LOGO
+                                </div>
+                            )}
                         </div>
-                    </div>
-                    <div className="px-5 py-3 text-center" style={{ backgroundColor: theme.light }}>
-                        <div className="text-base font-extrabold uppercase tracking-wider" style={{ color: theme.text }}>
-                            {data?.school?.name ?? school_name ?? 'Établissement'}
+
+                        {/* Volet Anglais (Droite) */}
+                        <div className="md:col-span-5 text-center text-[11px] leading-snug space-y-0.5">
+                            <div className="font-black uppercase tracking-wide">REPUBLIC OF CAMEROON</div>
+                            <div className="italic text-[10px] text-gray-600 dark:text-gray-400">Peace – Work – Fatherland</div>
+                            <div className="text-[9px] text-gray-400 tracking-widest">*********</div>
+                            <div className="font-bold uppercase">MINISTRY OF SECONDARY EDUCATION</div>
+                            {header_data?.region_en && (
+                                <>
+                                    <div className="text-[9px] text-gray-400 tracking-widest">*********</div>
+                                    <div className="uppercase">
+                                        REGIONAL DELEGATION OF SECONDARY EDUCATION OF<br />
+                                        {header_data.region_en}
+                                    </div>
+                                </>
+                            )}
+                            {header_data?.dept_en && (
+                                <>
+                                    <div className="text-[9px] text-gray-400 tracking-widest">*********</div>
+                                    <div className="uppercase">DIVISIONAL DELEGATION OF {header_data.dept_en}</div>
+                                </>
+                            )}
+                            <div className="text-[9px] text-gray-400 tracking-widest">*********</div>
+                            <div className="font-black text-xs uppercase" style={{ color: theme.text }}>
+                                {header_data?.school_name_en ?? data?.school?.name ?? school_name ?? 'SCHOOL'}
+                            </div>
+                            <div className="text-[9px] text-gray-400 tracking-widest">***********</div>
+                            {(header_data?.contacts || data?.school?.contacts) && (
+                                <div className="text-[10px]">Tel: {header_data?.contacts ?? data?.school?.contacts}</div>
+                            )}
+                            <div className="font-bold text-[10px]">
+                                School Year {header_data?.academic_year ?? data?.classe_info?.annee_academique ?? ''}
+                            </div>
+                            {(header_data?.code || data?.school?.code) && (
+                                <div className="text-[10px]">Matricule : {header_data?.code ?? data?.school?.code}</div>
+                            )}
                         </div>
-                        {data?.school?.city && <div className="text-xs text-gray-500 mt-0.5">{data.school.city}{data.school.contacts ? ` | Tél: ${data.school.contacts}` : ''}</div>}
                     </div>
                     <div className="px-5 py-2 text-center text-white text-xs font-bold uppercase tracking-widest" style={{ backgroundColor: theme.main }}>
                         {activeTab === 'seq'
-                            ? `BULLETIN DE NOTES — SÉQUENCE ${current_seq} — Année ${data?.classe_info?.annee_academique ?? ''}`
+                            ? `BULLETIN DE NOTES — SÉQUENCE ${current_seq} — Année ${header_data?.academic_year ?? data?.classe_info?.annee_academique ?? ''}`
                             : `BULLETIN TRIMESTRIEL — ${['PREMIER','DEUXIÈME','TROISIÈME'][trimestre-1] ?? trimestre} TRIMESTRE (Séq ${seq1} & ${seq2})`
                         }
                     </div>

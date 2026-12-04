@@ -71,53 +71,6 @@
         background: #ffffff;
     }
 
-    /* ── EN-TÊTE OFFICIEL BILINGUE ── */
-    .official-header {
-        width: 100%;
-        margin-bottom: 1.5mm;
-        border-bottom: 0.8px solid #334155;
-        padding-bottom: 1.2mm;
-    }
-    .header-table {
-        width: 100%;
-        border-collapse: collapse;
-    }
-    .hdr-left, .hdr-right {
-        width: 36%;
-        text-align: center;
-        vertical-align: top;
-        font-size: 5.4pt;
-        line-height: 1.2;
-    }
-    .hdr-center {
-        width: 28%;
-        text-align: center;
-        vertical-align: middle;
-    }
-    .rep-title {
-        font-weight: 800;
-        text-transform: uppercase;
-        font-size: 5.9pt;
-        letter-spacing: 0.2px;
-    }
-    .rep-sub {
-        font-style: italic;
-        font-size: 5.1pt;
-        color: #475569;
-    }
-    .separator-stars {
-        font-size: 4.8pt;
-        color: #64748b;
-        margin: 0.3mm 0;
-    }
-    .school-name-hdr {
-        font-size: 7.2pt;
-        font-weight: 900;
-        color: #0f172a;
-        text-transform: uppercase;
-        margin-top: 0.5mm;
-    }
-
     /* ── SECTION IDENTITÉ & PHOTO (MODÈLE EXCEL) ── */
     .identity-container {
         width: 100%;
@@ -349,7 +302,7 @@
         line-height: 1.1;
     }
     /* Tout le contenu passe au-dessus du filigrane */
-    .official-header,
+    .bsh-wrapper,
     .identity-container,
     .notes-table,
     .eval-summary-table,

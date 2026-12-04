@@ -31,54 +31,6 @@
         background: #ffffff;
     }
 
-    /* ── EN-TÊTE OFFICIEL ── */
-    .official-header {
-        width: 100%;
-        margin-bottom: 1.5mm;
-        border-bottom: 0.8px solid #334155;
-        padding-bottom: 1.2mm;
-    }
-    .header-table {
-        width: 100%;
-        border-collapse: collapse;
-    }
-    .hdr-left, .hdr-right {
-        width: 32%;
-        text-align: center;
-        vertical-align: top;
-        font-size: 5.6pt;
-        line-height: 1.25;
-    }
-    .hdr-center {
-        width: 36%;
-        text-align: center;
-        vertical-align: middle;
-    }
-    .rep-title {
-        font-weight: 800;
-        text-transform: uppercase;
-        font-size: 6pt;
-        letter-spacing: 0.2px;
-    }
-    .rep-sub {
-        font-style: italic;
-        font-size: 5.2pt;
-        color: #475569;
-    }
-    .school-name {
-        font-size: 8.5pt;
-        font-weight: 900;
-        color: {{ $mainColor }};
-        text-transform: uppercase;
-        letter-spacing: 0.4px;
-        margin-top: 0.6mm;
-    }
-    .school-details {
-        font-size: 5.4pt;
-        color: #475569;
-        margin-top: 0.3mm;
-    }
-
     /* ── TITRE DU PROCÈS-VERBAL ── */
     .pv-banner {
         border: 1px solid {{ $mainColor }};
