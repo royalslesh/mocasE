@@ -50,51 +50,101 @@
 
     .page-certificate {
         width: 100%;
-        height: 186mm;
-        padding: 2mm;
-        background: #fffdfa;
+        padding: 1mm;
+        background: #ffffff;
         page-break-after: always;
-        overflow: hidden;
     }
     .page-certificate:last-child {
         page-break-after: avoid;
     }
 
+    /* Themes par rang : Or (1er), Argent (2e), Bronze (3e), Classique (4e+) */
     .outer-border {
-        border: 3.5px solid #b45309;
-        padding: 2.5mm;
-        height: 180mm;
-        background: #fffdfa;
+        border: 4px solid #065f46;
+        padding: 2.2mm;
+        background: #ffffff;
     }
     .inner-border {
-        border: 1.5px solid #d97706;
-        padding: 4mm 7mm;
-        height: 171mm;
+        border: 1.5px solid #059669;
+        padding: 3.5mm 7mm 4mm 7mm;
         background: #ffffff;
     }
 
+    .rank-1 .outer-border { border-color: #b45309; background: #fffdf7; }
+    .rank-1 .inner-border { border-color: #f59e0b; background: #ffffff; }
+    .rank-1 .title-banner { border-top-color: #b45309; border-bottom-color: #b45309; background: #fef3c7; }
+    .rank-1 .title-main { color: #92400e; }
+    .rank-1 .score-badge-cell { background: #fffbeb; border-color: #d97706; }
+    .rank-1 .score-badge-val { color: #92400e; }
+    .rank-1 .seal-circle { border-color: #b45309; color: #b45309; }
+
+    .rank-2 .outer-border { border-color: #475569; background: #f8fafc; }
+    .rank-2 .inner-border { border-color: #94a3b8; background: #ffffff; }
+    .rank-2 .title-banner { border-top-color: #475569; border-bottom-color: #475569; background: #f1f5f9; }
+    .rank-2 .title-main { color: #1e293b; }
+    .rank-2 .score-badge-cell { background: #f8fafc; border-color: #64748b; }
+    .rank-2 .score-badge-val { color: #334155; }
+    .rank-2 .seal-circle { border-color: #475569; color: #475569; }
+
+    .rank-3 .outer-border { border-color: #9a3412; background: #fffaf5; }
+    .rank-3 .inner-border { border-color: #ea580c; background: #ffffff; }
+    .rank-3 .title-banner { border-top-color: #9a3412; border-bottom-color: #9a3412; background: #ffedd5; }
+    .rank-3 .title-main { color: #7c2d12; }
+    .rank-3 .score-badge-cell { background: #fff7ed; border-color: #c2410c; }
+    .rank-3 .score-badge-val { color: #9a3412; }
+    .rank-3 .seal-circle { border-color: #9a3412; color: #9a3412; }
+
     .title-banner {
         text-align: center;
-        margin: 3mm auto 3.5mm auto;
+        margin: 2.5mm auto 2.5mm auto;
         padding: 2.5mm 8mm;
-        border-top: 2px solid #b45309;
-        border-bottom: 2px solid #b45309;
-        background: #fffbeb;
+        border-top: 2px solid #065f46;
+        border-bottom: 2px solid #065f46;
+        background: #ecfdf5;
     }
     .title-main {
         font-size: 19pt;
         font-weight: 900;
         letter-spacing: 2.5px;
         text-transform: uppercase;
-        color: #92400e;
+        color: #065f46;
     }
     .title-distinction {
-        font-size: 9pt;
+        font-size: 8.8pt;
         font-weight: 800;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: #0f766e;
+        margin-top: 0.8mm;
+    }
+
+    .podium-pill-wrap {
+        text-align: center;
+        margin: 1.5mm auto 2mm auto;
+    }
+    .podium-pill {
+        display: inline-block;
+        padding: 1.4mm 6mm;
+        border-radius: 999px;
+        font-size: 9pt;
+        font-weight: 900;
         letter-spacing: 1.2px;
         text-transform: uppercase;
-        color: #047857;
-        margin-top: 0.8mm;
+    }
+    .podium-pill-1 {
+        background: #b45309;
+        color: #ffffff;
+        border: 1.5px solid #f59e0b;
+    }
+    .podium-pill-2 {
+        background: #334155;
+        color: #ffffff;
+        border: 1.5px solid #cbd5e1;
+    }
+    .podium-pill-3 {
+        background: #9a3412;
+        color: #ffffff;
+        border: 1.5px solid #fb923c;
     }
 
     .award-intro {
@@ -102,130 +152,105 @@
         font-size: 9pt;
         font-style: italic;
         color: #475569;
-        margin-bottom: 2.5mm;
+        margin: 2mm 0 1.5mm 0;
     }
 
-    .recipient-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin: 2mm 0;
-    }
-    .recipient-photo-cell {
-        width: 30mm;
-        vertical-align: middle;
+    .recipient-block {
         text-align: center;
-    }
-    .recipient-photo-frame {
-        width: 24mm;
-        height: 30mm;
-        border: 1.8px solid #b45309;
-        background: #f8fafc;
-        margin: 0 auto;
-        text-align: center;
-        overflow: hidden;
-    }
-    .recipient-photo-frame img {
-        width: 24mm;
-        height: 30mm;
-        object-fit: cover;
-        display: block;
-    }
-    .photo-placeholder-box {
-        line-height: 30mm;
-        color: #94a3b8;
-        font-size: 7pt;
-        font-weight: bold;
-        text-transform: uppercase;
-    }
-    .recipient-info-cell {
-        vertical-align: middle;
-        text-align: center;
-        padding: 0 5mm;
+        padding: 2mm 8mm;
+        margin: 1.5mm auto;
     }
     .recipient-name {
-        font-size: 16.5pt;
+        font-size: 19pt;
         font-weight: 900;
         color: #0f172a;
-        letter-spacing: 0.8px;
+        letter-spacing: 1px;
         text-transform: uppercase;
-        border-bottom: 1.2px dashed #cbd5e1;
+        border-bottom: 1.5px solid #cbd5e1;
         display: inline-block;
-        padding-bottom: 1mm;
-        margin-bottom: 1.5mm;
+        padding: 0 8mm 1.5mm 8mm;
+        margin-bottom: 2mm;
     }
     .recipient-meta {
-        font-size: 9pt;
+        font-size: 9.2pt;
         color: #334155;
         font-weight: 700;
     }
     .recipient-meta span {
-        color: #b45309;
+        color: #0f172a;
         font-weight: 900;
+    }
+    .recipient-citation {
+        font-size: 8.8pt;
+        color: #475569;
+        margin-top: 2mm;
+        font-style: italic;
+        line-height: 1.4;
     }
 
     .scores-table {
-        width: 82%;
-        margin: 3.5mm auto;
+        width: 86%;
+        margin: 3mm auto 2.5mm auto;
         border-collapse: separate;
         border-spacing: 5mm 0;
     }
     .score-badge-cell {
         width: 33.33%;
         text-align: center;
-        padding: 2mm 4mm;
-        background: #fef3c7;
-        border: 1.5px solid #d97706;
+        padding: 2.2mm 4mm;
+        background: #f0fdf4;
+        border: 1.5px solid #059669;
         border-radius: 4px;
     }
     .score-badge-label {
         font-size: 7pt;
         font-weight: 800;
         text-transform: uppercase;
-        color: #78350f;
+        color: #475569;
     }
     .score-badge-val {
-        font-size: 12.5pt;
+        font-size: 13pt;
         font-weight: 900;
-        color: #92400e;
-        margin-top: 0.5mm;
+        color: #065f46;
+        margin-top: 0.6mm;
     }
 
     .footer-table {
         width: 100%;
         border-collapse: collapse;
-        margin-top: 4mm;
+        margin-top: 3mm;
     }
     .footer-col {
         vertical-align: top;
         text-align: center;
     }
     .date-statement {
-        font-size: 8pt;
+        font-size: 8.2pt;
         font-style: italic;
         font-weight: 600;
         color: #475569;
-        margin-bottom: 2mm;
+        margin-bottom: 1.5mm;
     }
     .seal-circle {
-        width: 22mm;
-        height: 22mm;
+        width: 21mm;
+        height: 21mm;
         border-radius: 50%;
-        border: 1.8px dashed #b45309;
+        border: 1.8px dashed #065f46;
         margin: 0 auto;
-        color: #b45309;
+        color: #065f46;
         font-size: 6pt;
         font-weight: 900;
         text-transform: uppercase;
         text-align: center;
         line-height: 1.25;
-        padding-top: 7.5mm;
+        padding-top: 7mm;
     }
     .sig-role {
         font-size: 8.5pt;
         font-weight: 900;
         text-transform: uppercase;
         color: #0f172a;
-        margin-bottom: 14mm;
+        margin-bottom: 12mm;
     }
     .sig-name {
         font-size: 7.5pt;
@@ -256,10 +281,10 @@
     @php
         $st = is_object($item['student'] ?? null) ? $item['student'] : (object) ($item['student'] ?? []);
         $moy = floatval($item['moyenne'] ?? 0);
+        $rang = isset($item['rang']) && is_numeric($item['rang']) ? (int) $item['rang'] : null;
         $cl = $item['classe'] ?? null;
         $classeName = is_object($cl) ? ($cl->nom ?? '—') : (is_array($cl) ? ($cl['nom'] ?? '—') : (is_string($st->classe ?? null) ? $st->classe : '—'));
         $termLabel = $item['term_label'] ?? 'Séquence';
-        $stPhotoSrc = \App\Services\OfficialHeaderService::resolveImageSrc($st->photo_path ?? null);
 
         if ($moy >= 18.00) {
             $titleText = "TABLEAU D'EXCELLENCE";
@@ -278,9 +303,17 @@
             $distinctionText = "Avec Encouragements du Conseil de Classe";
             $mentionLabel = 'Encouragements';
         }
+
+        $rankClass = in_array($rang, [1, 2, 3], true) ? "rank-{$rang}" : 'rank-other';
+        $podiumBadge = match ($rang) {
+            1 => "1er DE LA CLASSE — LAURÉAT D'OR (MAJOR)",
+            2 => "2ème DE LA CLASSE — LAURÉAT D'ARGENT",
+            3 => "3ème DE LA CLASSE — LAURÉAT DE BRONZE",
+            default => null,
+        };
     @endphp
 
-    <div class="page-certificate">
+    <div class="page-certificate {{ $rankClass }}">
         <div class="outer-border">
             <div class="inner-border">
 
@@ -294,36 +327,31 @@
                     <div class="title-distinction">★ {{ $distinctionText }} ★</div>
                 </div>
 
+                @if($podiumBadge)
+                    <div class="podium-pill-wrap">
+                        <span class="podium-pill podium-pill-{{ $rang }}">{{ $podiumBadge }}</span>
+                    </div>
+                @endif
+
                 <div class="award-intro">
-                    Le Conseil des Enseignants et la Direction de l'Établissement décernent ce titre de mérite à :
+                    Le Conseil des Enseignants et la Direction de l'Établissement décernent solennellement ce diplôme à :
                 </div>
 
-                <table class="recipient-table">
-                    <tr>
-                        <td class="recipient-photo-cell">
-                            <div class="recipient-photo-frame">
-                                @if($stPhotoSrc)
-                                    <img src="{{ $stPhotoSrc }}" alt="Photo">
-                                @else
-                                    <div class="photo-placeholder-box">Photo</div>
-                                @endif
-                            </div>
-                        </td>
-                        <td class="recipient-info-cell">
-                            <div class="recipient-name">{{ mb_strtoupper((string) ($st->nom ?? ''), 'UTF-8') }} {{ $st->prenom ?? '' }}</div>
-                            <div class="recipient-meta">
-                                Matricule : <span>{{ $st->MATRICULE ?? '—' }}</span> &nbsp;|&nbsp;
-                                Classe : <span>{{ $classeName }}</span>
-                                @if(!empty($st->date_naissance))
-                                    &nbsp;|&nbsp; Né(e) le : {{ \Carbon\Carbon::parse($st->date_naissance)->format('d/m/Y') }}
-                                @endif
-                            </div>
-                            <div style="font-size: 8.5pt; color: #475569; margin-top: 1.5mm; font-style: italic;">
-                                En reconnaissance de son investissement exemplaire, sa discipline et ses performances académiques au titre de : <strong>{{ $termLabel }}</strong>.
-                            </div>
-                        </td>
-                    </tr>
-                </table>
+                <div class="recipient-block">
+                    <div class="recipient-name">{{ mb_strtoupper((string) ($st->nom ?? ''), 'UTF-8') }} {{ $st->prenom ?? '' }}</div>
+                    <div class="recipient-meta">
+                        Matricule : <span>{{ $st->MATRICULE ?? '—' }}</span>
+                        &nbsp;&nbsp;|&nbsp;&nbsp;
+                        Classe : <span>{{ $classeName }}</span>
+                        @if(!empty($st->date_naissance))
+                            &nbsp;&nbsp;|&nbsp;&nbsp;
+                            Né(e) le : <span>{{ \Carbon\Carbon::parse($st->date_naissance)->format('d/m/Y') }}</span>
+                        @endif
+                    </div>
+                    <div class="recipient-citation">
+                        En reconnaissance de son travail assidu, de sa discipline exemplaire et de ses résultats remarquables au titre de : <strong>{{ $termLabel }}</strong>.
+                    </div>
+                </div>
 
                 <table class="scores-table">
                     <tr>
@@ -331,15 +359,19 @@
                             <div class="score-badge-label">Moyenne Obtenue</div>
                             <div class="score-badge-val">{{ number_format($moy, 2, ',', ' ') }} / 20</div>
                         </td>
-                        @if(!empty($item['rang']))
                         <td class="score-badge-cell">
                             <div class="score-badge-label">Rang au Classement</div>
-                            <div class="score-badge-val">{{ $item['rang'] }}{{ $item['rang'] == 1 ? 'er' : 'ème' }}@if(!empty($item['total_eleves'])) / {{ $item['total_eleves'] }}@endif</div>
+                            <div class="score-badge-val">
+                                @if($rang)
+                                    {{ $rang }}{{ $rang === 1 ? 'er' : 'ème' }}@if(!empty($item['total_eleves'])) / {{ $item['total_eleves'] }}@endif
+                                @else
+                                    —
+                                @endif
+                            </div>
                         </td>
-                        @endif
                         <td class="score-badge-cell">
-                            <div class="score-badge-label">Mention du Conseil</div>
-                            <div class="score-badge-val" style="font-size: 10.5pt; color: #047857; text-transform: uppercase;">
+                            <div class="score-badge-label">Distinction du Conseil</div>
+                            <div class="score-badge-val" style="font-size: 10.5pt; text-transform: uppercase;">
                                 {{ $mentionLabel }}
                             </div>
                         </td>
@@ -353,7 +385,7 @@
                             <div class="date-statement">
                                 {{ !empty($hdr['city']) ? 'Fait à ' . $hdr['city'] . ', le ' : 'Fait le ' }}{{ date('d/m/Y') }}
                             </div>
-                            <div style="font-size:7pt; color:#64748b;">Année Scolaire : <strong>{{ $hdr['academic_year'] }}</strong></div>
+                            <div style="font-size:7.2pt; color:#64748b;">Année Scolaire : <strong>{{ $hdr['academic_year'] }}</strong></div>
                         </td>
                         <td class="footer-col" style="width: 30%;">
                             <div class="seal-circle">Cachet de<br>l'Établissement</div>

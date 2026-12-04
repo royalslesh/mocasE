@@ -582,6 +582,186 @@ export default function Builder({ auth, epreuve, school, canReview }) {
         });
     };
 
+    const hasAnyElements = useMemo(() => parties.some(p => (p.elements || []).length > 0), [parties]);
+
+    const applyQuickTemplate = (key) => {
+        if (hasAnyElements && !confirm('Remplacer la structure actuelle par ce modèle pré-calibré sur 20 pts ?')) {
+            return;
+        }
+
+        if (key === 'apc') {
+            setParties([
+                {
+                    titre: 'PARTIE I : ÉVALUATION DES RESSOURCES',
+                    sous_titre: 'Vérification des savoirs et savoir-faire essentiels',
+                    points: 10,
+                    elements: [
+                        {
+                            type: 'qcm',
+                            titre: 'Exercice 1 : Questions à Choix Multiples (QCM)',
+                            contexte: 'Choisissez la bonne réponse parmi les propositions suivantes.',
+                            data: {},
+                            questions: [
+                                { numero: '1.', texte: 'Question QCM 1...', points: 2, has_answer_space: false, lines_count: 1, reponse_attendue: 'Option A', criteres_notation: 'Exactitude' },
+                                { numero: '2.', texte: 'Question QCM 2...', points: 2, has_answer_space: false, lines_count: 1, reponse_attendue: 'Option B', criteres_notation: 'Exactitude' },
+                            ],
+                        },
+                        {
+                            type: 'question_simple',
+                            titre: 'Exercice 2 : Application directe du cours',
+                            contexte: '',
+                            data: {},
+                            questions: [
+                                { numero: '1.', texte: 'Définir ou calculer...', points: 3, has_answer_space: true, lines_count: 3, reponse_attendue: '', criteres_notation: '' },
+                                { numero: '2.', texte: 'Justifier la réponse...', points: 3, has_answer_space: true, lines_count: 3, reponse_attendue: '', criteres_notation: '' },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    titre: 'PARTIE II : ÉVALUATION DES COMPÉTENCES',
+                    sous_titre: 'Résolution d\'une situation-problème contextualisée',
+                    points: 10,
+                    elements: [
+                        {
+                            type: 'situation_probleme',
+                            titre: 'Situation-Problème : Contexte de vie courante',
+                            contexte: 'Décrivez ici la situation concrète rencontrée par l\'élève et les tâches à accomplir...',
+                            data: {},
+                            questions: [
+                                { numero: 'Tâche 1 :', texte: 'Analyser le problème et proposer une démarche...', points: 5, has_answer_space: true, lines_count: 4, reponse_attendue: '', criteres_notation: 'Pertinence & Cohérence' },
+                                { numero: 'Tâche 2 :', texte: 'Calculer / Conclure pour résoudre le problème...', points: 5, has_answer_space: true, lines_count: 4, reponse_attendue: '', criteres_notation: 'Justesse & Rédaction' },
+                            ],
+                        },
+                    ],
+                },
+            ]);
+        } else if (key === 'classique') {
+            setParties([
+                {
+                    titre: 'ÉPREUVE CLASSIQUE — EXERCICES PROGRESSIFS',
+                    sous_titre: 'Traitez tous les exercices dans l\'ordre de votre choix',
+                    points: 20,
+                    elements: [
+                        {
+                            type: 'question_simple',
+                            titre: 'Exercice 1 : Connaissances fondamentales',
+                            contexte: '',
+                            data: {},
+                            questions: [
+                                { numero: '1.', texte: 'Question 1...', points: 3, has_answer_space: true, lines_count: 3, reponse_attendue: '', criteres_notation: '' },
+                                { numero: '2.', texte: 'Question 2...', points: 3, has_answer_space: true, lines_count: 3, reponse_attendue: '', criteres_notation: '' },
+                            ],
+                        },
+                        {
+                            type: 'question_simple',
+                            titre: 'Exercice 2 : Exercice d\'application',
+                            contexte: '',
+                            data: {},
+                            questions: [
+                                { numero: '1.', texte: 'Question 1...', points: 3.5, has_answer_space: true, lines_count: 4, reponse_attendue: '', criteres_notation: '' },
+                                { numero: '2.', texte: 'Question 2...', points: 3.5, has_answer_space: true, lines_count: 4, reponse_attendue: '', criteres_notation: '' },
+                            ],
+                        },
+                        {
+                            type: 'question_simple',
+                            titre: 'Exercice 3 : Problème de synthèse',
+                            contexte: '',
+                            data: {},
+                            questions: [
+                                { numero: '1.', texte: 'Question 1...', points: 3.5, has_answer_space: true, lines_count: 4, reponse_attendue: '', criteres_notation: '' },
+                                { numero: '2.', texte: 'Question 2...', points: 3.5, has_answer_space: true, lines_count: 4, reponse_attendue: '', criteres_notation: '' },
+                            ],
+                        },
+                    ],
+                },
+            ]);
+        } else if (key === 'qcm_vf') {
+            setParties([
+                {
+                    titre: 'CONTRÔLE RAPIDE — QCM & VRAI/FAUX',
+                    sous_titre: 'Répondez directement sur la fiche',
+                    points: 20,
+                    elements: [
+                        {
+                            type: 'qcm',
+                            titre: 'Exercice 1 : Choix Multiples',
+                            contexte: 'Cochez la bonne réponse.',
+                            data: {},
+                            questions: [
+                                { numero: '1.', texte: 'Question 1...', points: 2.5, has_answer_space: false, lines_count: 1, reponse_attendue: '', criteres_notation: '' },
+                                { numero: '2.', texte: 'Question 2...', points: 2.5, has_answer_space: false, lines_count: 1, reponse_attendue: '', criteres_notation: '' },
+                                { numero: '3.', texte: 'Question 3...', points: 2.5, has_answer_space: false, lines_count: 1, reponse_attendue: '', criteres_notation: '' },
+                                { numero: '4.', texte: 'Question 4...', points: 2.5, has_answer_space: false, lines_count: 1, reponse_attendue: '', criteres_notation: '' },
+                            ],
+                        },
+                        {
+                            type: 'vrai_faux',
+                            titre: 'Exercice 2 : Vrai ou Faux',
+                            contexte: 'Indiquez si chaque affirmation est vraie ou fausse.',
+                            data: {},
+                            questions: [
+                                { numero: '1.', texte: 'Affirmation 1...', points: 2.5, has_answer_space: false, lines_count: 1, reponse_attendue: 'Vrai', criteres_notation: '' },
+                                { numero: '2.', texte: 'Affirmation 2...', points: 2.5, has_answer_space: false, lines_count: 1, reponse_attendue: 'Faux', criteres_notation: '' },
+                                { numero: '3.', texte: 'Affirmation 3...', points: 2.5, has_answer_space: false, lines_count: 1, reponse_attendue: 'Vrai', criteres_notation: '' },
+                                { numero: '4.', texte: 'Affirmation 4...', points: 2.5, has_answer_space: false, lines_count: 1, reponse_attendue: 'Faux', criteres_notation: '' },
+                            ],
+                        },
+                    ],
+                },
+            ]);
+        } else if (key === 'dissertation') {
+            setParties([
+                {
+                    titre: 'SUJET DE RÉDACTION / DISSERTATION',
+                    sous_titre: 'Traitez le sujet de manière structurée (Introduction, Développement, Conclusion)',
+                    points: 20,
+                    elements: [
+                        {
+                            type: 'dissertation',
+                            titre: 'Sujet unique',
+                            contexte: 'Rédigez votre devoir en veillant à la clarté des idées et à l\'orthographe.',
+                            data: {},
+                            questions: [
+                                { numero: 'Sujet :', texte: 'Énoncé du sujet de dissertation ou de commentaire...', points: 20, has_answer_space: false, lines_count: 12, reponse_attendue: 'Plan détaillé attendu...', criteres_notation: 'Compréhension (6 pts), Argumentation (8 pts), Expression (6 pts)' },
+                            ],
+                        },
+                    ],
+                },
+            ]);
+        }
+    };
+
+    const autoBalanceTo20 = () => {
+        if (totalCalculatedPoints <= 0) return;
+        const factor = 20 / totalCalculatedPoints;
+        let running = 0;
+        const flatRefs = [];
+        const next = parties.map(p => ({
+            ...p,
+            elements: (p.elements || []).map(el => ({
+                ...el,
+                questions: (el.questions || []).map(q => {
+                    const scaled = Math.max(0.25, Math.round((parseFloat(q.points) || 0) * factor * 4) / 4);
+                    running += scaled;
+                    const cloned = { ...q, points: scaled };
+                    flatRefs.push(cloned);
+                    return cloned;
+                }),
+            })),
+        }));
+        if (flatRefs.length > 0) {
+            const diff = Math.round((20 - running) * 100) / 100;
+            flatRefs[flatRefs.length - 1].points = Math.max(0.25, Math.round((flatRefs[flatRefs.length - 1].points + diff) * 100) / 100);
+        }
+        next.forEach(p => {
+            p.points = Math.round(
+                (p.elements || []).reduce((acc, el) => acc + (el.questions || []).reduce((s, q) => s + (parseFloat(q.points) || 0), 0), 0) * 100
+            ) / 100;
+        });
+        setParties(next);
+    };
+
     return (
         <AuthenticatedLayout
             user={auth.user}
@@ -620,6 +800,16 @@ export default function Builder({ auth, epreuve, school, canReview }) {
                                 <span className="block text-[9px] font-black uppercase tracking-wider">Total Questions</span>
                                 <span className="text-base font-black">{totalCalculatedPoints.toFixed(2)} / 20.00 pts</span>
                             </div>
+                            {totalCalculatedPoints > 0 && totalCalculatedPoints !== 20 && (
+                                <button
+                                    type="button"
+                                    onClick={autoBalanceTo20}
+                                    title="Ajuster proportionnellement tous les points pour obtenir exactement 20.00"
+                                    className="px-2.5 py-1 rounded-lg bg-white/80 dark:bg-black/40 text-[10px] font-black uppercase hover:bg-white transition-all"
+                                >
+                                    Équilibrer / 20
+                                </button>
+                            )}
                             <div className="w-5 h-5 flex items-center justify-center rounded-full bg-white/60 dark:bg-black/30 font-bold">
                                 {totalCalculatedPoints === 20 ? <Icons.Check /> : <Icons.Target />}
                             </div>
@@ -761,6 +951,40 @@ export default function Builder({ auth, epreuve, school, canReview }) {
                 {/* ══════════════════════════════════════════════════════════════ */}
                 {activeTab === 'sujet' && (
                     <div className="space-y-6">
+                        {/* Assistant de démarrage rapide : Modèles en 1 clic */}
+                        <div className={`rounded-2xl p-4 border transition-all ${
+                            !hasAnyElements
+                                ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700'
+                                : 'bg-white dark:bg-slate-900 border-gray-200 dark:border-white/10'
+                        }`}>
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <div className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                                        Modèles prêts à l'emploi (20 pts)
+                                    </div>
+                                    <p className="text-[11px] text-gray-600 dark:text-gray-300">
+                                        {!hasAnyElements
+                                            ? 'Démarrez en 1 clic avec une structure pré-remplie, puis modifiez simplement les textes :'
+                                            : 'Remplacer ou réinitialiser la structure avec un modèle pré-calibré :'}
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                    <button type="button" onClick={() => applyQuickTemplate('apc')} className="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-600 text-white hover:bg-emerald-700 transition-colors">
+                                        APC Cameroun (20 pts)
+                                    </button>
+                                    <button type="button" onClick={() => applyQuickTemplate('classique')} className="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 transition-colors">
+                                        3 Exercices Classiques
+                                    </button>
+                                    <button type="button" onClick={() => applyQuickTemplate('qcm_vf')} className="px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 hover:bg-purple-100 transition-colors">
+                                        QCM + Vrai/Faux
+                                    </button>
+                                    <button type="button" onClick={() => applyQuickTemplate('dissertation')} className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition-colors">
+                                        Dissertation
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
                         {/* Paramètres de l'en-tête */}
                         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-white/10 rounded-2xl p-5 shadow-sm">
                             <h4 className="text-xs font-black uppercase tracking-wider text-gray-400 mb-3">

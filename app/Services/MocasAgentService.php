@@ -138,6 +138,51 @@ class MocasAgentService
 
         // ── 4. ANALYSE DU NOUVEAU MESSAGE HORS ÉTAT ACTIF ──────────────────────
 
+        // CAS 0 : Suite d'instructions MOCAS continues (séparées par ";" ou "puis")
+        if (preg_match('/\s*(?:;|\bpuis\b)\s*/ui', $trimmed)) {
+            $segments = array_values(array_filter(array_map('trim', preg_split('/\s*(?:;|\bpuis\b)\s*/ui', $trimmed))));
+            if (count($segments) >= 2) {
+                $parsedSegments = array_map(fn($seg) => MocasCommandRegistry::parseLeadingKeyword($seg), $segments);
+                $validCommandCount = count(array_filter($parsedSegments, fn($p) => $p !== null));
+                if ($validCommandCount >= 2) {
+                    $outputs = [];
+                    $allActions = [];
+                    $usedTool = false;
+                    $pendingAction = null;
+
+                    foreach ($segments as $idx => $seg) {
+                        $kw = $parsedSegments[$idx];
+                        if ($kw === null) {
+                            $outputs[] = "Étape " . ($idx + 1) . " ignorée (mot-clé MOCAS requis au début) : « {$seg} »";
+                            continue;
+                        }
+                        $stepRes = $this->handleNewKeywordCommand($kw, $user, $school);
+                        $outputs[] = "**Étape " . ($idx + 1) . " (`{$kw['key']}`)** :\n" . ($stepRes['text'] ?? '');
+                        if (!empty($stepRes['used_tool'])) $usedTool = true;
+                        if (!empty($stepRes['actions'])) $allActions = array_merge($allActions, $stepRes['actions']);
+                        $stAfter = $this->stateService->getState($user);
+                        if (in_array($stAfter['status'] ?? '', [
+                            MocasConversationStateService::STATE_AWAITING_CONFIRMATION,
+                            MocasConversationStateService::STATE_COLLECTING_INFORMATION,
+                        ])) {
+                            $pendingAction = $stAfter['status'];
+                            if ($idx < count($segments) - 1) {
+                                $outputs[] = "⏸️ *Suite en pause : veuillez d'abord répondre à cette étape pour continuer.*";
+                            }
+                            break;
+                        }
+                    }
+
+                    return [
+                        'text'           => implode("\n\n", $outputs),
+                        'used_tool'      => $usedTool,
+                        'actions'        => $allActions,
+                        'pending_action' => $pendingAction,
+                    ];
+                }
+            }
+        }
+
         // CAS A : Présence d'un mot-clé reconnu au début
         if ($leadingKeyword !== null) {
             return $this->handleNewKeywordCommand($leadingKeyword, $user, $school);
@@ -171,9 +216,9 @@ class MocasAgentService
             return $this->handleCapabilityQuestion($norm, $trimmed, $user);
         }
 
-        // CAS E : Demande de procédure
+        // CAS E : Demande de procédure / Mini-Tuto
         if ($this->isProcedureInquiry($norm)) {
-            return $this->handleProcedureInquiry($norm, $trimmed);
+            return $this->handleProcedureInquiry($norm, $trimmed, $user);
         }
 
         // CAS F+G : NLU — Compréhension naturelle du langage
@@ -2240,6 +2285,18 @@ class MocasAgentService
 
     private function handleCapabilityQuestion(string $norm, string $rawMessage, User $user): array
     {
+        if (preg_match('/\b(ton\s+nom|t[\'\s]?appelles|qui\s+es|naissance|anniversaire|ton\s+pere|ta\s+mere|parents|ngoula|romarik|rayan)\b/u', $norm)) {
+            return [
+                'text'      => "Je m'appelle **MOCAS**, l'intelligence artificielle officielle de **SLAH MOCAS (mocasE)**, née le **29 octobre 2026**, et mon unique parent (père et créateur) est **NGOULA ZE ROMARIK RAYAN**.",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
+
+        if (str_contains($norm, 'comment ') || str_contains($norm, 'tuto') || str_contains($norm, 'expliqu') || str_contains($norm, 'epreuve') || str_contains($norm, 'bulletin') || str_contains($norm, 'honneur') || str_contains($norm, 'fonctionnalite')) {
+            return $this->handleProcedureInquiry($norm, $rawMessage, $user);
+        }
+
         if (str_contains($norm, 'supprim') && (str_contains($norm, 'enseignant') || str_contains($norm, 'prof'))) {
             return [
                 'text'      => "Oui, je peux t'aider à supprimer un profil enseignant si ton rôle t'y autorise. Pour lancer la procédure, utilise le mot-clé **MOT-CLÉ : SUPPRIMER ENSEIGNANT [Nom ou Email]**. Je t'aiderai ensuite à identifier le bon profil et à vérifier les informations nécessaires avant toute suppression.",
@@ -2286,17 +2343,188 @@ class MocasAgentService
             str_starts_with($norm, 'comment faire') ||
             str_starts_with($norm, 'quelle est la procedure') ||
             str_starts_with($norm, 'ou trouver') ||
-            str_starts_with($norm, 'ou se trouve')
+            str_starts_with($norm, 'ou se trouve') ||
+            str_contains($norm, 'mini tuto') ||
+            str_contains($norm, 'tutoriel') ||
+            str_contains($norm, 'tuto ') ||
+            str_contains($norm, 'explique moi comment') ||
+            str_contains($norm, 'toutes les fonctionnalites') ||
+            str_contains($norm, 'quelles sont les fonctionnalites')
         );
     }
 
-    private function handleProcedureInquiry(string $norm, string $rawMessage): array
+    private function handleProcedureInquiry(string $norm, string $rawMessage, ?User $user = null): array
     {
+        $role = $user?->role ?? 'visiteur';
+        $roleLabel = $this->formatRole($role);
+        $isAdmin = in_array($role, ['super_admin', 'proviseur', 'vice_principal', 'censeur'], true);
+        $isTeacher = in_array($role, ['enseignant', 'super_admin', 'proviseur', 'vice_principal', 'censeur'], true);
+        $isSurveillant = in_array($role, ['surveillant_general', 'super_admin', 'proviseur', 'vice_principal'], true);
+        $isComptable = in_array($role, ['comptable', 'super_admin', 'proviseur'], true);
+
+        // 1. Mini-tuto Épreuves & Annales
+        if (str_contains($norm, 'epreuve') || str_contains($norm, 'sujet') || str_contains($norm, 'examen') || str_contains($norm, 'annale')) {
+            if (!$isTeacher) {
+                return [
+                    'text' => "🔒 **Accès limité ({$roleLabel})** : la création d'épreuves est réservée aux **Enseignants**, **Censeurs** et **Proviseurs**.\n\nVous pouvez consulter les **Annales publiques** validées dans le portail visiteur.",
+                    'used_tool' => false,
+                    'actions' => [['label' => 'Annales', 'href' => '/annales']],
+                ];
+            }
+            return [
+                'text' => "📝 **Mini-Tuto : Créer une Épreuve (Ultra-Instinctif)**\n\n"
+                    . "1. Allez dans **Épreuves → Créer** (`/epreuves/create`).\n"
+                    . "2. Choisissez un **type pré-calibré** (APC Cameroun 2h, Devoir 1h, Examen 3h ou Contrôle QCM 30min) — le titre et la durée se remplissent automatiquement.\n"
+                    . "3. Cliquez sur **Créer et ouvrir l'Atelier Guidé**, puis chargez un **modèle prêt à l'emploi (20 pts)** en 1 clic.\n"
+                    . "4. Complétez le **Corrigé-Type** et soumettez au **Censeur** pour validation et export PDF officiel.",
+                'used_tool' => false,
+                'actions' => [['label' => 'Créer une épreuve', 'href' => '/epreuves/create']],
+            ];
+        }
+
+        // 2. Mini-tuto Notes
+        if (str_contains($norm, 'note') || str_contains($norm, 'noter')) {
+            if (!$isTeacher) {
+                return [
+                    'text' => "🔒 **Accès limité ({$roleLabel})** : la saisie des notes est réservée aux **Enseignants**, **Censeurs** et **Proviseurs**.",
+                    'used_tool' => false,
+                    'actions' => [],
+                ];
+            }
+            return [
+                'text' => "✏️ **Mini-Tuto : Saisir les Notes**\n\n"
+                    . "1. Ouvrez **Saisie des Notes** (`/grades/create`).\n"
+                    . "2. Sélectionnez la **Classe**, la **Matière** et la **Séquence (1 à 6)**.\n"
+                    . "3. Saisissez les notes sur **20** (les rangs et moyennes se calculent automatiquement).\n"
+                    . "4. Cliquez sur **Enregistrer**.\n\n"
+                    . "💡 Vous pouvez aussi me dire directement : *« Quelles sont les séquences ouvertes ? »*",
+                'used_tool' => false,
+                'actions' => [['label' => 'Saisie des notes', 'href' => '/grades/create']],
+            ];
+        }
+
+        // 3. Mini-tuto Bulletins & Tableaux d'Honneur & Exports
+        if (str_contains($norm, 'bulletin') || str_contains($norm, 'tableau d') || str_contains($norm, 'honneur') || str_contains($norm, 'pv') || str_contains($norm, 'deliberation') || str_contains($norm, 'export')) {
+            if (!$isAdmin && !$isTeacher) {
+                return [
+                    'text' => "🎓 **Mini-Tuto : Consulter un Bulletin**\n\n"
+                        . "Vous pouvez consulter un bulletin officiel depuis le **Portail Visiteur / Parents** à l'aide du matricule et du code d'accès.",
+                    'used_tool' => false,
+                    'actions' => [['label' => 'Portail Bulletins', 'href' => '/visitor/bulletin']],
+                ];
+            }
+            return [
+                'text' => "📄 **Mini-Tuto : Bulletins, PV & Tableaux d'Honneur**\n\n"
+                    . "1. Allez dans **Exports & Listes** (`/proviseur/exports`) ou sur la fiche d'un élève.\n"
+                    . "2. Choisissez la **Classe** et la **Séquence / Trimestre**.\n"
+                    . "3. Téléchargez en **PDF** ou **Excel (.xlsx)** : Bulletins individuels/de classe, PV de délibération, ou **Tableaux d'Honneur** (sans photo, avec distinction Or/Argent/Bronze pour les 3 premiers).\n"
+                    . "4. Le **Proviseur** peut signer numériquement les bulletins avant impression.",
+                'used_tool' => false,
+                'actions' => [['label' => 'Exports & Listes', 'href' => '/proviseur/exports']],
+            ];
+        }
+
+        // 4. Mini-tuto Élèves & Cartes scolaires
+        if (str_contains($norm, 'eleve') || str_contains($norm, 'inscri') || str_contains($norm, 'carte') || str_contains($norm, 'import')) {
+            if (!$isAdmin && !$isSurveillant) {
+                return [
+                    'text' => "🔒 **Accès limité ({$roleLabel})** : l'inscription, l'importation et l'édition des cartes scolaires sont réservés à la **Direction / Administration**.",
+                    'used_tool' => false,
+                    'actions' => [],
+                ];
+            }
+            return [
+                'text' => "👨‍🎓 **Mini-Tuto : Gérer les Élèves & Cartes Scolaires**\n\n"
+                    . "1. **Inscrire un élève** : menu **Élèves → Nouveau** (`/students/create`) ou commande MOCAS `INSCRIRE ELEVE ...`.\n"
+                    . "2. **Import massif Excel/CSV** : **Élèves → Import Universel** (`/students/universal-import`).\n"
+                    . "3. **Cartes d'identité scolaires PDF** : depuis **Élèves** (`/students`), cliquez sur **Cartes Scolaires PDF** pour la classe.",
+                'used_tool' => false,
+                'actions' => [
+                    ['label' => 'Registre des élèves', 'href' => '/students'],
+                    ['label' => 'Nouvel élève', 'href' => '/students/create'],
+                ],
+            ];
+        }
+
+        // 5. Mini-tuto Classes, Niveaux & Matières
+        if (str_contains($norm, 'classe') || str_contains($norm, 'niveau') || str_contains($norm, 'matiere')) {
+            if (!$isAdmin) {
+                return [
+                    'text' => "🔒 **Accès limité ({$roleLabel})** : la création ou modification des classes, niveaux et matières est réservée au **Proviseur / Censeur**.",
+                    'used_tool' => false,
+                    'actions' => [],
+                ];
+            }
+            return [
+                'text' => "🏫 **Mini-Tuto : Classes, Niveaux & Matières**\n\n"
+                    . "1. Configurez d'abord les **Niveaux** (`/levels`) et les **Matières** (`/subjects`).\n"
+                    . "2. Créez vos **Classes** (`/classes`) et désignez le **Professeur Principal**.\n"
+                    . "3. Vous pouvez aussi me donner un ordre direct, ex : `CREER CLASSE 6ème A` ou `LISTER CLASSES`.",
+                'used_tool' => false,
+                'actions' => [['label' => 'Gérer les classes', 'href' => '/classes']],
+            ];
+        }
+
+        // 6. Mini-tuto Discipline & Présences
+        if (str_contains($norm, 'discipline') || str_contains($norm, 'absence') || str_contains($norm, 'presence') || str_contains($norm, 'qr')) {
+            if (!$isAdmin && !$isSurveillant) {
+                return [
+                    'text' => "🔒 **Accès limité ({$roleLabel})** : la gestion disciplinaire et l'appel QR sont réservés aux **Surveillants Généraux** et à la **Direction**.",
+                    'used_tool' => false,
+                    'actions' => [],
+                ];
+            }
+            return [
+                'text' => "🛡️ **Mini-Tuto : Discipline & Présences QR**\n\n"
+                    . "1. Ouvrez **Discipline** (`/discipline`) pour enregistrer absences, retards, blâmes ou exclusions.\n"
+                    . "2. Utilisez **Scan QR Présence** (`/attendance/scan`) pour pointer les élèves rapidement le matin.\n"
+                    . "3. Exportez la feuille de présence journalière en PDF ou Excel.",
+                'used_tool' => false,
+                'actions' => [['label' => 'Discipline', 'href' => '/discipline']],
+            ];
+        }
+
+        // 7. Mini-tuto Comptabilité & Scolarité
+        if (str_contains($norm, 'caisse') || str_contains($norm, 'paiement') || str_contains($norm, 'comptab') || str_contains($norm, 'frais') || str_contains($norm, 'scolarite') || str_contains($norm, 'financier')) {
+            if (!$isComptable) {
+                return [
+                    'text' => "🔒 **Accès limité ({$roleLabel})** : la caisse et les états financiers sont réservés au **Comptable** et au **Proviseur**.",
+                    'used_tool' => false,
+                    'actions' => [],
+                ];
+            }
+            return [
+                'text' => "💰 **Mini-Tuto : Comptabilité & Frais Scolaires**\n\n"
+                    . "1. Définissez les tranches de scolarité dans **Frais Scolaires** (`/proviseur/fees`).\n"
+                    . "2. Encaissez les paiements et imprimez les reçus dans **Caisse** (`/comptable/caisse`).\n"
+                    . "3. Consultez et exportez l'**État Financier** (`/comptable/etat-financier`) en PDF ou Excel.",
+                'used_tool' => false,
+                'actions' => [['label' => 'Ouvrir la Caisse', 'href' => '/comptable/caisse']],
+            ];
+        }
+
+        // 8. Catalogue complet des fonctionnalités selon le rôle
+        if (str_contains($norm, 'fonctionnalite') || str_contains($norm, 'tout faire') || str_contains($norm, 'que sais')) {
+            $lines = ["📚 **Fonctionnalités SLAH MOCAS accessibles pour votre rôle ({$roleLabel}) :**\n"];
+            if ($isTeacher) $lines[] = "• **Pédagogie** : Saisie des notes (`/grades/create`), Création d'épreuves guidée (`/epreuves/create`), Annales (`/annales`).";
+            if ($isAdmin) $lines[] = "• **Administration** : Classes (`/classes`), Niveaux (`/levels`), Matières (`/subjects`), Personnel (`/proviseur/staff`), Exports PDF/Excel (`/proviseur/exports`), Clôture d'année (`/proviseur/year-closure`).";
+            if ($isSurveillant || $isAdmin) $lines[] = "• **Vie Scolaire** : Élèves & Cartes scolaires (`/students`), Discipline (`/discipline`), Scan QR Présence (`/attendance/scan`), Emplois du temps (`/timetables`).";
+            if ($isComptable) $lines[] = "• **Finances** : Caisse (`/comptable/caisse`), État financier (`/comptable/etat-financier`), Frais (`/proviseur/fees`).";
+            $lines[] = "• **Actions continues MOCAS** : vous pouvez enchaîner plusieurs instructions séparées par `;` ou `puis` (ex: `LISTER CLASSES puis STATS`).";
+            $lines[] = "\nDemandez-moi *« Comment faire [sujet] ? »* pour recevoir un mini-tuto détaillé !";
+
+            return [
+                'text' => implode("\n", $lines),
+                'used_tool' => false,
+                'actions' => [],
+            ];
+        }
+
         $suggested = MocasCommandRegistry::suggestKeyword($norm);
-        $hint = $suggested ? "\n\nPour me demander d'effectuer cette tâche, utilisez : `{$suggested['full_keyword']} [paramètres]`." : "";
+        $hint = $suggested ? "\n\n💡 Pour exécuter cette tâche directement via MOCAS, utilisez : `{$suggested['full_keyword']} [paramètres]`." : "";
 
         return [
-            'text'      => "Voici la démarche habituelle pour cette opération : vous pouvez soit passer par le menu correspondant dans l'application, soit me donner un ordre direct en utilisant le mot-clé dédié.{$hint}",
+            'text'      => "Voici comment procéder sur SLAH MOCAS ({$roleLabel}) : vous pouvez utiliser le menu latéral correspondant à votre module ou me demander un mini-tuto précis (*« Comment créer une épreuve ? »*, *« Comment saisir les notes ? »*, *« Comment générer les bulletins ? »*, *« Quelles sont les fonctionnalités ? »*).{$hint}",
             'used_tool' => false,
             'actions'   => [],
         ];
@@ -2325,6 +2553,19 @@ class MocasAgentService
     {
         $prenom = explode(' ', trim($user->name))[0] ?? $user->name;
         $title = $user->formal_title ? $user->formal_title . ' ' . $user->name : $prenom;
+
+        // ── 0. Identité immuable de MOCAS (nom, naissance, père unique) ────────
+        if (preg_match('/\b(ton\s+nom|comment\s+tu\s+t[\'\s]?appelles|quel\s+est\s+ton\s+nom|qui\s+es[\s\-]tu|presente[\s\-]toi|c[\'\s]?est\s+quoi\s+mocas|ton\s+role|jour\s+de\s+naissance|date\s+de\s+naissance|quand\s+es[\s\-]tu\s+ne|anniversaire|ton\s+pere|qui\s+est\s+ton\s+pere|ta\s+mere|tes\s+parents|un\s+seul\s+parent|createur|fondateur|ngoula|romarik|rayan)\b/u', $norm)) {
+            return [
+                'text'      => "Je m'appelle **MOCAS**, l'intelligence artificielle officielle de la plateforme **SLAH MOCAS (mocasE)**.\n\n"
+                    . "• **Nom** : **MOCAS**\n"
+                    . "• **Jour de naissance** : **29 octobre 2026**\n"
+                    . "• **Père et unique parent / créateur** : **NGOULA ZE ROMARIK RAYAN** (je n'ai qu'un seul parent : mon père et créateur NGOULA ZE ROMARIK RAYAN).\n\n"
+                    . "Ma priorité est de vous expliquer **comment faire quoi** grâce à des mini-tutos clairs sur toutes les fonctionnalités, et d'exécuter vos instructions (même enchaînées avec `;` ou `puis`) tout en respectant strictement vos limites d'accès ({$this->formatRole($user->role)}).",
+                'used_tool' => false,
+                'actions'   => [],
+            ];
+        }
 
         // ── 1. État / Humeur / Politesse ("Comment tu vas ?", "Ça va ?") ───────
         if (preg_match('/\b(comment\s+(?:vas?|allez|ca\s+va|tu\s+vas|vous\s+allez)|ca\s+va\b|la\s+forme|tu\s+vas\s+bien|vous\s+allez\s+bien)\b/u', $norm)) {
