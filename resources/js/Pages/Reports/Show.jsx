@@ -312,16 +312,16 @@ export default function Show({ auth, student, seq_data, trim_data, header_data, 
                             {(header_data?.contacts || data?.school?.contacts) && (
                                 <div className="text-[10px]">Tél : {header_data?.contacts ?? data?.school?.contacts}</div>
                             )}
-                            <div className="font-bold text-[10px]">
-                                Année Scolaire {header_data?.academic_year ?? data?.classe_info?.annee_academique ?? ''}
-                            </div>
                             {(header_data?.code || data?.school?.code) && (
                                 <div className="text-[10px]">Matricule : {header_data?.code ?? data?.school?.code}</div>
                             )}
+                            <div className="font-bold text-[10px]">
+                                Année Scolaire {header_data?.academic_year ?? data?.classe_info?.annee_academique ?? ''}
+                            </div>
                         </div>
 
-                        {/* Logo (Centre) */}
-                        <div className="md:col-span-2 flex items-center justify-center">
+                        {/* Logo & Nom (Centre) */}
+                        <div className="md:col-span-2 flex flex-col items-center justify-center text-center gap-1.5">
                             {header_data?.logo_src ? (
                                 <img src={header_data.logo_src} alt="Logo" className="max-h-20 max-w-24 object-contain" />
                             ) : (
@@ -329,6 +329,9 @@ export default function Show({ auth, student, seq_data, trim_data, header_data, 
                                     LOGO
                                 </div>
                             )}
+                            <div className="text-[10px] font-black uppercase leading-tight" style={{ color: theme.text }}>
+                                {header_data?.school_name_fr ?? data?.school?.name ?? school_name ?? ''}
+                            </div>
                         </div>
 
                         {/* Volet Anglais (Droite) */}
@@ -360,12 +363,12 @@ export default function Show({ auth, student, seq_data, trim_data, header_data, 
                             {(header_data?.contacts || data?.school?.contacts) && (
                                 <div className="text-[10px]">Tel: {header_data?.contacts ?? data?.school?.contacts}</div>
                             )}
-                            <div className="font-bold text-[10px]">
-                                School Year {header_data?.academic_year ?? data?.classe_info?.annee_academique ?? ''}
-                            </div>
                             {(header_data?.code || data?.school?.code) && (
                                 <div className="text-[10px]">Matricule : {header_data?.code ?? data?.school?.code}</div>
                             )}
+                            <div className="font-bold text-[10px]">
+                                School Year {header_data?.academic_year ?? data?.classe_info?.annee_academique ?? ''}
+                            </div>
                         </div>
                     </div>
                     <div className="px-5 py-2 text-center text-white text-xs font-bold uppercase tracking-widest" style={{ backgroundColor: theme.main }}>

@@ -112,19 +112,22 @@
                 @if(!empty($hdr['contacts']))
                     <div class="bsh-meta">Tél : {{ $hdr['contacts'] }}</div>
                 @endif
-                <div class="bsh-meta-bold">Année Scolaire {{ $hdr['academic_year'] }}</div>
                 @if(!empty($hdr['code']))
                     <div class="bsh-meta">Matricule : {{ $hdr['code'] }}</div>
                 @endif
+                <div class="bsh-meta-bold">Année Scolaire {{ $hdr['academic_year'] }}</div>
             </td>
 
-            {{-- LOGO ÉTABLISSEMENT (CENTRE) --}}
+            {{-- LOGO & NOM ÉTABLISSEMENT (CENTRE) --}}
             <td class="bsh-col-center" style="width:20%; text-align:center; vertical-align:middle; padding:0 1mm;">
                 @if(!empty($hdr['logo_src']))
                     <img src="{{ $hdr['logo_src'] }}" alt="Logo" style="max-height: {{ $logoMaxHeight }}; max-width: {{ $logoMaxWidth }}; display:block; margin:0 auto; object-fit:contain;" />
                 @elseif($showFallbackBox)
                     <div class="bsh-logo-fallback">ARMOIRIES / LOGO</div>
                 @endif
+                <div style="font-size:5.6pt; font-weight:900; color:#0f172a; text-transform:uppercase; margin-top:0.6mm; line-height:1.15;">
+                    {{ $hdr['school_name_fr'] }}
+                </div>
             </td>
 
             {{-- VOLET ANGLAIS (DROITE) --}}
@@ -147,10 +150,10 @@
                 @if(!empty($hdr['contacts']))
                     <div class="bsh-meta">Tel: {{ $hdr['contacts'] }}</div>
                 @endif
-                <div class="bsh-meta-bold">School Year {{ $hdr['academic_year'] }}</div>
                 @if(!empty($hdr['code']))
                     <div class="bsh-meta">Matricule : {{ $hdr['code'] }}</div>
                 @endif
+                <div class="bsh-meta-bold">School Year {{ $hdr['academic_year'] }}</div>
             </td>
         </tr>
     </table>

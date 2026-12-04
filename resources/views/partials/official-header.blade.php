@@ -26,10 +26,10 @@
                 @if(!empty($hdr['contacts']))
                     <div class="m-contacts">Tél : {{ $hdr['contacts'] }}</div>
                 @endif
-                <div class="m-contacts" style="font-weight:700;color:#111827;">Année Scolaire {{ $hdr['academic_year'] }}</div>
                 @if(!empty($hdr['code']))
                     <div class="m-contacts">Matricule : {{ $hdr['code'] }}</div>
                 @endif
+                <div class="m-contacts" style="font-weight:700;color:#111827;">Année Scolaire {{ $hdr['academic_year'] }}</div>
             </td>
 
             {{-- Colonne CENTRALE : Armoiries / Logo --}}
@@ -54,6 +54,7 @@
                         </div>
                     @endif
                 </div>
+                <div class="m-school" style="border-top:none; margin-top:2px; font-size:6.5pt;">{{ $hdr['school_name_fr'] }}</div>
             </td>
 
             {{-- Colonne DROITE : Anglais --}}
@@ -76,10 +77,10 @@
                 @if(!empty($hdr['contacts']))
                     <div class="m-contacts">Tel: {{ $hdr['contacts'] }}</div>
                 @endif
-                <div class="m-contacts" style="font-weight:700;color:#111827;">School Year {{ $hdr['academic_year'] }}</div>
                 @if(!empty($hdr['code']))
                     <div class="m-contacts">Matricule : {{ $hdr['code'] }}</div>
                 @endif
+                <div class="m-contacts" style="font-weight:700;color:#111827;">School Year {{ $hdr['academic_year'] }}</div>
             </td>
         </tr>
     </table>
