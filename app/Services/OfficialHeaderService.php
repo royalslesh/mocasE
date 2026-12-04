@@ -53,9 +53,9 @@ class OfficialHeaderService
     ];
 
     /**
-     * Prépare toutes les variables formatées pour l'en-tête officiel bilingue MINESEC.
+     * Prépare toutes les variables formatées pour l'en-tête officiel bilingue (MINESEC ou MINEDUB).
      */
-    public static function build(mixed $school, ?string $academicYearOverride = null): array
+    public static function build(mixed $school, ?string $academicYearOverride = null, ?string $cycle = null): array
     {
         $schoolName = self::getField($school, 'name') ?: 'ÉTABLISSEMENT SCOLAIRE';
         $schoolName = preg_replace('/\bSCOLQIRE\b/iu', 'SCOLAIRE', (string) $schoolName) ?? $schoolName;
@@ -111,8 +111,16 @@ class OfficialHeaderService
             ? mb_strtoupper(trim($schoolNameEn), 'UTF-8')
             : self::translateSchoolNameToEn($schoolName);
 
+        $resolvedCycle = $cycle ?: EducationCycleService::detectCycle(null, $school);
+        $ministry = EducationCycleService::getMinistryLabels($resolvedCycle);
+
         return [
-            'school_name_fr' => $schoolNameFr,
+            'cycle'              => $resolvedCycle,
+            'ministry_fr'        => $ministry['ministry_fr'],
+            'ministry_en'        => $ministry['ministry_en'],
+            'regional_prefix_fr' => $ministry['regional_prefix_fr'],
+            'regional_prefix_en' => $ministry['regional_prefix_en'],
+            'school_name_fr'     => $schoolNameFr,
             'school_name_en' => $schoolNameEnFinal,
             'city'           => $schoolCity,
             'region_fr'      => $regionFr,

@@ -38,7 +38,44 @@ class LevelController extends Controller
 
     public function store(Request $request)
     {
-        return back()->with('error', 'La structure des 7 niveaux est fixe et ne peut pas être modifiée.');
+        return back()->with('error', 'La structure des niveaux est gérée par cycle (Secondaire, Primaire, Maternelle). Utilisez l\'initialisation par cycle.');
+    }
+
+    /**
+     * Initialise en 1 clic les niveaux officiels d'un cycle (Maternelle, Primaire, Secondaire)
+     * dans le module Niveaux existant, sans dupliquer les niveaux déjà présents.
+     */
+    public function seedCycle(Request $request)
+    {
+        $request->validate([
+            'cycle'   => 'required|in:maternelle,primaire,secondaire',
+            'section' => 'required|in:francophone,anglophone',
+        ]);
+
+        $schoolId = $this->getActiveSchoolId($request);
+        $presets = \App\Services\EducationCycleService::getPresetLevels($request->cycle, $request->section);
+        $created = 0;
+
+        foreach ($presets as $preset) {
+            $exists = Level::where('school_id', $schoolId)
+                ->where('name', $preset['name'])
+                ->where('section', $preset['section'])
+                ->exists();
+
+            if (!$exists) {
+                Level::create([
+                    'school_id' => $schoolId,
+                    'name'      => $preset['name'],
+                    'section'   => $preset['section'],
+                    'order'     => $preset['order'],
+                ]);
+                $created++;
+            }
+        }
+
+        return back()->with('success', $created > 0
+            ? "{$created} niveau(x) ajouté(s) pour le cycle {$request->cycle} ({$request->section})."
+            : "Tous les niveaux de ce cycle existent déjà.");
     }
 
     public function update(Request $request, Level $level)

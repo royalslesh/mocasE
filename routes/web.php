@@ -160,6 +160,7 @@ Route::middleware(['auth', 'verified', 'school.isolate'])->group(function () {
         Route::post('/students/{student}/reinstate', [StudentController::class, 'reinstate'])->name('students.reinstate');
         Route::resource('subjects', SubjectController::class);
         Route::resource('levels', LevelController::class);
+        Route::post('/levels/seed-cycle', [LevelController::class, 'seedCycle'])->name('levels.seed_cycle');
         Route::resource('classes', ClasseController::class);
         Route::post('/classes/{classe}/sequence-auth', [ClasseController::class, 'toggleSequenceAuth'])->name('classes.sequence.auth');
         Route::post('/classes/sequence-auth-all', [ClasseController::class, 'toggleAllClassesSequence'])->name('classes.sequence.auth.all');

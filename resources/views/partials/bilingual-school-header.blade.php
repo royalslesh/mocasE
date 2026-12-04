@@ -1,5 +1,5 @@
 @php
-    $hdr = \App\Services\OfficialHeaderService::build($school ?? null, $academicYear ?? null);
+    $hdr = \App\Services\OfficialHeaderService::build($school ?? null, $academicYear ?? null, $cycle ?? null);
     $logoMaxHeight = $logoMaxHeight ?? '17mm';
     $logoMaxWidth  = $logoMaxWidth ?? '24mm';
     $showFallbackBox = $showFallbackBox ?? true;
@@ -97,10 +97,10 @@
                 <div class="bsh-rep-title">RÉPUBLIQUE DU CAMEROUN</div>
                 <div class="bsh-rep-sub">Paix – Travail – Patrie</div>
                 <div class="bsh-stars">*********</div>
-                <div class="bsh-ministry">MINISTÈRE DES ENSEIGNEMENTS SECONDAIRES</div>
+                <div class="bsh-ministry">{{ $hdr['ministry_fr'] }}</div>
                 @if(!empty($hdr['region_fr']))
                     <div class="bsh-stars">*********</div>
-                    <div class="bsh-delegation">DÉLÉGATION RÉGIONALE DES ENSEIGNEMENTS SECONDAIRES<br>{{ $hdr['region_fr'] }}</div>
+                    <div class="bsh-delegation">{{ $hdr['regional_prefix_fr'] }}<br>{{ $hdr['region_fr'] }}</div>
                 @endif
                 @if(!empty($hdr['dept_fr']))
                     <div class="bsh-stars">*********</div>
@@ -135,10 +135,10 @@
                 <div class="bsh-rep-title">REPUBLIC OF CAMEROON</div>
                 <div class="bsh-rep-sub">Peace – Work – Fatherland</div>
                 <div class="bsh-stars">*********</div>
-                <div class="bsh-ministry">MINISTRY OF SECONDARY EDUCATION</div>
+                <div class="bsh-ministry">{{ $hdr['ministry_en'] }}</div>
                 @if(!empty($hdr['region_en']))
                     <div class="bsh-stars">*********</div>
-                    <div class="bsh-delegation">REGIONAL DELEGATION OF SECONDARY EDUCATION OF<br>{{ $hdr['region_en'] }}</div>
+                    <div class="bsh-delegation">{{ $hdr['regional_prefix_en'] }}<br>{{ $hdr['region_en'] }}</div>
                 @endif
                 @if(!empty($hdr['dept_en']))
                     <div class="bsh-stars">*********</div>

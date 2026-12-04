@@ -19,21 +19,20 @@
             border-radius: 4px 4px 0 0; display: flex; justify-content: space-between; align-items: center;
         }
 
-        table { width: 100%; border-collapse: collapse; }
-        thead tr { background: #f5f5f5; }
+        table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        thead tr { background: #f1f5f9; }
         th {
-            padding: 6px 8px; font-size: 8px; font-weight: 900; text-transform: uppercase;
-            letter-spacing: 1px; color: #555; border-bottom: 1px solid #ddd; text-align: left;
+            padding: 6px 6px; font-size: 8px; font-weight: 900; text-transform: uppercase;
+            letter-spacing: 0.6px; color: #334155; border: 1px solid #cbd5e1; text-align: left;
         }
-        td { padding: 6px 8px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; font-size: 9px; }
-        tr:last-child td { border-bottom: none; }
-        tr:nth-child(even) td { background: #fafafa; }
+        td { padding: 5px 6px; border: 1px solid #e2e8f0; vertical-align: middle; font-size: 9px; word-wrap: break-word; }
+        tr:nth-child(even) td { background: #f8fafc; }
 
-        .num { color: #bbb; font-weight: 900; font-size: 9px; width: 24px; text-align: center; }
-        .name { font-weight: 700; text-transform: uppercase; }
-        .matricule { font-size: 8px; color: #666; font-weight: 700; letter-spacing: 0.5px; }
-        .dob { font-size: 8.5px; color: #333; }
-        .lob { font-size: 8.5px; color: #333; text-transform: uppercase; }
+        .num { color: #64748b; font-weight: 900; font-size: 9px; text-align: center; }
+        .name { font-weight: 700; text-transform: uppercase; color: #0f172a; }
+        .matricule { font-size: 8px; color: #475569; font-weight: 700; letter-spacing: 0.4px; text-align: center; }
+        .dob { font-size: 8.5px; color: #334155; text-align: center; }
+        .lob { font-size: 8.5px; color: #334155; text-transform: uppercase; }
         .sex { text-align: center; font-weight: 700; }
         .emargement { border-bottom: 1px dotted #bbb !important; }
 
@@ -87,13 +86,13 @@
     <table>
         <thead>
             <tr>
-                <th style="width:28px;">N°</th>
-                <th>Nom &amp; Prénom</th>
-                <th style="width:40px;">Sexe</th>
-                <th style="width:130px;">Matricule</th>
-                <th style="width:95px;">Date de Naissance</th>
-                <th style="width:120px;">Lieu de Naissance</th>
-                <th style="width:75px;">Statut</th>
+                <th style="width:5%; text-align:center;">N°</th>
+                <th style="width:31%;">Nom &amp; Prénom</th>
+                <th style="width:7%; text-align:center;">Sexe</th>
+                <th style="width:18%; text-align:center;">Matricule</th>
+                <th style="width:13%; text-align:center;">Date Naiss.</th>
+                <th style="width:16%;">Lieu de Naissance</th>
+                <th style="width:10%; text-align:center;">Statut</th>
             </tr>
         </thead>
         <tbody>
