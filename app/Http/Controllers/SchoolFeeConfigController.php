@@ -61,7 +61,7 @@ class SchoolFeeConfigController extends Controller
             'classes' => $classes,
             'school'  => $school ? [
                 'name'          => $school->name,
-                'academic_year' => $school->academic_year ?? '2025/2026',
+                'academic_year' => $school->academic_year ?? '2026-2027',
             ] : null,
         ]);
     }

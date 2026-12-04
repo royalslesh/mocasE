@@ -134,10 +134,21 @@ class EducationCycleService
         }
 
         $schoolName = '';
+        $configCycle = null;
         if (is_object($school)) {
             $schoolName = (string) ($school->name ?? '');
+            $cfg = $school->sections_config ?? null;
+            if (is_array($cfg) && !empty($cfg['cycle'])) {
+                $configCycle = $cfg['cycle'];
+            }
         } elseif (is_array($school)) {
             $schoolName = (string) ($school['name'] ?? '');
+            if (!empty($school['sections_config']['cycle'])) {
+                $configCycle = $school['sections_config']['cycle'];
+            }
+        }
+        if (in_array($configCycle, [self::CYCLE_MATERNELLE, self::CYCLE_PRIMAIRE, self::CYCLE_SECONDAIRE], true)) {
+            return $configCycle;
         }
         $sn = mb_strtolower($schoolName, 'UTF-8');
         if (str_contains($sn, 'maternelle') || str_contains($sn, 'nursery')) {

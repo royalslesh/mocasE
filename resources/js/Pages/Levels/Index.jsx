@@ -2,7 +2,8 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm, router } from '@inertiajs/react';
 import { useState } from 'react';
 
-export default function Index({ auth, levels, available_censeurs, available_surveillants = [] }) {
+export default function Index({ auth, levels, available_censeurs = [], available_surveillants = [], school_cycle = 'secondaire' }) {
+    const isSecondary = school_cycle === 'secondaire';
     const { data, setData, post, put, processing, errors, reset } = useForm({
         name: '',
         section: '',
@@ -71,18 +72,36 @@ export default function Index({ auth, levels, available_censeurs, available_surv
                         <h3 className="text-sm font-black text-gray-900 dark:text-white">Initialiser les niveaux d'un cycle en 1 clic</h3>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'maternelle', section: 'francophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-pink-50 text-pink-700 hover:bg-pink-100 transition-colors">
-                            + Maternelle FR
-                        </button>
-                        <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'maternelle', section: 'anglophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-pink-50 text-pink-700 hover:bg-pink-100 transition-colors">
-                            + Nursery EN
-                        </button>
-                        <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'primaire', section: 'francophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors">
-                            + Primaire FR (SIL-CM2)
-                        </button>
-                        <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'primaire', section: 'anglophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors">
-                            + Primary EN (Class 1-6)
-                        </button>
+                        {school_cycle === 'maternelle' && (
+                            <>
+                                <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'maternelle', section: 'francophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-pink-50 text-pink-700 hover:bg-pink-100 transition-colors">
+                                    + Maternelle FR
+                                </button>
+                                <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'maternelle', section: 'anglophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-pink-50 text-pink-700 hover:bg-pink-100 transition-colors">
+                                    + Nursery EN
+                                </button>
+                            </>
+                        )}
+                        {school_cycle === 'primaire' && (
+                            <>
+                                <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'primaire', section: 'francophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors">
+                                    + Primaire FR (SIL-CM2)
+                                </button>
+                                <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'primaire', section: 'anglophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors">
+                                    + Primary EN (Class 1-6)
+                                </button>
+                            </>
+                        )}
+                        {isSecondary && (
+                            <>
+                                <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'secondaire', section: 'francophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition-colors">
+                                    + Secondaire FR (6ème-Tle)
+                                </button>
+                                <button type="button" onClick={() => router.post(route('levels.seed_cycle'), { cycle: 'secondaire', section: 'anglophone' })} className="px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition-colors">
+                                    + Secondary EN (Form 1-U6)
+                                </button>
+                            </>
+                        )}
                     </div>
                 </div>
 
@@ -113,6 +132,8 @@ export default function Index({ auth, levels, available_censeurs, available_surv
                                     Niveau {data.order}
                                 </div>
                             </div>
+                            {isSecondary && (
+                            <>
                             <div className="md:col-span-2">
                                 <label className="block text-[10px] font-black text-gray-400 dark:opacity-50 uppercase tracking-widest mb-3 px-1">Assigner un Censeur Responsable</label>
                                 <select
@@ -143,6 +164,8 @@ export default function Index({ auth, levels, available_censeurs, available_surv
                                     ))}
                                 </select>
                             </div>
+                            </>
+                            )}
                             <div className="md:col-span-4 flex justify-end gap-3 pt-4 border-t border-gray-50 dark:border-white/5">
                                 <button
                                     type="button"
@@ -177,14 +200,20 @@ export default function Index({ auth, levels, available_censeurs, available_surv
                                         <span className="px-2 py-0.5 rounded text-[8px] font-black text-white uppercase tracking-tighter" style={{ backgroundColor: 'var(--primary-color)' }}>Niveau {level.order}</span>
                                         <h4 className="text-2xl font-black text-gray-900 dark:text-white transition-colors uppercase tracking-tight group-hover:opacity-80" style={{ color: 'var(--primary-color)' }}>{level.name}</h4>
                                     </div>
-                                    <p className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest italic flex items-center gap-2">
-                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
-                                        Censeur : <span className="text-gray-900 dark:text-white not-italic">{level.censeur?.name || 'Non assigné'}</span>
-                                    </p>
-                                    <p className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest italic flex items-center gap-2 mt-1">
-                                        <span></span>
-                                        SG : <span className="text-gray-900 dark:text-white not-italic">{level.surveillant?.name || <span className="text-gray-400">Non assigné</span>}</span>
-                                    </p>
+                                    {isSecondary ? (
+                                        <>
+                                            <p className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest italic flex items-center gap-2">
+                                                Censeur : <span className="text-gray-900 dark:text-white not-italic">{level.censeur?.name || 'Non assigné'}</span>
+                                            </p>
+                                            <p className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest italic flex items-center gap-2 mt-1">
+                                                SG : <span className="text-gray-900 dark:text-white not-italic">{level.surveillant?.name || <span className="text-gray-400">Non assigné</span>}</span>
+                                            </p>
+                                        </>
+                                    ) : (
+                                        <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">
+                                            Cycle {school_cycle === 'maternelle' ? 'Maternel' : 'Primaire'} • {level.section || 'Standard'}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="p-3 rounded-2xl" style={{ backgroundColor: 'color-mix(in srgb, var(--primary-color), transparent 90%)' }}>
                                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ color: 'var(--primary-color)' }}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>

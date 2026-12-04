@@ -75,6 +75,17 @@ class HandleInertiaRequests extends Middleware
                     });
             },
             'active_school_id' => session('active_school_id'),
+            'school_cycle' => function () use ($request) {
+                $school = null;
+                if (session('active_school_id')) {
+                    $school = \App\Models\School::find(session('active_school_id'));
+                } elseif (session('active_school_name')) {
+                    $school = \App\Models\School::where('name', session('active_school_name'))->first();
+                } elseif ($request->user() && $request->user()->school_id) {
+                    $school = \App\Models\School::find($request->user()->school_id);
+                }
+                return \App\Services\EducationCycleService::detectCycle(null, $school);
+            },
             'school_name' => function () use ($request) {
                 if (session('active_school_name')) {
                     return session('active_school_name');

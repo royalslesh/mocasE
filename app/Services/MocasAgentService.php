@@ -2725,7 +2725,7 @@ class MocasAgentService
 
             return [
                 'text'      => "Nous sommes actuellement connectés à l'établissement **{$school->name}**{$villeText}.{$deviseText}\n\n"
-                    . "• 📅 Année scolaire en cours : **" . ($school->annee_scolaire ?? '2024-2025') . "**\n"
+                    . "• 📅 Année scolaire en cours : **" . ($school->academic_year ?? '2026-2027') . "**\n"
                     . "• 👥 Effectif : **{$studentsCount} élève(s)** réparti(s) dans **{$classesCount} classe(s)**.\n\n"
                     . "Que souhaitez-vous consulter ou accomplir pour {$school->name} ?",
                 'used_tool' => true,

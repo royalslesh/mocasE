@@ -73,7 +73,7 @@ class StudentPaymentController extends Controller
         return Inertia::render('Comptable/Caisse/Index', [
             'school'         => $school ? [
                 'name'          => $school->name,
-                'academic_year' => $school->academic_year ?? '2025/2026',
+                'academic_year' => $school->academic_year ?? '2026-2027',
             ] : null,
             'today_payments' => $todayPayments,
             'total_jour'     => (int) $totalJour,

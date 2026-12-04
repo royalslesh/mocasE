@@ -79,6 +79,12 @@ class ProviseurController extends Controller
             'assignments.*.classe_ids.*' => 'exists:classes,id',
         ]);
 
+        $school = $schoolId ? \App\Models\School::find($schoolId) : null;
+        $cycle = \App\Services\EducationCycleService::detectCycle(null, $school);
+        if ($cycle !== \App\Services\EducationCycleService::CYCLE_SECONDAIRE && in_array($request->role, ['vice_principal', 'censeur', 'surveillant'], true)) {
+            return back()->with('error', 'Les rôles Censeur, Vice-Principal et Surveillant Général ne s\'appliquent pas au cycle Primaire ou Maternel.');
+        }
+
         $level = null;
         if ($request->role === User::ROLE_CENSEUR && $request->level_id) {
             $level = \App\Models\Level::findOrFail($request->level_id);

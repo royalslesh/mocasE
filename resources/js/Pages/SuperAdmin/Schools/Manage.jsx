@@ -277,7 +277,7 @@ export default function Manage({ school, staff = [] }) {
 
             {/* MODAL : CHANGER LE PROVISEUR (Réservé Super Admin) */}
             {showChangeProviseurModal && (
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[90] flex items-center justify-center p-4 animate-in fade-in">
+                <div className="fixed inset-0 overflow-y-auto bg-black/60 backdrop-blur-sm z-[90] flex items-center justify-center p-4 animate-in fade-in">
                     <div className="bg-white dark:bg-[var(--dark-bg)] w-full max-w-lg rounded-3xl p-8 shadow-2xl border border-gray-100 dark:border-white/10 space-y-6">
                         <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-white/5">
                             <div>

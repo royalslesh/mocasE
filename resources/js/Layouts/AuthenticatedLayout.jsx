@@ -5,7 +5,7 @@ import { ModernModalProvider } from '@/Components/ModernModal';
 import MOCAS from '@/Components/MOCAS';
 
 export default function AuthenticatedLayout({ header, children }) {
-    const { auth, school_name, theme_color, active_school_id, school_logo, linked_schools = [] } = usePage().props;
+    const { auth, school_name, theme_color, active_school_id, school_logo, school_cycle = 'secondaire', linked_schools = [] } = usePage().props;
     const user = auth.user;
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
@@ -38,7 +38,7 @@ export default function AuthenticatedLayout({ header, children }) {
                 structureItems.push({ name: 'Élèves', href: route('students.index'), icon: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197' });
                 if (['super_admin', 'proviseur', 'vice_principal', 'censeur'].includes(user.role)) {
                     structureItems.push({ name: 'Salles & Classes', href: route('classes.index'), icon: 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2' });
-                    structureItems.push({ name: 'Niveaux (1-7)', href: route('levels.index'), icon: 'M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2z' });
+                    structureItems.push({ name: 'Niveaux', href: route('levels.index'), icon: 'M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2z' });
                     structureItems.push({ name: 'Matières', href: route('subjects.index'), icon: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13' });
                     structureItems.push({ name: 'Structure Bulletins', href: route('bulletin.structure.index'), icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' });
                     structureItems.push({ name: 'Exports & Listes', href: route('exports.index'), icon: 'M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z' });
@@ -113,10 +113,10 @@ export default function AuthenticatedLayout({ header, children }) {
     const getRoleLabel = (role) => {
         const labels = {
             super_admin: 'Super Admin',
-            proviseur: 'Proviseur',
+            proviseur: school_cycle === 'secondaire' ? 'Proviseur' : 'Directeur / Directrice',
             vice_principal: 'Vice-Principal (Censeur Général)',
             censeur: 'Censeur',
-            enseignant: 'Enseignant',
+            enseignant: school_cycle === 'secondaire' ? 'Enseignant' : 'Maîtresse / Maître',
             surveillant: 'Surveillant Général',
             comptable: 'Comptable / Économe',
             etudiant: 'Élève',
@@ -443,8 +443,8 @@ export default function AuthenticatedLayout({ header, children }) {
                 </header>
 
                 {/* TOPBAR DESKTOP (Écrans >= lg) */}
-                <header className="hidden lg:flex h-20 sticky top-0 bg-white/90 dark:bg-[#0c120f]/90 backdrop-blur-md border-b border-gray-100 dark:border-white/10 items-center justify-between px-8 z-40">
-                    <div className="flex items-center gap-6 min-w-0">
+                <header className="hidden lg:flex min-h-20 py-3 sticky top-0 bg-white/90 dark:bg-[#0c120f]/90 backdrop-blur-md border-b border-gray-100 dark:border-white/10 items-center justify-between gap-4 px-6 xl:px-8 z-40">
+                    <div className="flex items-center gap-4 min-w-0 flex-1">
                         <button
                             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
                             className="p-2.5 bg-gray-50 dark:bg-white/10 text-gray-500 dark:text-gray-300 rounded-xl hover:bg-gray-100 dark:hover:bg-white/15 transition-all"
@@ -452,7 +452,7 @@ export default function AuthenticatedLayout({ header, children }) {
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 6h16M4 12h12m-12 6h16" /></svg>
                         </button>
-                        <div className="min-w-0 text-gray-900 dark:text-white">
+                        <div className="min-w-0 flex-1 text-gray-900 dark:text-white">
                             {header}
                         </div>
                     </div>
@@ -509,7 +509,7 @@ export default function AuthenticatedLayout({ header, children }) {
 
                 {/* Titre de page Mobile (si présent) */}
                 {header && (
-                    <div className="lg:hidden px-4 pt-3.5 pb-3 border-b border-gray-100 dark:border-white/10 bg-white/80 dark:bg-[#0c120f]/80 backdrop-blur-sm text-gray-900 dark:text-white">
+                    <div className="lg:hidden px-4 pt-3.5 pb-3 border-b border-gray-100 dark:border-white/10 bg-white/80 dark:bg-[#0c120f]/80 backdrop-blur-sm text-gray-900 dark:text-white overflow-x-hidden break-words">
                         {header}
                     </div>
                 )}

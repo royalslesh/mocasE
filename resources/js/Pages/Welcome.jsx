@@ -58,7 +58,7 @@ export default function Welcome({ auth }) {
             <Head title={`Bienvenue — ${school_name || 'MOCAS'}`} />
 
             {/* Fond décoratif */}
-            <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+            <div className="fixed inset-0 overflow-y-auto pointer-events-none overflow-hidden z-0">
                 <div className="absolute -top-40 -right-40 w-[700px] h-[700px] rounded-full blur-[120px] opacity-[0.07] dark:opacity-[0.12]" style={{ backgroundColor: 'var(--primary-color)' }}></div>
                 <div className="absolute -bottom-40 -left-40 w-[500px] h-[500px] rounded-full blur-[100px] opacity-[0.05] dark:opacity-[0.08]" style={{ backgroundColor: 'var(--primary-color)' }}></div>
                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] rounded-full blur-[150px] opacity-[0.03] dark:opacity-[0.05]" style={{ backgroundColor: 'var(--primary-color)' }}></div>

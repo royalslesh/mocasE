@@ -166,10 +166,10 @@ export default function Index({ schools }) {
 
             {/* Create Modal */}
             {showCreateModal && (
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-[var(--dark-bg)] w-full max-w-2xl rounded-[3rem] p-12 shadow-2xl animate-in zoom-in-95 duration-300 border border-white/5">
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+                    <div className="bg-white dark:bg-[var(--dark-bg)] w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl sm:rounded-[3rem] p-5 sm:p-10 shadow-2xl animate-in zoom-in-95 duration-300 border border-white/5 my-auto">
                         <div className="flex justify-between items-center mb-10">
-                            <h2 className="text-4xl font-black dark:text-white tracking-tighter uppercase" style={{ color: 'var(--primary-color)' }}>Nouvelle École</h2>
+                            <h2 className="text-2xl sm:text-4xl font-black dark:text-white tracking-tighter uppercase" style={{ color: 'var(--primary-color)' }}>Nouvelle École</h2>
                             <button onClick={() => setShowCreateModal(false)} className="p-3 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full transition-all text-gray-400">
                                 <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M6 18L18 6M6 6l18 18" /></svg>
                             </button>

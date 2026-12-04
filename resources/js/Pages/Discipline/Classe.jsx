@@ -141,7 +141,7 @@ export default function Classe({ auth, classe, eleves, seq }) {
 
                 {/* Modal formulaire */}
                 {showForm && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                    <div className="fixed inset-0 overflow-y-auto z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
                         <div className="bg-white dark:bg-[var(--dark-bg)] w-full max-w-lg rounded-[2rem] shadow-2xl p-8">
                             <h3 className="font-black text-xl text-gray-900 dark:text-white mb-6 uppercase tracking-tight">
                                 Saisie — {selectedIds.length} eleve(s) selectionne(s)

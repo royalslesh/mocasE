@@ -21,18 +21,26 @@ class LevelController extends Controller
     public function index(Request $request)
     {
         $schoolId = $this->getActiveSchoolId($request);
+        $school = $schoolId ? \App\Models\School::find($schoolId) : null;
+        $cycle = \App\Services\EducationCycleService::detectCycle(null, $school);
+        $isSecondary = ($cycle === \App\Services\EducationCycleService::CYCLE_SECONDAIRE);
 
         return Inertia::render('Levels/Index', [
+            'school_cycle' => $cycle,
             'levels' => Level::where('school_id', $schoolId)
                 ->with(['censeur', 'surveillant'])
                 ->orderBy('order')
                 ->get(),
-            'available_censeurs' => \App\Models\User::where('school_id', $schoolId)
-                ->whereIn('role', ['censeur', 'vice_principal'])
-                ->get(),
-            'available_surveillants' => \App\Models\User::where('school_id', $schoolId)
-                ->where('role', 'surveillant')
-                ->get()
+            'available_censeurs' => $isSecondary
+                ? \App\Models\User::where('school_id', $schoolId)
+                    ->whereIn('role', ['censeur', 'vice_principal'])
+                    ->get()
+                : [],
+            'available_surveillants' => $isSecondary
+                ? \App\Models\User::where('school_id', $schoolId)
+                    ->where('role', 'surveillant')
+                    ->get()
+                : [],
         ]);
     }
 
@@ -82,15 +90,15 @@ class LevelController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:191',
-            'order' => 'required|integer|min:1|max:7',
-            'censeur_id' => 'required|exists:users,id',
+            'order' => 'required|integer|min:1|max:12',
+            'censeur_id' => 'nullable|exists:users,id',
             'surveillant_id' => 'nullable|exists:users,id'
         ]);
 
         $schoolId = $this->getActiveSchoolId($request);
 
-        // Check if censeur is already assigned to another level
-        if ($request->censeur_id !== $level->censeur_id) {
+        // Check if censeur is already assigned to another level (Secondary only)
+        if ($request->filled('censeur_id') && (int) $request->censeur_id !== (int) $level->censeur_id) {
             $exists = Level::where('school_id', $schoolId)
                 ->where('censeur_id', $request->censeur_id)
                 ->exists();

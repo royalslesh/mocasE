@@ -743,7 +743,7 @@ export default function Create({ auth, classes = [], existingNotes = [], isSubmi
 
                 {/* Modal Dérogation */}
                 {showExtensionModal && (
-                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[80] flex items-center justify-center p-4 animate-in fade-in">
+                    <div className="fixed inset-0 overflow-y-auto bg-black/60 backdrop-blur-sm z-[80] flex items-center justify-center p-4 animate-in fade-in">
                         <div className="bg-white dark:bg-[var(--dark-bg)] w-full max-w-md rounded-2xl sm:rounded-[2rem] p-6 sm:p-8 shadow-2xl border border-white/5">
                             <h3 className="font-black text-lg sm:text-xl text-gray-900 dark:text-white uppercase tracking-tight mb-2">
                                 Demander une Dérogation

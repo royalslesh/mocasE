@@ -331,7 +331,7 @@ export default function AuditLogsIndex({ school, logs, stats = {}, allowedCatego
 
             {/* MODAL INSPECTION DES DONNÉES / VALEURS DIFF */}
             {activeDetailLog && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                <div className="fixed inset-0 overflow-y-auto z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
                     <div className="bg-white dark:bg-gray-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 dark:border-gray-700 space-y-4">
                         <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-700">
                             <div>

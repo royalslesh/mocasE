@@ -252,7 +252,7 @@ export default function Index({ auth, classes = [], selectedClasse, slots = [], 
                 {/* MODAL AJOUT CRÉNEAU */}
                 {showAddModal && (
                     <div
-                        className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in"
+                        className="fixed inset-0 overflow-y-auto z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in"
                         onClick={() => setShowAddModal(false)}
                     >
                         <div

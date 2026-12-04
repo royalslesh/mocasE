@@ -44,10 +44,13 @@ class SuperAdminController extends Controller
             'section' => $section,
         ]);
 
-        return DB::transaction(function () use ($request, $cycle, $section, $defaultHeadTitle, $sectionsConfig) {
+        $academicYear = date('n') >= 8 ? (date('Y') . '-' . (date('Y') + 1)) : ((date('Y') - 1) . '-' . date('Y'));
+
+        return DB::transaction(function () use ($request, $cycle, $section, $defaultHeadTitle, $sectionsConfig, $academicYear) {
             $school = School::create([
                 'name' => $request->name,
                 'head_title' => $request->head_title ?: $defaultHeadTitle,
+                'academic_year' => $academicYear,
                 'sections_config' => $sectionsConfig,
                 'theme_color' => $request->theme_color ?? 'emerald',
                 'super_admin_consent' => true, // Granted by default — Proviseur can revoke

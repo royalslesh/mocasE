@@ -62,7 +62,7 @@ class YearClosureController extends Controller
             'school' => [
                 'id' => $school->id,
                 'name' => $school->name,
-                'academic_year' => $school->academic_year ?? '2025-2026',
+                'academic_year' => $school->academic_year ?? '2026-2027',
                 'passing_grade' => floatval($school->passing_grade ?? 10.00),
                 'repeat_grade'  => floatval($school->repeat_grade ?? 8.50),
             ],
@@ -294,7 +294,7 @@ class YearClosureController extends Controller
             // 1. Archiver l'année scolaire terminée
             AcademicYearHistory::create([
                 'school_id'      => $school->id,
-                'academic_year'  => $school->academic_year ?? '2025-2026',
+                'academic_year'  => $school->academic_year ?? '2026-2027',
                 'total_students' => $totalStudents,
                 'total_passed'   => $totalPassed,
                 'total_repeated' => $totalRepeated,
@@ -346,7 +346,7 @@ class YearClosureController extends Controller
 
             // 3. Incrémenter l'année scolaire de l'établissement
             // Ex: "2025-2026" -> "2026-2027"
-            $currentYear = $school->academic_year ?? '2025-2026';
+            $currentYear = $school->academic_year ?? '2026-2027';
             if (preg_match('/(\d{4})-(\d{4})/', $currentYear, $matches)) {
                 $y1 = intval($matches[1]) + 1;
                 $y2 = intval($matches[2]) + 1;

@@ -105,7 +105,7 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
                 <div className="flex justify-between items-center">
                     <div>
                         <h1 className="text-4xl font-black text-gray-900 dark:text-white tracking-tighter uppercase">Annuaire de l'École</h1>
-                        <p className="text-gray-400 font-bold uppercase text-[10px] tracking-[0.2em] mt-1">Gérez vos censeurs et vos enseignants</p>
+                        <p className="text-gray-400 font-bold uppercase text-[10px] tracking-[0.2em] mt-1">{isSecondary ? 'Gérez vos censeurs et vos enseignants' : 'Gérez vos maîtresses / maîtres et votre personnel'}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                         <button
@@ -290,10 +290,10 @@ export default function Index({ staff, roles, levels, subjects, classes: schoolC
                                         style={{ '--tw-ring-color': 'var(--primary-color)' }}
                                     >
                                         <option value="" className="bg-white dark:bg-gray-900 text-gray-400">-- Choisir un Rôle --</option>
-                                        <option value="vice_principal" className="bg-white dark:bg-gray-900 text-purple-700 dark:text-purple-400 font-bold">Vice-Principal (Censeur Général)</option>
-                                        <option value="censeur" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Censeur</option>
-                                        <option value="enseignant" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Enseignant</option>
-                                        <option value="surveillant" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Surveillant Général</option>
+                                        {isSecondary && <option value="vice_principal" className="bg-white dark:bg-gray-900 text-purple-700 dark:text-purple-400 font-bold">Vice-Principal (Censeur Général)</option>}
+                                        {isSecondary && <option value="censeur" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Censeur</option>}
+                                        <option value="enseignant" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">{isSecondary ? 'Enseignant' : 'Maîtresse / Maître (Enseignant)'}</option>
+                                        {isSecondary && <option value="surveillant" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Surveillant Général</option>}
                                         <option value="comptable" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold">Comptable / Économe</option>
                                     </select>
                                     {errors.role && <p className="text-red-500 text-xs px-2 font-bold">{errors.role}</p>}
