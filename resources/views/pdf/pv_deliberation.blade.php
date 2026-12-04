@@ -6,6 +6,7 @@
 <title>Procès-Verbal de Délibération — {{ $classe->nom }} — {{ $titre_periode }}</title>
 @php
     $themeColor = $school->theme_color ?? 'emerald';
+    $isEn = \App\Services\DocumentLangService::isEnglish($classe->section ?? null, $classe ?? null, null, $school ?? null);
     $colors = [
         'emerald' => '#059669', 'blue' => '#2563eb', 'violet' => '#7c3aed',
         'red' => '#dc2626', 'orange' => '#ea580c', 'teal' => '#0d9488',
@@ -233,12 +234,12 @@
 
     {{-- BANDEAU TITRE DU PV --}}
     <div class="pv-banner">
-        <div class="pv-title">PROCÈS-VERBAL DE DÉLIBÉRATION DU CONSEIL DE CLASSE</div>
+        <div class="pv-title">{{ $isEn ? 'CLASS COUNCIL DELIBERATION MINUTES' : 'PROCÈS-VERBAL DE DÉLIBÉRATION DU CONSEIL DE CLASSE' }}</div>
         <div class="pv-sub">
             CLASSE : <span style="color:{{ $mainColor }}; font-weight:900;">{{ $classe->nom }} @if($classe->section)({{ $classe->section }})@endif</span>
             &nbsp;&bull;&nbsp; PÉRIODE : <span style="color:{{ $mainColor }}; font-weight:900;">{{ $titre_periode }}</span>
-            &nbsp;&bull;&nbsp; EFFECTIF TOTAL : <strong>{{ $stats['effectif_total'] }} élèves</strong>
-            &nbsp;&bull;&nbsp; PROFESSEUR PRINCIPAL : <strong>{{ $prof_principal ? $prof_principal->name : 'Non assigné' }}</strong>
+            &nbsp;&bull;&nbsp; {{ $isEn ? 'TOTAL ENROLMENT :' : 'EFFECTIF TOTAL :' }} <strong>{{ $stats['effectif_total'] }} élèves</strong>
+            &nbsp;&bull;&nbsp; {{ $isEn ? 'CLASS MASTER :' : 'PROFESSEUR PRINCIPAL :' }} <strong>{{ $prof_principal ? $prof_principal->name : 'Non assigné' }}</strong>
         </div>
     </div>
 
@@ -248,7 +249,7 @@
             <tr>
                 <th rowspan="2" class="td-num">N°</th>
                 <th rowspan="2" class="td-mat">Matricule</th>
-                <th rowspan="2" class="td-nom">Nom(s) et Prénom(s)</th>
+                <th rowspan="2" class="td-nom">{{ $isEn ? 'Full Name' : 'Nom(s) et Prénom(s)' }}</th>
                 <th rowspan="2" class="td-sexe">Sex</th>
                 @foreach($matieres as $m)
                     <th title="{{ $m['nom'] }}">{{ $m['code'] }}</th>
@@ -257,7 +258,7 @@
                 <th rowspan="2" style="width: 32px;">Tot. Pts</th>
                 <th rowspan="2" style="width: 35px; background:#e2e8f0; font-weight:900;">Moy /20</th>
                 <th rowspan="2" style="width: 26px; background:#e2e8f0; font-weight:900;">Rang</th>
-                <th rowspan="2" style="width: 75px;">Décision Conseil</th>
+                <th rowspan="2" style="width: 75px;">{{ $isEn ? 'Board Decision' : 'Décision Conseil' }}</th>
             </tr>
             <tr style="background-color: #f8fafc;">
                 @foreach($matieres as $m)
@@ -311,16 +312,16 @@
                 <div class="panel-title">BILAN STATISTIQUE DU CONSEIL DE CLASSE</div>
                 <table class="stats-grid">
                     <tr>
-                        <td style="width: 25%;">Effectif inscrit : <strong>{{ $stats['effectif_total'] }}</strong></td>
-                        <td style="width: 25%;">Évalués / Classés : <strong>{{ $stats['effectif_classes'] }}</strong></td>
-                        <td style="width: 25%;">Moyenne de classe : <strong style="color:{{ $mainColor }}; font-size:6.2pt;">{{ number_format($stats['moyenne_classe'], 2) }} / 20</strong></td>
-                        <td style="width: 25%;">Taux de réussite : <strong style="color:#15803d; font-size:6.2pt;">{{ $stats['taux_reussite'] }} %</strong></td>
+                        <td style="width: 25%;">{{ $isEn ? 'Enrolled :' : 'Effectif inscrit :' }} <strong>{{ $stats['effectif_total'] }}</strong></td>
+                        <td style="width: 25%;">{{ $isEn ? 'Assessed / Ranked :' : 'Évalués / Classés :' }} <strong>{{ $stats['effectif_classes'] }}</strong></td>
+                        <td style="width: 25%;">{{ $isEn ? 'Class average :' : 'Moyenne de classe :' }} <strong style="color:{{ $mainColor }}; font-size:6.2pt;">{{ number_format($stats['moyenne_classe'], 2) }} / 20</strong></td>
+                        <td style="width: 25%;">{{ $isEn ? 'Pass rate :' : 'Taux de réussite :' }} <strong style="color:#15803d; font-size:6.2pt;">{{ $stats['taux_reussite'] }} %</strong></td>
                     </tr>
                     <tr>
                         <td>Admis (Moy &ge; 10) : <strong style="color:#15803d;">{{ $stats['admis_count'] }}</strong></td>
                         <td>Échoués (Moy &lt; 10) : <strong style="color:#b91c1c;">{{ $stats['echoues_count'] }}</strong></td>
-                        <td>Plus forte moyenne : <strong>{{ $stats['forte_moyenne'] !== null ? number_format($stats['forte_moyenne'], 2) : '—' }}</strong></td>
-                        <td>Plus faible moyenne : <strong>{{ $stats['faible_moyenne'] !== null ? number_format($stats['faible_moyenne'], 2) : '—' }}</strong></td>
+                        <td>{{ $isEn ? 'Highest average :' : 'Plus forte moyenne :' }} <strong>{{ $stats['forte_moyenne'] !== null ? number_format($stats['forte_moyenne'], 2) : '—' }}</strong></td>
+                        <td>{{ $isEn ? 'Lowest average :' : 'Plus faible moyenne :' }} <strong>{{ $stats['faible_moyenne'] !== null ? number_format($stats['faible_moyenne'], 2) : '—' }}</strong></td>
                     </tr>
                 </table>
             </td>
@@ -335,7 +336,7 @@
                 </div>
                 <div class="sig-space"></div>
                 <div style="border-top:0.5px dashed #94a3b8; font-size:5pt; color:#64748b; padding-top:0.4mm; width:70%; margin:0 auto;">
-                    Signature &amp; Cachet Officiel
+                    {{ $isEn ? 'Official Signature &amp; Stamp' : 'Signature &amp; Cachet Officiel' }}
                 </div>
             </td>
         </tr>

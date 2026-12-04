@@ -319,30 +319,31 @@
         $cl = $item['classe'] ?? null;
         $classeName = is_object($cl) ? ($cl->nom ?? '—') : (is_array($cl) ? ($cl['nom'] ?? '—') : (is_string($st->classe ?? null) ? $st->classe : '—'));
         $termLabel = $item['term_label'] ?? 'Séquence';
+        $isEn = \App\Services\DocumentLangService::isEnglish($st->section ?? null, $cl, $st, $school ?? null);
 
         if ($moy >= 18.00) {
-            $titleText = "TABLEAU D'EXCELLENCE";
-            $distinctionText = "Prix d'Excellence & Félicitations Spéciales";
-            $mentionLabel = "Prix d'Excellence";
+            $titleText = $isEn ? "EXCELLENCE AWARD" : "TABLEAU D'EXCELLENCE";
+            $distinctionText = $isEn ? "Prize of Excellence & Special Commendation" : "Prix d'Excellence & Félicitations Spéciales";
+            $mentionLabel = $isEn ? "Excellence Award" : "Prix d'Excellence";
         } elseif ($moy >= 16.00) {
-            $titleText = "TABLEAU D'HONNEUR";
-            $distinctionText = "Avec Félicitations du Conseil de Classe";
-            $mentionLabel = 'Félicitations';
+            $titleText = $isEn ? "HONOR ROLL" : "TABLEAU D'HONNEUR";
+            $distinctionText = $isEn ? "With Class Council Congratulations" : "Avec Félicitations du Conseil de Classe";
+            $mentionLabel = $isEn ? 'Congratulations' : 'Félicitations';
         } elseif ($moy >= 14.00) {
-            $titleText = "TABLEAU D'HONNEUR";
-            $distinctionText = "Avec Tableau d'Honneur du Conseil de Classe";
-            $mentionLabel = "Tableau d'Honneur";
+            $titleText = $isEn ? "HONOR ROLL" : "TABLEAU D'HONNEUR";
+            $distinctionText = $isEn ? "Class Council Honor Roll" : "Avec Tableau d'Honneur du Conseil de Classe";
+            $mentionLabel = $isEn ? "Honor Roll" : "Tableau d'Honneur";
         } else {
-            $titleText = "TABLEAU D'ENCOURAGEMENT";
-            $distinctionText = "Avec Encouragements du Conseil de Classe";
-            $mentionLabel = 'Encouragements';
+            $titleText = $isEn ? "ENCOURAGEMENT AWARD" : "TABLEAU D'ENCOURAGEMENT";
+            $distinctionText = $isEn ? "With Class Council Encouragements" : "Avec Encouragements du Conseil de Classe";
+            $mentionLabel = $isEn ? 'Encouragements' : 'Encouragements';
         }
 
         $rankClass = in_array($rang, [1, 2, 3], true) ? "rank-{$rang}" : 'rank-other';
         $podiumBadge = match ($rang) {
-            1 => "1er DE LA CLASSE — LAURÉAT D'OR (MAJOR)",
-            2 => "2ème DE LA CLASSE — LAURÉAT D'ARGENT",
-            3 => "3ème DE LA CLASSE — LAURÉAT DE BRONZE",
+            1 => $isEn ? "1ST IN CLASS — GOLD LAUREATE (TOP STUDENT)" : "1er DE LA CLASSE — LAURÉAT D'OR (MAJOR)",
+            2 => $isEn ? "2ND IN CLASS — SILVER LAUREATE" : "2ème DE LA CLASSE — LAURÉAT D'ARGENT",
+            3 => $isEn ? "3RD IN CLASS — BRONZE LAUREATE" : "3ème DE LA CLASSE — LAURÉAT DE BRONZE",
             default => null,
         };
     @endphp
@@ -354,7 +355,7 @@
 
                     <table class="pass-strip">
                         <tr>
-                            <td>✦ PASSE D'EXCELLENCE OFFICIEL • {{ $hdr['school_name_fr'] }}</td>
+                            <td>{{ $isEn ? '✦ OFFICIAL EXCELLENCE PASS • ' . $hdr['school_name_en'] : "✦ PASSE D'EXCELLENCE OFFICIEL • " . $hdr['school_name_fr'] }}</td>
                             <td class="pass-right">N° TH-{{ str_pad((string) ($st->id ?? $loop->iteration), 4, '0', STR_PAD_LEFT) }} • {{ $hdr['academic_year'] }} ✦</td>
                         </tr>
                     </table>
@@ -376,7 +377,7 @@
                     @endif
 
                     <div class="award-intro">
-                        Le Conseil des Enseignants et la Direction de l'Établissement décernent solennellement ce passe d'honneur à :
+                        {{ $isEn ? 'The Staff Council and School Administration solemnly award this Honor Pass to:' : "Le Conseil des Enseignants et la Direction de l'Établissement décernent solennellement ce passe d'honneur à :" }}
                     </div>
 
                     <div class="recipient-block">
@@ -384,35 +385,35 @@
                         <div class="recipient-meta">
                             Matricule : <span>{{ $st->MATRICULE ?? '—' }}</span>
                             &nbsp;&nbsp;|&nbsp;&nbsp;
-                            Classe : <span>{{ $classeName }}</span>
+                            {{ $isEn ? 'Class :' : 'Classe :' }} <span>{{ $classeName }}</span>
                             @if(!empty($st->date_naissance))
                                 &nbsp;&nbsp;|&nbsp;&nbsp;
-                                Né(e) le : <span>{{ \Carbon\Carbon::parse($st->date_naissance)->format('d/m/Y') }}</span>
+                                {{ $isEn ? 'Born on :' : 'Né(e) le :' }} <span>{{ \Carbon\Carbon::parse($st->date_naissance)->format('d/m/Y') }}</span>
                             @endif
                         </div>
                         <div class="recipient-citation">
-                            En reconnaissance de son travail exemplaire, de sa discipline irréprochable et de son rayonnement académique au titre de : <strong>{{ $termLabel }}</strong>.
+                            {{ $isEn ? 'In recognition of exemplary hard work, outstanding discipline and academic excellence for:' : 'En reconnaissance de son travail exemplaire, de sa discipline irréprochable et de son rayonnement académique au titre de :' }} <strong>{{ $termLabel }}</strong>.
                         </div>
                     </div>
 
                     <table class="scores-table">
                         <tr>
                             <td class="score-badge-cell">
-                                <div class="score-badge-label">Moyenne Obtenue</div>
+                                <div class="score-badge-label">{{ $isEn ? 'Average Obtained' : 'Moyenne Obtenue' }}</div>
                                 <div class="score-badge-val">{{ number_format($moy, 2, ',', ' ') }} / 20</div>
                             </td>
                             <td class="score-badge-cell">
-                                <div class="score-badge-label">Rang au Classement</div>
+                                <div class="score-badge-label">{{ $isEn ? 'Class Rank' : 'Rang au Classement' }}</div>
                                 <div class="score-badge-val">
                                     @if($rang)
-                                        {{ $rang }}{{ $rang === 1 ? 'er' : 'ème' }}@if(!empty($item['total_eleves'])) / {{ $item['total_eleves'] }}@endif
+                                        {{ \App\Services\DocumentLangService::formatRank($rang, $isEn) }}@if(!empty($item['total_eleves'])) / {{ $item['total_eleves'] }}@endif
                                     @else
                                         —
                                     @endif
                                 </div>
                             </td>
                             <td class="score-badge-cell">
-                                <div class="score-badge-label">Distinction du Conseil</div>
+                                <div class="score-badge-label">{{ $isEn ? 'Board Distinction' : 'Distinction du Conseil' }}</div>
                                 <div class="score-badge-val" style="font-size: 10.5pt; text-transform: uppercase;">
                                     {{ $mentionLabel }}
                                 </div>
@@ -425,16 +426,16 @@
                         <tr>
                             <td class="footer-col" style="width: 35%; text-align:left; padding-left:4mm;">
                                 <div class="date-statement">
-                                    {{ !empty($hdr['city']) ? 'Fait à ' . $hdr['city'] . ', le ' : 'Fait le ' }}{{ date('d/m/Y') }}
+                                    {{ $isEn ? (!empty($hdr['city']) ? 'Done at ' . $hdr['city'] . ', on ' : 'Done on ') : (!empty($hdr['city']) ? 'Fait à ' . $hdr['city'] . ', le ' : 'Fait le ') }}{{ date('d/m/Y') }}
                                 </div>
-                                <div style="font-size:7.2pt; color:#64748b;">Année Scolaire : <strong>{{ $hdr['academic_year'] }}</strong></div>
+                                <div style="font-size:7.2pt; color:#64748b;">{{ $isEn ? 'School Year :' : 'Année Scolaire :' }} <strong>{{ $hdr['academic_year'] }}</strong></div>
                             </td>
                             <td class="footer-col" style="width: 30%;">
-                                <div class="seal-circle">Sceau Officiel<br>de l'École</div>
+                                <div class="seal-circle">{{ $isEn ? 'Official School' : 'Sceau Officiel' }}<br>{{ $isEn ? 'Seal' : "de l'École" }}</div>
                             </td>
                             <td class="footer-col" style="width: 35%; text-align:right; padding-right:4mm;">
-                                <div class="sig-role">{{ $headTitle }}</div>
-                                <div class="sig-name">Signature &amp; Cachet Officiel</div>
+                                <div class="sig-role">{{ \App\Services\DocumentLangService::translateHeadTitle($headTitle, $isEn) }}</div>
+                                <div class="sig-name">{{ $isEn ? 'Official Signature &amp; Stamp' : 'Signature &amp; Cachet Officiel' }}</div>
                             </td>
                         </tr>
                     </table>

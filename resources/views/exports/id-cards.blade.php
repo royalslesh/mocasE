@@ -368,7 +368,8 @@
                 $classeObj = is_object($student->classe ?? null) ? $student->classe : null;
                 $classeNom = $classeObj?->nom ?? (is_string($student->classe ?? null) ? $student->classe : '—');
                 $classeSection = $classeObj?->section ? ' (' . strtoupper($classeObj->section) . ')' : '';
-                $sexeLabel = ($student->sexe ?? 'M') === 'F' ? 'Féminin' : 'Masculin';
+                $isEn = \App\Services\DocumentLangService::isEnglish($student->section ?? null, $classeObj, $student, $school ?? null);
+                $sexeLabel = $isEn ? (($student->sexe ?? 'M') === 'F' ? 'Female' : 'Male') : (($student->sexe ?? 'M') === 'F' ? 'Féminin' : 'Masculin');
                 $contactVal = $student->parent_phone ?: ($student->adresse ?: ($hdr['contacts'] ?: '—'));
                 $matriculeVal = $student->MATRICULE ?? 'N/A';
 
@@ -427,7 +428,7 @@
                         {{-- Bandeau titre + Année scolaire --}}
                         <table class="ribbon-table">
                             <tr>
-                                <td>CARTE D'IDENTITÉ SCOLAIRE</td>
+                                <td>{{ $isEn ? 'STUDENT IDENTITY CARD' : "CARTE D'IDENTITÉ SCOLAIRE" }}</td>
                                 <td style="text-align:right;"><span class="ay-pill">{{ $academicYear }}</span></td>
                             </tr>
                         </table>
@@ -452,11 +453,11 @@
                                             <td><span class="matricule-box">{{ $matriculeVal }}</span></td>
                                         </tr>
                                         <tr>
-                                            <td class="info-lbl">Classe</td>
+                                            <td class="info-lbl">{{ $isEn ? 'Class' : 'Classe' }}</td>
                                             <td class="info-val" style="color:#059669;">{{ $classeNom }}{{ $classeSection }}</td>
                                         </tr>
                                         <tr>
-                                            <td class="info-lbl">Né(e) le</td>
+                                            <td class="info-lbl">{{ $isEn ? 'Born on' : 'Né(e) le' }}</td>
                                             <td class="info-val">{{ $dobFull }}</td>
                                         </tr>
                                         <tr>
@@ -484,7 +485,7 @@
                                 </td>
                                 <td style="width:55%;">
                                     <div class="sig-title">{{ $headTitle }}</div>
-                                    <div class="sig-sub">Signature &amp; Cachet Officiel</div>
+                                    <div class="sig-sub">{{ $isEn ? 'Official Signature &amp; Stamp' : 'Signature &amp; Cachet Officiel' }}</div>
                                 </td>
                             </tr>
                         </table>

@@ -21,7 +21,9 @@
     $textColor   = $theme['text'];
 
     $trimLabels = ['1' => 'PREMIER', '2' => 'DEUXIEME', '3' => 'TROISIEME'];
-    $trimLabel = $trimLabels[(string)$trimestre] ?? 'TRIMESTRE ' . $trimestre;
+    $isEn = \App\Services\DocumentLangService::isEnglish($classe->section ?? null, $classe ?? null, null, $school ?? null);
+    $trimLabelsEn = ['1' => '1ST', '2' => '2ND', '3' => '3RD'];
+    $trimLabel = $isEn ? ($trimLabelsEn[(string)$trimestre] ?? $trimestre) : ($trimLabels[(string)$trimestre] ?? 'TRIMESTRE ' . $trimestre);
     $seq1 = ($trimestre * 2) - 1;
     $seq2 = $trimestre * 2;
 @endphp
@@ -366,9 +368,9 @@
     {{-- BANDEAU TITRE DU BULLETIN --}}
     <div class="title-banner">
         @if($isTrimestre)
-            BULLETIN DE NOTES DU {{ $trimLabel }} TRIMESTRE
+            {{ $isEn ? $trimLabel . ' TERM REPORT CARD' : 'BULLETIN DE NOTES DU ' . $trimLabel . ' TRIMESTRE' }}
         @else
-            BULLETIN DE NOTES — SÉQUENCE {{ $sequence }}
+            {{ $isEn ? 'SEQUENCE ' . $sequence . ' REPORT CARD' : 'BULLETIN DE NOTES — SÉQUENCE ' . $sequence }}
         @endif
     </div>
 
@@ -424,7 +426,7 @@
     <table class="notes-table">
         <thead>
             <tr>
-                <th class="td-matiere">Matières</th>
+                <th class="td-matiere">{{ $isEn ? 'Subjects' : 'Matières' }}</th>
                 @if($isTrimestre)
                     <th style="width: 9%;">EVAL {{ $seq1 }}</th>
                     <th style="width: 9%;">EVAL {{ $seq2 }}</th>
@@ -434,7 +436,7 @@
                 @endif
                 <th style="width: 7%;">Coef</th>
                 <th style="width: 10%;">Note*coef</th>
-                <th style="width: 15%;">Appréciation</th>
+                <th style="width: 15%;">{{ $isEn ? 'Remarks' : 'Appréciation' }}</th>
                 <th class="td-teacher">Enseignants / Signatures</th>
             </tr>
         </thead>
@@ -484,7 +486,7 @@
                 {{-- Ligne sous-total du groupe --}}
                 <tr class="group-subtotal-row">
                     <td class="td-matiere" style="font-weight:bold;">
-                        Total des matières du {{ strtolower($grp['nom']) }}
+                        {{ $isEn ? 'Group Total (' . $grp['nom'] . ')' : 'Total des matières du ' . strtolower($grp['nom']) }}
                     </td>
                     @if($isTrimestre)
                         <td>—</td>
@@ -514,7 +516,7 @@
                 <td style="font-weight:900;">{{ $rep['total_coef'] }}</td>
                 <td style="font-weight:900;">{{ number_format($rep['total_note_coef'], 2) }}</td>
                 <td colspan="2" style="font-weight:900; font-size:7.2pt; text-align:left;">
-                    Moyenne {{ $isTrimestre ? 'du ' . strtolower($trimLabel) . ' trimestre' : 'de la Séquence ' . $sequence }} :
+                    {{ $isEn ? ($isTrimestre ? $trimLabel . ' Term Average :' : 'Sequence ' . $sequence . ' Average :') : ('Moyenne ' . ($isTrimestre ? 'du ' . strtolower($trimLabel) . ' trimestre' : 'de la Séquence ' . $sequence) . ' :') }}
                     <span style="font-size:8pt; color:{{ $rep['moyenne_eleve'] !== null && $rep['moyenne_eleve'] >= 10 ? '#059669' : '#dc2626' }};">
                         {{ $rep['moyenne_eleve'] !== null ? number_format($rep['moyenne_eleve'], 2) . ' / 20' : '—' }}
                     </span>
@@ -531,15 +533,15 @@
                 @if($isTrimestre)
                     <th style="width: 10%;">EVAL {{ $seq1 }}</th>
                     <th style="width: 10%;">EVAL {{ $seq2 }}</th>
-                    <th style="width: 12%;">Moyenne</th>
+                    <th style="width: 12%;">{{ $isEn ? 'Average' : 'Moyenne' }}</th>
                 @else
-                    <th style="width: 14%;">Moy. Séquence</th>
+                    <th style="width: 14%;">{{ $isEn ? 'Seq. Avg' : 'Moy. Séquence' }}</th>
                 @endif
-                <th style="width: 11%;">Moy Premier</th>
+                <th style="width: 11%;">{{ $isEn ? 'Highest Avg' : 'Moy Premier' }}</th>
                 <th style="width: 11%;">Moy Dernier</th>
-                <th style="width: 12%;">Mention</th>
-                <th style="width: 10%;">Rang</th>
-                <th style="width: 10%;">Moy Gén</th>
+                <th style="width: 12%;">{{ $isEn ? 'Grade' : 'Mention' }}</th>
+                <th style="width: 10%;">{{ $isEn ? 'Rank' : 'Rang' }}</th>
+                <th style="width: 10%;">{{ $isEn ? 'Class Avg' : 'Moy Gén' }}</th>
             </tr>
         </thead>
         <tbody>
@@ -555,10 +557,10 @@
                 <td>{{ $rep['moyenne_premier'] !== null ? number_format($rep['moyenne_premier'], 2) : '—' }}</td>
                 <td>{{ $rep['moyenne_dernier'] !== null ? number_format($rep['moyenne_dernier'], 2) : '—' }}</td>
                 <td style="color:{{ in_array($rep['mention'] ?? '', ['Médiocre', 'Insuffisant']) ? '#dc2626' : '#0f172a' }};">
-                    {{ $rep['mention'] ?? '—' }}
+                    {{ \App\Services\DocumentLangService::translateAppreciation($rep['mention'] ?? null, $isEn) }}
                 </td>
                 <td style="font-size:8.2pt; color:{{ $mainColor }};">
-                    {{ $rep['rang'] ? $rep['rang'] . ($rep['rang'] === 1 ? 'er' : 'e') : '—' }}
+                    {{ \App\Services\DocumentLangService::formatRank($rep['rang'] ?? null, $isEn) }}
                 </td>
                 <td>{{ $rep['moyenne_classe'] !== null ? number_format($rep['moyenne_classe'], 2) : '—' }}</td>
             </tr>
@@ -574,7 +576,7 @@
                 <div style="margin-bottom: 2mm;">
                     <span style="font-size:6.8pt; font-weight:bold; text-transform:uppercase;">Tableau d'honneur :</span>
                     <span style="font-size:7.5pt; font-weight:900; padding:0.5mm 3mm; border:1px solid #0f172a; margin-left:2mm; {{ ($rep['tableau_honneur'] ?? 'NON') === 'OUI' ? 'background:#dcfce7; color:#166534;' : 'background:#fee2e2; color:#991b1b;' }}">
-                        {{ $rep['tableau_honneur'] ?? 'NON' }}
+                        {{ $isEn ? (($rep['tableau_honneur'] ?? 'NON') === 'OUI' ? 'YES' : 'NO') : ($rep['tableau_honneur'] ?? 'NON') }}
                     </span>
                 </div>
 
@@ -595,7 +597,7 @@
                         <td colspan="2">
                             Exclusions : <strong>{{ $rep['discipline']['exclusions'] ?? 0 }} j</strong>
                             &nbsp;|&nbsp;
-                            Conduite : <strong>{{ $rep['discipline']['conduite'] ?? 'Bonne' }}</strong>
+                            Conduite : <strong>{{ \App\Services\DocumentLangService::translateConduct($rep['discipline']['conduite'] ?? null, $isEn) }}</strong>
                         </td>
                     </tr>
                     <tr>
@@ -617,7 +619,7 @@
                 </div>
                 <div style="height: 14mm;"></div>
                 <div style="border-top:1px dashed #94a3b8; font-size:5.8pt; color:#64748b; padding-top:0.8mm; width:75%; margin:0 auto;">
-                    Signature &amp; Cachet Officiel
+                    {{ $isEn ? 'Official Signature &amp; Stamp' : 'Signature &amp; Cachet Officiel' }}
                 </div>
             </td>
         </tr>
