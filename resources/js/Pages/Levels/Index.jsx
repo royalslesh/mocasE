@@ -65,7 +65,8 @@ export default function Index({ auth, levels, available_censeurs = [], available
             <Head title="Niveaux" />
 
             <div className="space-y-10">
-                {/* Initialisation rapide par cycle (Maternelle / Primaire / Secondaire) */}
+                {/* Initialisation rapide par cycle (réservé au Primaire / Maternelle) */}
+                {!isSecondary && (
                 <div className="bg-white dark:bg-[var(--dark-bg)] p-6 rounded-3xl shadow-sm border border-gray-100 dark:border-white/5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
                         <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600">Multi-Cycles (MINEDUB &amp; MINESEC)</p>
@@ -104,6 +105,8 @@ export default function Index({ auth, levels, available_censeurs = [], available
                         )}
                     </div>
                 </div>
+
+                )}
 
                 {/* Edit Form Card (Visible only when editing) */}
                 {isEditing && (

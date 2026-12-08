@@ -33,6 +33,10 @@ class MaitresseController extends Controller
         $user = $request->user();
         $schoolId = $this->getActiveSchoolId($request);
         $school = $schoolId ? School::find($schoolId) : null;
+        $cycle = EducationCycleService::detectCycle(null, $school);
+        if ($cycle === EducationCycleService::CYCLE_SECONDAIRE) {
+            return redirect()->route('dashboard')->with('error', "L'Espace Maîtresse est réservé aux établissements Primaires et Maternels.");
+        }
         $isDirector = $this->isDirectorRole($user->role);
 
         $classesQuery = Classe::where('school_id', $schoolId)
