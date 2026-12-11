@@ -154,7 +154,8 @@ function StatCard({ label, value, sub, color }) {
 // ═══════════════════════════════════════════════════════════════════════════════
 export default function Show({ auth, student, seq_data, trim_data, header_data, current_seq, available_seqs, is_signed, can_sign, can_print, is_published = true, message }) {
     const { school_name } = usePage().props;
-    const [activeTab, setActiveTab] = useState('seq'); // 'seq' | 'tri'
+    const initialTab = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'tri' ? 'tri' : 'seq';
+    const [activeTab, setActiveTab] = useState(initialTab); // 'seq' | 'tri'
     const [signing, setSigning] = useState(false);
 
     // Thème selon l'école

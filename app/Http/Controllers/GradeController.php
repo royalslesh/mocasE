@@ -319,7 +319,7 @@ class GradeController extends Controller
 
         $tri = (int) ceil($sequence / 2);
 
-        return DB::transaction(function () use ($request, $tri, $sequence, $user) {
+        return DB::transaction(function () use ($request, $tri, $sequence, $user, $school, $classe, $schoolId) {
             $savedCount = 0;
             foreach ($request->notes as $noteData) {
                 // Accepter uniquement les notes valides renseignées

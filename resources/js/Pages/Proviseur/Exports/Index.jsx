@@ -233,6 +233,17 @@ export default function Index({ auth, classes = [], userRole }) {
                                     Générer &amp; Imprimer le Procès-Verbal (PV)
                                 </button>
                                 <button
+                                    onClick={() => {
+                                        if (!selectedPvClasse) { alert('Veuillez sélectionner une classe.'); return; }
+                                        const seqArg = selectedPvType === 'trimestre' ? (Number(selectedPvSeq) * 2) : selectedPvSeq;
+                                        const modeQ = selectedPvType === 'trimestre' ? '?mode=trimestre' : '';
+                                        window.open(`/reports/class/${selectedPvClasse}/sequence/${seqArg}${modeQ}`, '_blank');
+                                    }}
+                                    className="py-4 px-5 text-xs font-black uppercase tracking-widest rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg transition-all active:scale-95 inline-flex items-center justify-center gap-2"
+                                >
+                                    Bulletins {selectedPvType === 'trimestre' ? `T${selectedPvSeq}` : `Séq ${selectedPvSeq}`} (PDF)
+                                </button>
+                                <button
                                     onClick={() => handlePrintPv('pdf')}
                                     className="py-4 px-6 text-xs font-black uppercase tracking-widest rounded-2xl border-2 border-emerald-500 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-all inline-flex items-center justify-center gap-2"
                                 >
@@ -330,7 +341,7 @@ export default function Index({ auth, classes = [], userRole }) {
                                         <svg className="w-6 h-6" style={{ color: 'var(--primary-color)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
                                     </div>
                                     <div>
-                                        <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Liste Nominative des Élèves</h3>
+                                        <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">Liste Définitive des Élèves</h3>
                                         <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-0.5">Registre officiel d'inscriptions</p>
                                     </div>
                                 </div>
@@ -393,7 +404,7 @@ export default function Index({ auth, classes = [], userRole }) {
                                     style={{ backgroundColor: 'var(--primary-color)' }}
                                 >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
-                                    Générer la Liste Nominative (PDF)
+                                    Générer la Liste Définitive (PDF)
                                 </button>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <button

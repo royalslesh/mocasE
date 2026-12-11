@@ -233,6 +233,6 @@ class OfficialHeaderServiceTest extends TestCase
         $this->assertStringContainsString("TABLEAU D'HONNEUR", $honorHtml);
         $this->assertStringContainsString('Fait à Ngaoundéré', $honorHtml);
         $this->assertStringContainsString('Le Principal', $honorHtml);
-        $this->assertStringNotContainsString('Le Professeur Principal', $honorHtml);
+        $this->assertStringContainsString('Le Professeur Principal', $honorHtml);
     }
 }

@@ -3,6 +3,8 @@ import { Head, useForm, usePage, router } from '@inertiajs/react';
 import { useState } from 'react';
 
 export default function Index({ staff, roles, levels, subjects, classes: schoolClasses = [] }) {
+    const { school_cycle = 'secondaire' } = usePage().props;
+    const isSecondary = school_cycle === 'secondaire';
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [editingStaff, setEditingStaff]       = useState(null);
     const [passwordModal, setPasswordModal]     = useState(null); // { id, name }

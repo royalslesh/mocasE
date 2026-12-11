@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>Liste des Élèves — {{ $school->name }}</title>
+    <title>Liste Définitive des Élèves — {{ $school->name }}</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Arial', sans-serif; font-size: 10px; color: #111; }
@@ -66,12 +66,12 @@
         'nouveaux'    => 'NOUVEAUX INSCRITS UNIQUEMENT',
         default       => 'TOUS LES ÉLÈVES INSCRITS',
     };
-    $docSubtitle = "LISTE NOMINATIVE OFFICIELLE — " . $filterLabel . " — GÉNÉRÉ LE " . now()->format('d/m/Y à H:i');
+    $docSubtitle = "LISTE DÉFINITIVE OFFICIELLE — " . $filterLabel . " — GÉNÉRÉ LE " . now()->format('d/m/Y à H:i');
 @endphp
 
 @include('partials.official-header', [
     'school'           => $school,
-    'documentTitle'    => "LISTE NOMINATIVE DES ÉLÈVES",
+    'documentTitle'    => "LISTE DÉFINITIVE DES ÉLÈVES",
     'documentSubtitle' => $docSubtitle,
     'themeColor'       => '#0f172a',
 ])
