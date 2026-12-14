@@ -365,48 +365,38 @@
         margin: 0 auto 2mm auto;
     }
     .podium-tag {
-        display: inline-block;
-        background-color: {{ $themeTint }};
-        border: 0.6pt solid {{ $goldMain }};
-        padding: 1mm 3.5mm;
-        font-family: 'DejaVu Sans', Arial, sans-serif;
-        font-size: 6.8pt;
+        font-family: 'HonorCinzel', 'DejaVu Serif', Georgia, serif;
+        font-size: 8.5pt;
         font-weight: 700;
         letter-spacing: 1.6px;
         text-transform: uppercase;
-        color: {{ $themeDark }};
         margin-bottom: 4mm;
     }
 
     .rank-seal-classic {
         margin: 0 auto 4mm auto;
-        padding: 2.5mm 4mm;
-        width: 46mm;
-        background-color: {{ $themeTint }};
-        border-top: 1.4pt solid {{ $themeDark }};
-        border-bottom: 1.4pt solid {{ $goldMain }};
+        padding: 1mm 2mm;
     }
     .rank-seal-lbl {
         font-family: 'DejaVu Sans', Arial, sans-serif;
-        font-size: 6.2pt;
+        font-size: 6.4pt;
         font-weight: 700;
         letter-spacing: 2px;
         text-transform: uppercase;
-        color: {{ $themeDark }};
+        color: #64748b;
     }
     .rank-seal-val {
         font-family: 'HonorCinzel', 'DejaVu Serif', Georgia, serif;
-        font-size: 22pt;
+        font-size: 24pt;
         font-weight: 700;
-        color: {{ $goldMain }};
         line-height: 1.1;
         margin-top: 0.8mm;
     }
     .rank-seal-of {
         font-family: 'HonorCormorant', 'DejaVu Serif', Georgia, serif;
-        font-size: 9pt;
+        font-size: 9.5pt;
         font-weight: 700;
-        color: #334155;
+        color: #475569;
         margin-top: 0.5mm;
     }
 
@@ -551,6 +541,22 @@
             $mention   = $isEn ? "Encouragements" : "Encouragements";
         }
 
+        // Couleur des écrits selon le rang :
+        // 1er -> Doré | 2e -> Argenté | 3e -> Noir | 4e+ -> Couleur de l'établissement
+        if ($rang === 1) {
+            $inkColor = '#9a6d10';
+            $inkSub   = '#b48322';
+        } elseif ($rang === 2) {
+            $inkColor = '#64748b';
+            $inkSub   = '#94a3b8';
+        } elseif ($rang === 3) {
+            $inkColor = '#111827';
+            $inkSub   = '#374151';
+        } else {
+            $inkColor = $themeDark;
+            $inkSub   = $themeMid;
+        }
+
         $rankShort = \App\Services\DocumentLangService::formatRank($rang, $isEn);
         $swirlBadgeSrc = in_array($rang, [1, 2, 3], true) ? ($swirlBadges[$rankShort] ?? '') : '';
         $profName = (is_object($cl) && isset($cl->professeurPrincipal)) ? ($cl->professeurPrincipal->name ?? null) : null;
@@ -624,32 +630,32 @@
                         <div class="eyebrow-pill">
                             {{ $isEn ? 'Academic Distinction' : 'Distinction Académique' }} &bull; {{ $termLabel }} &bull; {{ $hdr['academic_year'] }}
                         </div>
-                        <div class="main-title">{{ $mainTitle }}</div>
+                        <div class="main-title" style="color:{{ $inkColor }};">{{ $mainTitle }}</div>
 
                         <table class="title-accent-table">
                             <tr>
-                                <td style="width:32mm; height:2pt; background-color:{{ $goldMain }};"></td>
+                                <td style="width:32mm; height:2pt; background-color:{{ $inkColor }};"></td>
                                 <td style="width:2.5mm;"></td>
                                 <td style="width:14mm; height:2pt; background-color:{{ $themeMid }};"></td>
                             </tr>
                         </table>
 
-                        <div class="sub-distinction">{{ $subTitle }}</div>
+                        <div class="sub-distinction" style="color:{{ $inkSub }};">{{ $subTitle }}</div>
 
                         <div class="award-kicker">{{ $isEn ? 'Proudly awarded to' : 'Décerné avec fierté à' }}</div>
-                        <div class="student-name">{{ mb_strtoupper((string) ($st->nom ?? ''), 'UTF-8') }} {{ $st->prenom ?? '' }}</div>
+                        <div class="student-name" style="color:{{ $inkColor }}; border-bottom-color:{{ $inkSub }};">{{ mb_strtoupper((string) ($st->nom ?? ''), 'UTF-8') }} {{ $st->prenom ?? '' }}</div>
 
                         <div class="citation-text">
                             @if($isEn)
                                 In light of the minutes from the class council meeting, the Honor Roll is awarded to
-                                <strong>{{ mb_strtoupper((string) ($st->nom ?? ''), 'UTF-8') }} {{ $st->prenom ?? '' }}</strong>
+                                <strong style="color:{{ $inkColor }};">{{ mb_strtoupper((string) ($st->nom ?? ''), 'UTF-8') }} {{ $st->prenom ?? '' }}</strong>
                                 of <strong>{{ $classeName }}</strong>
                                 @if(!empty($st->MATRICULE)) (Reg. No: <strong>{{ $st->MATRICULE }}</strong>) @endif
                                 for outstanding academic performance, assiduity and exemplary conduct during
                                 <strong>{{ $termLabel }}</strong> of the <strong>{{ $hdr['academic_year'] }}</strong> school year.
                             @else
                                 Vu le procès-verbal du conseil de classe, le présent Tableau d'honneur est décerné à
-                                <strong>{{ mb_strtoupper((string) ($st->nom ?? ''), 'UTF-8') }} {{ $st->prenom ?? '' }}</strong>
+                                <strong style="color:{{ $inkColor }};">{{ mb_strtoupper((string) ($st->nom ?? ''), 'UTF-8') }} {{ $st->prenom ?? '' }}</strong>
                                 de la classe de <strong>{{ $classeName }}</strong>
                                 @if(!empty($st->MATRICULE)) (Matricule : <strong>{{ $st->MATRICULE }}</strong>) @endif
                                 pour l'excellence de ses résultats, son assiduité et sa conduite exemplaire au titre de
@@ -660,17 +666,17 @@
 
                     <td class="col-divider"></td>
 
-                    {{-- Colonne Droite : Tourbillon Doré (Top 3) / Rang + Résultats Clés --}}
+                    {{-- Colonne Droite : Tourbillon Doré (Top 3) / Rang sans cadre + Résultats Clés --}}
                     <td class="col-showcase">
                         @if(in_array($rang, [1, 2, 3], true) && !empty($swirlBadgeSrc))
                             <img src="{{ $swirlBadgeSrc }}" class="swirl-img" alt="{{ $rankShort }}" />
-                            <div class="podium-tag">
+                            <div class="podium-tag" style="color:{{ $inkColor }};">
                                 {{ $isEn ? 'Class Rank' : 'Rang de Classe' }} : {{ $rankShort }}@if(!empty($item['total_eleves'])) / {{ $item['total_eleves'] }}@endif
                             </div>
                         @else
                             <div class="rank-seal-classic">
                                 <div class="rank-seal-lbl">{{ $isEn ? 'Class Rank' : 'Rang' }}</div>
-                                <div class="rank-seal-val">{{ $rankShort }}</div>
+                                <div class="rank-seal-val" style="color:{{ $inkColor }};">{{ $rankShort }}</div>
                                 @if(!empty($item['total_eleves']))
                                     <div class="rank-seal-of">{{ $isEn ? 'out of ' : 'sur ' }}{{ $item['total_eleves'] }} {{ $isEn ? 'students' : 'élèves' }}</div>
                                 @endif
@@ -678,19 +684,19 @@
                         @endif
 
                         <div class="avg-spotlight-lbl">{{ $isEn ? 'General Average' : 'Moyenne Générale' }}</div>
-                        <div class="avg-spotlight-val">
-                            {{ number_format($moy, 2, ',', ' ') }} <span>/ 20</span>
+                        <div class="avg-spotlight-val" style="color:{{ $inkColor }};">
+                            {{ number_format($moy, 2, ',', ' ') }} <span style="color:{{ $inkSub }};">/ 20</span>
                         </div>
 
                         <table class="meta-mini-table">
                             <tr>
                                 <td>
                                     <div class="meta-mini-lbl">{{ $isEn ? 'Class' : 'Classe' }}</div>
-                                    <div class="meta-mini-val">{{ $classeName }}</div>
+                                    <div class="meta-mini-val" style="color:{{ $inkColor }};">{{ $classeName }}</div>
                                 </td>
                                 <td>
                                     <div class="meta-mini-lbl">{{ $isEn ? 'Distinction' : 'Mention' }}</div>
-                                    <div class="meta-mini-val">{{ $mention }}</div>
+                                    <div class="meta-mini-val" style="color:{{ $inkColor }};">{{ $mention }}</div>
                                 </td>
                             </tr>
                         </table>
