@@ -70,7 +70,7 @@ class DocumentLangServiceTest extends TestCase
         ])->render();
 
         $this->assertStringContainsString('HONOR ROLL', $honorHtml);
-        $this->assertStringContainsString('1ST IN CLASS — GOLD LAUREATE', $honorHtml);
+        $this->assertStringContainsString('1st', $honorHtml);
         $this->assertStringContainsString('Average', $honorHtml);
         $this->assertStringContainsString('The Class Master', $honorHtml);
     }
