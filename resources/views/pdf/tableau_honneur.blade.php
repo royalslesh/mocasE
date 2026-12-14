@@ -135,7 +135,7 @@
 
     .page-certificate {
         width: 297mm;
-        height: 209.5mm;
+        height: 208mm;
         position: relative;
         overflow: hidden;
         background-color: #ffffff;
@@ -152,7 +152,7 @@
         top: 0;
         left: 0;
         width: 297mm;
-        height: 209.5mm;
+        height: 208mm;
         z-index: 0;
     }
 
@@ -162,7 +162,7 @@
         top: 4.5mm;
         left: 4.5mm;
         width: 288mm;
-        height: 200.5mm;
+        height: 199mm;
         border: 2.6pt solid {{ $themeDark }};
         z-index: 1;
     }
@@ -171,7 +171,7 @@
         top: 6.4mm;
         left: 6.4mm;
         width: 284.2mm;
-        height: 196.7mm;
+        height: 195.2mm;
         border: 1.3pt solid {{ $goldMain }};
         z-index: 1;
     }
@@ -180,7 +180,7 @@
         top: 7.9mm;
         left: 7.9mm;
         width: 281.2mm;
-        height: 193.7mm;
+        height: 192.2mm;
         border: 0.6pt solid {{ $themeMid }};
         z-index: 1;
     }
@@ -193,8 +193,8 @@
     }
     .cs-tl { top: 4.2mm; left: 4.2mm; }
     .cs-tr { top: 4.2mm; left: 273.8mm; }
-    .cs-bl { top: 186.3mm; left: 4.2mm; }
-    .cs-br { top: 186.3mm; left: 273.8mm; }
+    .cs-bl { top: 184.8mm; left: 4.2mm; }
+    .cs-br { top: 184.8mm; left: 273.8mm; }
 
     .content-layer {
         position: relative;
@@ -261,14 +261,14 @@
         width: 100%;
         height: 0.8pt;
         background-color: {{ $goldMain }};
-        margin-top: 3.5mm;
-        margin-bottom: 8mm;
+        margin-top: 3mm;
+        margin-bottom: 6mm;
     }
 
     /* 2. Composition éditoriale asymétrique aux couleurs de l'établissement */
     .editorial-table {
         width: 100%;
-        height: 105mm;
+        height: 92mm;
         border-collapse: collapse;
         table-layout: fixed;
     }
@@ -303,13 +303,13 @@
     }
     .main-title {
         font-family: 'HonorCinzel', 'DejaVu Serif', Georgia, serif;
-        font-size: 27pt;
+        font-size: 23.5pt;
         font-weight: 700;
-        letter-spacing: 1.8px;
+        letter-spacing: 1.2px;
         text-transform: uppercase;
         color: {{ $themeDark }};
         line-height: 1.1;
-        margin-top: 3mm;
+        margin-top: 2.5mm;
     }
     .title-accent-table {
         border-collapse: collapse;
@@ -451,7 +451,7 @@
     .footer-table {
         width: 100%;
         border-collapse: collapse;
-        margin-top: 12mm;
+        margin-top: 8mm;
     }
     .footer-sig-col {
         width: 34%;
