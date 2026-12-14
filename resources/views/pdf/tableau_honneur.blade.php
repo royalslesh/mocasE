@@ -491,6 +491,7 @@
 </head>
 <body>
 
+@if(!app()->runningInConsole() && request()->query('format') === 'html')
 <div class="no-print no-print-bar">
     <div>
         <strong>Tableaux d'Honneur — {{ $hdr['school_name_fr'] }}</strong>
@@ -498,6 +499,7 @@
     </div>
     <button onclick="window.print()" class="print-btn">Imprimer / Enregistrer en PDF</button>
 </div>
+@endif
 
 @forelse($items as $item)
     @php
