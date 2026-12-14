@@ -543,6 +543,12 @@ export default function Show({ auth, student, seq_data, trim_data, header_data, 
                                 PDF Trimestre {trimestre}
                             </button>
                         )}
+                        {can_print && (data?.moyenne_eleve >= 12) && (
+                            <button onClick={() => window.open(route('reports.tableau.tri', { id: student.id, trimestre }), '_blank')}
+                                className="inline-flex items-center px-3 py-2 text-xs font-black text-amber-950 bg-amber-400 hover:bg-amber-500 rounded-xl shadow-sm transition-all">
+                                Tableau d'Honneur T{trimestre}
+                            </button>
+                        )}
                         {/* Télécharger Excel séquentiel & trimestriel */}
                         {can_print && (
                             <>

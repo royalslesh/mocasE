@@ -244,6 +244,17 @@ export default function Index({ auth, classes = [], userRole }) {
                                     Bulletins {selectedPvType === 'trimestre' ? `T${selectedPvSeq}` : `Séq ${selectedPvSeq}`} (PDF)
                                 </button>
                                 <button
+                                    onClick={() => {
+                                        if (!selectedPvClasse) { alert('Veuillez sélectionner une classe.'); return; }
+                                        const seqArg = selectedPvType === 'trimestre' ? (Number(selectedPvSeq) * 2) : selectedPvSeq;
+                                        const modeQ = selectedPvType === 'trimestre' ? '?mode=trimestre' : '';
+                                        window.open(`/reports/class/${selectedPvClasse}/tableau-honneur/seq/${seqArg}${modeQ}`, '_blank');
+                                    }}
+                                    className="py-4 px-5 text-xs font-black uppercase tracking-widest rounded-2xl bg-amber-400 text-amber-950 hover:bg-amber-500 shadow-lg transition-all active:scale-95 inline-flex items-center justify-center gap-2"
+                                >
+                                    Tableaux d'Honneur {selectedPvType === 'trimestre' ? `T${selectedPvSeq}` : `Séq ${selectedPvSeq}`}
+                                </button>
+                                <button
                                     onClick={() => handlePrintPv('pdf')}
                                     className="py-4 px-6 text-xs font-black uppercase tracking-widest rounded-2xl border-2 border-emerald-500 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-all inline-flex items-center justify-center gap-2"
                                 >

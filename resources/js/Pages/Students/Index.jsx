@@ -96,6 +96,15 @@ export default function Index({ auth, students, classes = [] }) {
         setShowExportModal(false);
     };
 
+    const handlePrintClassHonorsTri = () => {
+        if (!exportClasse) {
+            alert('Veuillez sélectionner une classe spécifique pour imprimer les Tableaux d\'Honneur Trimestriels.');
+            return;
+        }
+        window.open(`/reports/class/${exportClasse}/tableau-honneur/seq/${exportSequence}?mode=trimestre`, '_blank');
+        setShowExportModal(false);
+    };
+
     const handleReinstate = (id, name) => {
         if (confirm(`Confirmez-vous la réintégration de l'élève ${name} ?`)) {
             router.post(route('students.reinstate', id));
@@ -585,7 +594,14 @@ export default function Index({ auth, students, classes = [] }) {
                                     className="py-3 px-4 text-xs font-black uppercase tracking-wider text-amber-950 rounded-xl sm:rounded-2xl shadow-lg transition-all hover:opacity-90 active:scale-95 bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-500 hover:to-yellow-500 flex items-center justify-center gap-2"
                                 >
                                     <svg className="w-4 h-4 text-amber-900" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 2a1 1 0 011 1v1.323l3.954 1.582 1.599-.8a1 1 0 01.894 1.79l-1.233.616 1.738 5.42a1 1 0 01-.285 1.05A3.989 3.989 0 0115 15a3.989 3.989 0 01-2.667-1.019 1 1 0 01-.285-1.05l1.715-5.349L11 6.477V16h2a1 1 0 110 2H7a1 1 0 110-2h2V6.477L6.237 7.582l1.715 5.349a1 1 0 01-.285 1.05A3.989 3.989 0 015 15a3.989 3.989 0 01-2.667-1.019 1 1 0 01-.285-1.05l1.738-5.42-1.233-.617a1 1 0 01.894-1.788l1.599.799L9 4.323V3a1 1 0 011-1z" clipRule="evenodd" /></svg>
-                                    Tableaux d'Honneur (≥14)
+                                    Tableaux d'Honneur Séq. (≥14)
+                                </button>
+                                <button
+                                    onClick={handlePrintClassHonorsTri}
+                                    className="py-3 px-4 text-xs font-black uppercase tracking-wider text-amber-950 rounded-xl sm:rounded-2xl shadow-lg transition-all hover:opacity-90 active:scale-95 bg-gradient-to-r from-yellow-300 to-amber-500 hover:from-yellow-400 hover:to-amber-600 flex items-center justify-center gap-2 sm:col-span-2"
+                                >
+                                    <svg className="w-4 h-4 text-amber-900" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 2a1 1 0 011 1v1.323l3.954 1.582 1.599-.8a1 1 0 01.894 1.79l-1.233.616 1.738 5.42a1 1 0 01-.285 1.05A3.989 3.989 0 0115 15a3.989 3.989 0 01-2.667-1.019 1 1 0 01-.285-1.05l1.715-5.349L11 6.477V16h2a1 1 0 110 2H7a1 1 0 110-2h2V6.477L6.237 7.582l1.715 5.349a1 1 0 01-.285 1.05A3.989 3.989 0 015 15a3.989 3.989 0 01-2.667-1.019 1 1 0 01-.285-1.05l1.738-5.42-1.233-.617a1 1 0 01.894-1.788l1.599.799L9 4.323V3a1 1 0 011-1z" clipRule="evenodd" /></svg>
+                                    Tableaux d'Honneur Trimestriels (T{Math.ceil(exportSequence / 2)} • ≥14)
                                 </button>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
