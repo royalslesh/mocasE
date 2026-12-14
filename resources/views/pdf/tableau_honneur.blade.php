@@ -9,20 +9,29 @@
     $items = collect($honorees ?? (isset($single) ? [$single] : []));
 
     $themeKey = strtolower(trim((string) (is_object($school ?? null) ? ($school->theme_color ?? 'emerald') : ($school['theme_color'] ?? 'emerald'))));
-    $themeDark = match ($themeKey) {
-        'blue'   => '#1e3a8a',
-        'indigo' => '#312e81',
-        'purple' => '#581c87',
-        'rose'   => '#881337',
-        'orange' => '#9a3412',
-        'amber'  => '#78350f',
-        'cyan'   => '#155e75',
-        'slate'  => '#1e293b',
-        'teal'   => '#115e59',
-        default  => '#064e3b',
+    [$themeDark, $themeMid, $themeTint] = match ($themeKey) {
+        'blue'   => ['#1e3a8a', '#2563eb', '#eff6ff'],
+        'indigo' => ['#312e81', '#4f46e5', '#eef2ff'],
+        'purple' => ['#581c87', '#9333ea', '#faf5ff'],
+        'rose'   => ['#881337', '#e11d48', '#fff1f2'],
+        'orange' => ['#9a3412', '#ea580c', '#fff7ed'],
+        'amber'  => ['#78350f', '#d97706', '#fffbeb'],
+        'cyan'   => ['#155e75', '#0891b2', '#ecfeff'],
+        'slate'  => ['#1e293b', '#475569', '#f8fafc'],
+        'teal'   => ['#115e59', '#0d9488', '#f0fdfa'],
+        default  => ['#064e3b', '#059669', '#ecfdf5'],
     };
     $goldMain = '#b48322';
-    $goldSoft = '#dec27c';
+    $goldSoft = '#d6b668';
+
+    $isHtmlRequest = !app()->runningInConsole() && request()->query('format') === 'html';
+    $fontUrl = function (string $file) use ($isHtmlRequest): string {
+        if ($isHtmlRequest) {
+            return asset('fonts/honor_roll/' . $file);
+        }
+        $path = str_replace('\\', '/', public_path('fonts/honor_roll/' . $file));
+        return str_starts_with($path, '/') ? $path : ('file:///' . $path);
+    };
 
     $bg1 = \App\Services\OfficialHeaderService::resolveImageSrc('images/honor_roll/bg_1_crown.jpg');
     $bg2 = \App\Services\OfficialHeaderService::resolveImageSrc('images/honor_roll/bg_2_blue.jpg');
@@ -37,9 +46,54 @@
         '2nd' => \App\Services\OfficialHeaderService::resolveImageSrc('images/honor_roll/badges/swirl_2nd.png'),
         '3rd' => \App\Services\OfficialHeaderService::resolveImageSrc('images/honor_roll/badges/swirl_3rd.png'),
     ];
+
+    // Ornement vectoriel baroque d'angle bicolore (Or Royal + Couleur École)
+    $makeCornerSvg = function (string $transform = '') use ($goldMain, $themeDark): string {
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">'
+             . '<g transform="' . $transform . '">'
+             . '<path d="M6,6 L62,6 M6,6 L6,62" stroke="' . $goldMain . '" stroke-width="3.2" fill="none" stroke-linecap="round"/>'
+             . '<path d="M12,12 L48,12 C34,12 24,22 24,34 C24,24 16,18 12,18 Z" fill="' . $themeDark . '" fill-opacity="0.92"/>'
+             . '<path d="M14,14 C34,14 48,10 58,20 C48,22 36,24 28,32 C22,38 20,48 18,58 C10,48 14,34 14,14 Z" fill="none" stroke="' . $goldMain . '" stroke-width="1.8"/>'
+             . '<path d="M22,22 C30,22 36,28 36,36 C28,36 22,30 22,22 Z" fill="' . $goldMain . '"/>'
+             . '<circle cx="14" cy="14" r="4.2" fill="' . $themeDark . '" stroke="' . $goldMain . '" stroke-width="1.4"/>'
+             . '<circle cx="64" cy="12" r="2.2" fill="' . $goldMain . '"/>'
+             . '<circle cx="12" cy="64" r="2.2" fill="' . $goldMain . '"/>'
+             . '<path d="M26,42 C34,42 40,36 42,26" stroke="' . $themeDark . '" stroke-width="1.4" fill="none"/>'
+             . '</g></svg>';
+        return 'data:image/svg+xml;base64,' . base64_encode($svg);
+    };
+    $cornerTL = $makeCornerSvg('');
+    $cornerTR = $makeCornerSvg('translate(120,0) scale(-1,1)');
+    $cornerBL = $makeCornerSvg('translate(0,120) scale(1,-1)');
+    $cornerBR = $makeCornerSvg('translate(120,120) scale(-1,-1)');
 @endphp
 <title>Tableau d'Honneur — {{ $hdr['school_name_fr'] }}</title>
 <style>
+    @font-face {
+        font-family: 'HonorCinzel';
+        font-style: normal;
+        font-weight: 700;
+        src: url("{{ $fontUrl('Cinzel-Bold.ttf') }}") format('truetype');
+    }
+    @font-face {
+        font-family: 'HonorPlayfairItalic';
+        font-style: italic;
+        font-weight: 700;
+        src: url("{{ $fontUrl('PlayfairDisplay-BoldItalic.ttf') }}") format('truetype');
+    }
+    @font-face {
+        font-family: 'HonorCormorant';
+        font-style: normal;
+        font-weight: 400;
+        src: url("{{ $fontUrl('CormorantGaramond-Regular.ttf') }}") format('truetype');
+    }
+    @font-face {
+        font-family: 'HonorCormorant';
+        font-style: normal;
+        font-weight: 700;
+        src: url("{{ $fontUrl('CormorantGaramond-Bold.ttf') }}") format('truetype');
+    }
+
     @page {
         size: A4 landscape;
         margin: 0;
@@ -52,7 +106,7 @@
     body {
         background-color: #f1f5f9;
         color: #0f172a;
-        font-family: 'DejaVu Sans', Arial, Helvetica, sans-serif;
+        font-family: 'HonorCormorant', 'DejaVu Serif', Georgia, serif;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
     }
@@ -65,6 +119,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        font-family: 'DejaVu Sans', Arial, sans-serif;
     }
     .print-btn {
         background: {{ $themeDark }};
@@ -91,7 +146,7 @@
         page-break-after: avoid;
     }
 
-    /* Fond aquarelle clair pré-dimensionné A4 paysage (aucune déformation, aucune surcharge) */
+    /* Fond aquarelle clair équilibré gauche-droite A4 paysage */
     .bg-photo {
         position: absolute;
         top: 0;
@@ -101,41 +156,50 @@
         z-index: 0;
     }
 
-    /* Double fine bordure extérieure élégante uniquement */
-    .frame-outer {
+    /* Cadre Architectural Bicolore : Couleur de l'école + Or Royal + Filigranes d'angles */
+    .frame-theme-band {
         position: absolute;
-        top: 6mm;
-        left: 6mm;
-        width: 285mm;
-        height: 197.5mm;
-        border: 1.5pt solid {{ $goldMain }};
+        top: 4.5mm;
+        left: 4.5mm;
+        width: 288mm;
+        height: 200.5mm;
+        border: 2.6pt solid {{ $themeDark }};
+        z-index: 1;
+    }
+    .frame-gold {
+        position: absolute;
+        top: 6.4mm;
+        left: 6.4mm;
+        width: 284.2mm;
+        height: 196.7mm;
+        border: 1.3pt solid {{ $goldMain }};
         z-index: 1;
     }
     .frame-inner {
         position: absolute;
-        top: 8.2mm;
-        left: 8.2mm;
-        width: 280.6mm;
-        height: 193.1mm;
-        border: 0.6pt solid {{ $themeDark }};
+        top: 7.9mm;
+        left: 7.9mm;
+        width: 281.2mm;
+        height: 193.7mm;
+        border: 0.6pt solid {{ $themeMid }};
         z-index: 1;
     }
-    .corner-dot {
+
+    .corner-svg {
         position: absolute;
-        width: 2.4mm;
-        height: 2.4mm;
-        background-color: {{ $goldMain }};
+        width: 19mm;
+        height: 19mm;
         z-index: 2;
     }
-    .c-tl { top: 4.8mm; left: 4.8mm; }
-    .c-tr { top: 4.8mm; left: 289.8mm; }
-    .c-bl { top: 202.3mm; left: 4.8mm; }
-    .c-br { top: 202.3mm; left: 289.8mm; }
+    .cs-tl { top: 4.2mm; left: 4.2mm; }
+    .cs-tr { top: 4.2mm; left: 273.8mm; }
+    .cs-bl { top: 186.3mm; left: 4.2mm; }
+    .cs-br { top: 186.3mm; left: 273.8mm; }
 
     .content-layer {
         position: relative;
         z-index: 3;
-        padding: 13mm 17mm 10mm 17mm;
+        padding: 11.5mm 16mm 9mm 16mm;
     }
 
     /* 1. En-tête bilingue officiel */
@@ -148,6 +212,7 @@
         width: 38.5%;
         text-align: center;
         vertical-align: top;
+        font-family: 'DejaVu Sans', Arial, sans-serif;
         font-size: 5.5pt;
         line-height: 1.3;
         color: #334155;
@@ -167,181 +232,208 @@
         margin-bottom: 1.2mm;
     }
     .logo-wrap img {
-        max-height: 17mm;
-        max-width: 26mm;
+        max-height: 16.5mm;
+        max-width: 25mm;
         width: auto;
         height: auto;
         display: block;
         margin: 0 auto;
     }
     .school-center-label {
-        font-family: 'DejaVu Serif', Georgia, serif;
-        font-size: 6.4pt;
-        font-weight: bold;
+        font-family: 'HonorCinzel', 'DejaVu Serif', Georgia, serif;
+        font-size: 6.5pt;
+        font-weight: 700;
         color: {{ $themeDark }};
         text-transform: uppercase;
-        letter-spacing: 0.6px;
-        line-height: 1.2;
+        letter-spacing: 0.7px;
+        line-height: 1.22;
+    }
+    .tricolor-rule {
+        width: 22mm;
+        margin: 1.6mm auto 0 auto;
+        border-collapse: collapse;
+    }
+    .tricolor-rule td {
+        height: 1.4pt;
     }
 
     .hdr-rule {
         width: 100%;
-        height: 0.6pt;
-        background-color: {{ $goldSoft }};
-        margin-top: 4mm;
-        margin-bottom: 10mm;
+        height: 0.8pt;
+        background-color: {{ $goldMain }};
+        margin-top: 3.5mm;
+        margin-bottom: 8mm;
     }
 
-    /* 2. Composition éditoriale asymétrique (respiration, originalité, zéro surcharge) */
+    /* 2. Composition éditoriale asymétrique aux couleurs de l'établissement */
     .editorial-table {
         width: 100%;
-        height: 106mm;
+        height: 105mm;
         border-collapse: collapse;
         table-layout: fixed;
     }
     .col-narrative {
-        width: 62%;
+        width: 61%;
         text-align: left;
         vertical-align: middle;
-        padding-right: 11mm;
+        padding-right: 10mm;
     }
     .col-divider {
         width: 1%;
-        border-left: 0.8pt solid {{ $goldSoft }};
+        border-left: 1pt solid {{ $goldSoft }};
     }
     .col-showcase {
-        width: 37%;
+        width: 38%;
         text-align: center;
         vertical-align: middle;
         padding-left: 8mm;
     }
 
-    .eyebrow {
-        font-size: 7.5pt;
-        font-weight: bold;
-        letter-spacing: 2.4px;
+    .eyebrow-pill {
+        display: inline-block;
+        background-color: {{ $themeTint }};
+        border-left: 2.5pt solid {{ $themeMid }};
+        padding: 1.5mm 4mm;
+        font-family: 'DejaVu Sans', Arial, sans-serif;
+        font-size: 7pt;
+        font-weight: 700;
+        letter-spacing: 1.8px;
         text-transform: uppercase;
         color: {{ $themeDark }};
     }
     .main-title {
-        font-family: 'DejaVu Serif', Georgia, serif;
-        font-size: 27.5pt;
-        font-weight: bold;
-        letter-spacing: 1.6px;
+        font-family: 'HonorCinzel', 'DejaVu Serif', Georgia, serif;
+        font-size: 27pt;
+        font-weight: 700;
+        letter-spacing: 1.8px;
         text-transform: uppercase;
-        color: #0f172a;
-        line-height: 1.08;
-        margin-top: 1.8mm;
+        color: {{ $themeDark }};
+        line-height: 1.1;
+        margin-top: 3mm;
     }
     .title-accent-table {
         border-collapse: collapse;
-        margin-top: 2.5mm;
-        margin-bottom: 2.5mm;
+        margin-top: 2.2mm;
+        margin-bottom: 2.2mm;
     }
     .sub-distinction {
-        font-family: 'DejaVu Serif', Georgia, serif;
-        font-style: italic;
-        font-size: 11pt;
+        font-family: 'HonorCormorant', 'DejaVu Serif', Georgia, serif;
+        font-size: 13pt;
+        font-weight: 700;
         color: {{ $goldMain }};
-        letter-spacing: 0.3px;
+        letter-spacing: 0.4px;
     }
 
     .award-kicker {
-        font-size: 7.6pt;
-        font-weight: bold;
+        font-family: 'DejaVu Sans', Arial, sans-serif;
+        font-size: 7.2pt;
+        font-weight: 700;
         letter-spacing: 2.2px;
         text-transform: uppercase;
         color: #64748b;
-        margin-top: 7mm;
+        margin-top: 6mm;
     }
     .student-name {
-        font-family: 'DejaVu Serif', Georgia, serif;
-        font-size: 22.5pt;
-        font-weight: bold;
+        font-family: 'HonorPlayfairItalic', 'DejaVu Serif', Georgia, serif;
+        font-size: 24.5pt;
+        font-weight: 700;
         font-style: italic;
-        color: {{ $themeDark }};
-        line-height: 1.15;
-        margin-top: 1.2mm;
+        color: #0f172a;
+        line-height: 1.16;
+        margin-top: 1mm;
+        padding-bottom: 1.5mm;
+        border-bottom: 0.8pt solid {{ $goldSoft }};
     }
 
     .citation-text {
-        font-size: 9.2pt;
-        line-height: 1.62;
-        color: #334155;
-        margin-top: 4.5mm;
+        font-family: 'HonorCormorant', 'DejaVu Serif', Georgia, serif;
+        font-size: 11.2pt;
+        line-height: 1.48;
+        color: #1e293b;
+        margin-top: 4mm;
     }
     .citation-text strong {
-        color: #0f172a;
-        font-weight: bold;
+        color: {{ $themeDark }};
+        font-weight: 700;
     }
 
-    /* Colonne droite : Sceau Tourbillon Doré (Top 3) / Sceau Rang & Moyenne */
+    /* Colonne droite : Sceau Tourbillon Doré (Top 3) / Sceau Rang + Résultats */
     .swirl-img {
-        width: 36mm;
-        height: 36mm;
+        width: 35mm;
+        height: 35mm;
         display: block;
         margin: 0 auto 2mm auto;
     }
     .podium-tag {
-        font-size: 7pt;
-        font-weight: bold;
-        letter-spacing: 2px;
+        display: inline-block;
+        background-color: {{ $themeTint }};
+        border: 0.6pt solid {{ $goldMain }};
+        padding: 1mm 3.5mm;
+        font-family: 'DejaVu Sans', Arial, sans-serif;
+        font-size: 6.8pt;
+        font-weight: 700;
+        letter-spacing: 1.6px;
         text-transform: uppercase;
-        color: {{ $goldMain }};
-        margin-bottom: 4.5mm;
+        color: {{ $themeDark }};
+        margin-bottom: 4mm;
     }
 
     .rank-seal-classic {
-        margin: 0 auto 4.5mm auto;
-        padding: 3mm 0;
-        width: 44mm;
-        border-top: 0.8pt solid {{ $goldMain }};
-        border-bottom: 0.8pt solid {{ $goldMain }};
+        margin: 0 auto 4mm auto;
+        padding: 2.5mm 4mm;
+        width: 46mm;
+        background-color: {{ $themeTint }};
+        border-top: 1.4pt solid {{ $themeDark }};
+        border-bottom: 1.4pt solid {{ $goldMain }};
     }
     .rank-seal-lbl {
-        font-size: 6.5pt;
-        font-weight: bold;
+        font-family: 'DejaVu Sans', Arial, sans-serif;
+        font-size: 6.2pt;
+        font-weight: 700;
         letter-spacing: 2px;
         text-transform: uppercase;
-        color: #64748b;
+        color: {{ $themeDark }};
     }
     .rank-seal-val {
-        font-family: 'DejaVu Serif', Georgia, serif;
-        font-size: 24pt;
-        font-weight: bold;
+        font-family: 'HonorCinzel', 'DejaVu Serif', Georgia, serif;
+        font-size: 22pt;
+        font-weight: 700;
         color: {{ $goldMain }};
         line-height: 1.1;
         margin-top: 0.8mm;
     }
     .rank-seal-of {
-        font-size: 7.5pt;
-        color: #475569;
+        font-family: 'HonorCormorant', 'DejaVu Serif', Georgia, serif;
+        font-size: 9pt;
+        font-weight: 700;
+        color: #334155;
         margin-top: 0.5mm;
     }
 
     .avg-spotlight-lbl {
-        font-size: 6.8pt;
-        font-weight: bold;
+        font-family: 'DejaVu Sans', Arial, sans-serif;
+        font-size: 6.4pt;
+        font-weight: 700;
         letter-spacing: 1.8px;
         text-transform: uppercase;
         color: #64748b;
     }
     .avg-spotlight-val {
-        font-family: 'DejaVu Serif', Georgia, serif;
-        font-size: 19pt;
-        font-weight: bold;
-        color: #0f172a;
-        margin-top: 0.8mm;
+        font-family: 'HonorCinzel', 'DejaVu Serif', Georgia, serif;
+        font-size: 20pt;
+        font-weight: 700;
+        color: {{ $themeDark }};
+        margin-top: 0.6mm;
     }
     .avg-spotlight-val span {
-        font-size: 11pt;
+        font-size: 11.5pt;
         color: {{ $goldMain }};
     }
 
     .meta-mini-table {
         width: 100%;
         border-collapse: collapse;
-        margin-top: 4.5mm;
+        margin-top: 4mm;
     }
     .meta-mini-table td {
         width: 50%;
@@ -350,25 +442,26 @@
         padding: 1mm 2mm;
     }
     .meta-mini-lbl {
-        font-size: 6.2pt;
-        font-weight: bold;
+        font-family: 'DejaVu Sans', Arial, sans-serif;
+        font-size: 6pt;
+        font-weight: 700;
         letter-spacing: 1.4px;
         text-transform: uppercase;
         color: #64748b;
     }
     .meta-mini-val {
-        font-family: 'DejaVu Serif', Georgia, serif;
-        font-size: 9.5pt;
-        font-weight: bold;
+        font-family: 'HonorCormorant', 'DejaVu Serif', Georgia, serif;
+        font-size: 11.5pt;
+        font-weight: 700;
         color: {{ $themeDark }};
-        margin-top: 0.8mm;
+        margin-top: 0.6mm;
     }
 
-    /* 3. Zone Signatures & Cachet (très claire, sans aucune mention parasite) */
+    /* 3. Zone Signatures & Cachet (pure blancheur claire, code couleur sur intitulés) */
     .footer-table {
         width: 100%;
         border-collapse: collapse;
-        margin-top: 14mm;
+        margin-top: 12mm;
     }
     .footer-sig-col {
         width: 34%;
@@ -382,15 +475,20 @@
         padding-bottom: 2mm;
     }
     .sig-role {
+        font-family: 'HonorCinzel', 'DejaVu Serif', Georgia, serif;
         font-size: 8.5pt;
-        font-weight: bold;
+        font-weight: 700;
         letter-spacing: 1px;
         text-transform: uppercase;
         color: {{ $themeDark }};
+        border-bottom: 0.6pt solid {{ $goldSoft }};
+        display: inline-block;
+        padding: 0 4mm 1mm 4mm;
     }
     .date-line {
-        font-family: 'DejaVu Serif', Georgia, serif;
-        font-size: 8.5pt;
+        font-family: 'HonorCormorant', 'DejaVu Serif', Georgia, serif;
+        font-size: 10.5pt;
+        font-weight: 700;
         color: #475569;
         font-style: italic;
     }
@@ -463,13 +561,14 @@
             <img src="{{ $bgSrc }}" class="bg-photo" alt="" />
         @endif
 
-        {{-- Double fine bordure extérieure --}}
-        <div class="frame-outer"></div>
+        {{-- Cadre architectural bicolore + ornements d'angles baroque SVG --}}
+        <div class="frame-theme-band"></div>
+        <div class="frame-gold"></div>
         <div class="frame-inner"></div>
-        <div class="corner-dot c-tl"></div>
-        <div class="corner-dot c-tr"></div>
-        <div class="corner-dot c-bl"></div>
-        <div class="corner-dot c-br"></div>
+        <img src="{{ $cornerTL }}" class="corner-svg cs-tl" alt="" />
+        <img src="{{ $cornerTR }}" class="corner-svg cs-tr" alt="" />
+        <img src="{{ $cornerBL }}" class="corner-svg cs-bl" alt="" />
+        <img src="{{ $cornerBR }}" class="corner-svg cs-br" alt="" />
 
         <div class="content-layer">
             {{-- 1. EN-TÊTE BILINGUE OFFICIEL --}}
@@ -493,6 +592,13 @@
                             </div>
                         @endif
                         <div class="school-center-label">{{ $isEn ? $hdr['school_name_en'] : $hdr['school_name_fr'] }}</div>
+                        <table class="tricolor-rule">
+                            <tr>
+                                <td style="background:#007a5e;"></td>
+                                <td style="background:#ce1126;"></td>
+                                <td style="background:#fcd116;"></td>
+                            </tr>
+                        </table>
                     </td>
                     <td class="hdr-side">
                         <strong>REPUBLIC OF CAMEROON</strong><br>
@@ -515,22 +621,22 @@
                 <tr>
                     {{-- Colonne Gauche : Titre, Lauréat, Citation --}}
                     <td class="col-narrative">
-                        <div class="eyebrow">
-                            {{ $isEn ? 'ACADEMIC DISTINCTION' : 'DISTINCTION ACADÉMIQUE' }} &bull; {{ mb_strtoupper($termLabel, 'UTF-8') }} &bull; {{ $hdr['academic_year'] }}
+                        <div class="eyebrow-pill">
+                            {{ $isEn ? 'Academic Distinction' : 'Distinction Académique' }} &bull; {{ $termLabel }} &bull; {{ $hdr['academic_year'] }}
                         </div>
                         <div class="main-title">{{ $mainTitle }}</div>
 
                         <table class="title-accent-table">
                             <tr>
-                                <td style="width:32mm; height:1.8pt; background-color:{{ $goldMain }};"></td>
+                                <td style="width:32mm; height:2pt; background-color:{{ $goldMain }};"></td>
                                 <td style="width:2.5mm;"></td>
-                                <td style="width:10mm; height:1.8pt; background-color:{{ $themeDark }};"></td>
+                                <td style="width:14mm; height:2pt; background-color:{{ $themeMid }};"></td>
                             </tr>
                         </table>
 
                         <div class="sub-distinction">{{ $subTitle }}</div>
 
-                        <div class="award-kicker">{{ $isEn ? 'PROUDLY AWARDED TO' : 'DÉCERNÉ AVEC FIERTÉ À' }}</div>
+                        <div class="award-kicker">{{ $isEn ? 'Proudly awarded to' : 'Décerné avec fierté à' }}</div>
                         <div class="student-name">{{ mb_strtoupper((string) ($st->nom ?? ''), 'UTF-8') }} {{ $st->prenom ?? '' }}</div>
 
                         <div class="citation-text">
@@ -559,11 +665,11 @@
                         @if(in_array($rang, [1, 2, 3], true) && !empty($swirlBadgeSrc))
                             <img src="{{ $swirlBadgeSrc }}" class="swirl-img" alt="{{ $rankShort }}" />
                             <div class="podium-tag">
-                                {{ $isEn ? 'CLASS RANK' : 'RANG DE CLASSE' }} : {{ $rankShort }}@if(!empty($item['total_eleves'])) / {{ $item['total_eleves'] }}@endif
+                                {{ $isEn ? 'Class Rank' : 'Rang de Classe' }} : {{ $rankShort }}@if(!empty($item['total_eleves'])) / {{ $item['total_eleves'] }}@endif
                             </div>
                         @else
                             <div class="rank-seal-classic">
-                                <div class="rank-seal-lbl">{{ $isEn ? 'CLASS RANK' : 'RANG' }}</div>
+                                <div class="rank-seal-lbl">{{ $isEn ? 'Class Rank' : 'Rang' }}</div>
                                 <div class="rank-seal-val">{{ $rankShort }}</div>
                                 @if(!empty($item['total_eleves']))
                                     <div class="rank-seal-of">{{ $isEn ? 'out of ' : 'sur ' }}{{ $item['total_eleves'] }} {{ $isEn ? 'students' : 'élèves' }}</div>
@@ -592,14 +698,14 @@
                 </tr>
             </table>
 
-            {{-- 3. SIGNATURES & ZONE CACHET CLAIRE (ZÉRO MENTION PARASITE) --}}
+            {{-- 3. SIGNATURES & ZONE CACHET CLAIRE --}}
             <table class="footer-table">
                 <tr>
                     <td class="footer-sig-col">
                         <div class="sig-role">{{ $isEn ? 'The Class Master' : 'Le Professeur Principal' }}</div>
-                        <div style="height: 15mm;"></div>
+                        <div style="height: 16mm;"></div>
                         @if(!empty($profName))
-                            <div style="font-size:7.8pt; color:#334155; font-weight:bold;">{{ $profName }}</div>
+                            <div style="font-size:8pt; color:#334155; font-weight:700; font-family:'DejaVu Sans',Arial,sans-serif;">{{ $profName }}</div>
                         @endif
                     </td>
                     <td class="footer-date-col">
@@ -609,7 +715,7 @@
                     </td>
                     <td class="footer-sig-col">
                         <div class="sig-role">{{ \App\Services\DocumentLangService::translateHeadTitle($headTitle, $isEn) }}</div>
-                        <div style="height: 15mm;"></div>
+                        <div style="height: 16mm;"></div>
                     </td>
                 </tr>
             </table>
