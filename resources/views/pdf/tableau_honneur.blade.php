@@ -535,12 +535,12 @@
             $mention   = $isEn ? "Congratulations" : "Félicitations";
         } elseif ($moy >= 14.00) {
             $mainTitle = $isEn ? "HONOR ROLL" : "TABLEAU D'HONNEUR";
-            $subTitle  = $isEn ? "Class Council Honor Roll" : "Mention Tableau d'Honneur";
-            $mention   = $isEn ? "Honor Roll" : "Tableau d'Honneur";
-        } else {
-            $mainTitle = $isEn ? "HONOR ROLL" : "TABLEAU D'HONNEUR";
             $subTitle  = $isEn ? "With Council Encouragements" : "Avec Encouragements du Conseil";
             $mention   = $isEn ? "Encouragements" : "Encouragements";
+        } else {
+            $mainTitle = $isEn ? "HONOR ROLL" : "TABLEAU D'HONNEUR";
+            $subTitle  = $isEn ? "Class Council Honor Roll" : "Mention Tableau d'Honneur";
+            $mention   = $isEn ? "Honor Roll" : "Tableau d'Honneur";
         }
 
         // Couleur des écrits selon le rang :
@@ -732,7 +732,7 @@
 @empty
     <div style="text-align:center; padding:60px 20px; color:#334155;">
         <h2 style="font-size:16pt; margin-bottom:8px;">Aucun élève éligible au Tableau d'Honneur</h2>
-        <p style="font-size:10pt;">Seuls les élèves ayant obtenu une moyenne supérieure ou égale à 14,00/20 (sans blâme ni exclusion) figurent sur le Tableau d'Honneur de classe.</p>
+        <p style="font-size:10pt;">Seuls les élèves ayant obtenu une moyenne supérieure ou égale à 12,00/20 (sans blâme ni exclusion) figurent sur le Tableau d'Honneur de classe.</p>
     </div>
 @endforelse
 

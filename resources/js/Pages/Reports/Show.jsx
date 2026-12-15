@@ -18,8 +18,8 @@ const THEME_COLORS = {
 function MentionBadge({ moyenne }) {
     if (moyenne === null || moyenne === undefined) return <span className="text-gray-400 text-xs">En attente</span>;
     if (moyenne >= 16) return <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">Félicitations</span>;
-    if (moyenne >= 14) return <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">Tableau d'Honneur</span>;
-    if (moyenne >= 12) return <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-300">Encouragements</span>;
+    if (moyenne >= 14) return <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-300">Encouragements</span>;
+    if (moyenne >= 12) return <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">Tableau d'Honneur</span>;
     if (moyenne >= 10) return <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-600 border border-gray-300">— Aucune</span>;
     if (moyenne >= 8)  return <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-800 border border-orange-300">Avertissement</span>;
     return <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-300">Blâme</span>;

@@ -252,8 +252,8 @@ export default function Index({ auth, students, classes = [] }) {
 
                                     {/* Actions Mobile */}
                                     <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-gray-50 dark:border-white/5">
-                                        {/* Bouton Tableau d'Honneur si moyenne >= 14 */}
-                                        {parseFloat(student.moy1 || 0) >= 14 && (
+                                        {/* Bouton Tableau d'Honneur si moyenne >= 12 */}
+                                        {parseFloat(student.moy1 || 0) >= 12 && (
                                             <a
                                                 href={`/reports/${student.id}/tableau-honneur/seq/1`}
                                                 target="_blank"
@@ -411,14 +411,14 @@ export default function Index({ auth, students, classes = [] }) {
                                             </td>
                                             <td className="px-8 py-6 whitespace-nowrap text-right text-sm">
                                                 <div className="flex justify-end gap-2.5 items-center">
-                                                    {/* Tableau d'Honneur pour moyenne >= 14 */}
-                                                    {parseFloat(student.moy1 || 0) >= 14 && (
+                                                    {/* Tableau d'Honneur pour moyenne >= 12 */}
+                                                    {parseFloat(student.moy1 || 0) >= 12 && (
                                                         <a
                                                             href={`/reports/${student.id}/tableau-honneur/seq/1`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
                                                             className="p-2 text-amber-600 hover:text-amber-800 bg-amber-50 dark:bg-amber-950/30 rounded-lg transition-all active:scale-95"
-                                                            title="Imprimer le Tableau d'Honneur (Moyenne ≥ 14)"
+                                                            title="Imprimer le Tableau d'Honneur (Moyenne ≥ 12)"
                                                         >
                                                             <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 2a1 1 0 011 1v1.323l3.954 1.582 1.599-.8a1 1 0 01.894 1.79l-1.233.616 1.738 5.42a1 1 0 01-.285 1.05A3.989 3.989 0 0115 15a3.989 3.989 0 01-2.667-1.019 1 1 0 01-.285-1.05l1.715-5.349L11 6.477V16h2a1 1 0 110 2H7a1 1 0 110-2h2V6.477L6.237 7.582l1.715 5.349a1 1 0 01-.285 1.05A3.989 3.989 0 015 15a3.989 3.989 0 01-2.667-1.019 1 1 0 01-.285-1.05l1.738-5.42-1.233-.617a1 1 0 01.894-1.788l1.599.799L9 4.323V3a1 1 0 011-1z" clipRule="evenodd" /></svg>
                                                         </a>

@@ -772,7 +772,7 @@ class ReportController extends Controller
             ->filter(function ($rep) {
                 $moy = $rep['moyenne_eleve'] ?? null;
                 $disc = $rep['discipline'] ?? [];
-                return $moy !== null && $moy >= 14 && ($disc['blames'] ?? 0) === 0 && ($disc['exclusions'] ?? 0) === 0;
+                return $moy !== null && $moy >= 12 && ($disc['blames'] ?? 0) === 0 && ($disc['exclusions'] ?? 0) === 0;
             })
             ->sortBy(fn($rep) => $rep['rang'] ?? 99999)
             ->map(function ($rep) use ($payload, $termLabel) {
@@ -800,7 +800,7 @@ class ReportController extends Controller
             foreach ($honorees as $item) {
                 $st = $item['student'];
                 $moy = (float) $item['moyenne'];
-                $dist = $moy >= 18 ? "Prix d'Excellence" : ($moy >= 16 ? 'Félicitations' : "Tableau d'Honneur");
+                $dist = $moy >= 18 ? "Prix d'Excellence" : ($moy >= 16 ? 'Félicitations' : ($moy >= 14 ? 'Encouragements' : "Tableau d'Honneur"));
                 $rows[] = [
                     ExcelExportService::cell((int) ($item['rang'] ?? 0), ExcelExportService::STYLE_CELL_INT, 'n'),
                     ExcelExportService::cell($st->MATRICULE ?? '—', ExcelExportService::STYLE_CELL_CENTER),

@@ -53,8 +53,8 @@ export default function Bulletin({ eleve, school, notes = [], sequences = [], cu
     const mention = (() => {
         if (moyenneEleve === null || moyenneEleve === undefined) return null;
         if (moyenneEleve >= 16) return { label: 'Félicitations', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' };
-        if (moyenneEleve >= 14) return { label: 'Tableau d\'Honneur', cls: 'bg-amber-100 text-amber-800 border-amber-300' };
-        if (moyenneEleve >= 12) return { label: 'Encouragements', cls: 'bg-blue-100 text-blue-800 border-blue-300' };
+        if (moyenneEleve >= 14) return { label: 'Encouragements', cls: 'bg-blue-100 text-blue-800 border-blue-300' };
+        if (moyenneEleve >= 12) return { label: 'Tableau d\'Honneur', cls: 'bg-amber-100 text-amber-800 border-amber-300' };
         if (moyenneEleve >= 10) return { label: 'Admis(e)', cls: 'bg-gray-100 text-gray-600 border-gray-300' };
         return { label: 'En Difficulté', cls: 'bg-rose-100 text-rose-700 border-rose-300' };
     })();
