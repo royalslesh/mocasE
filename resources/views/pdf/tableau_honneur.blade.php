@@ -290,16 +290,13 @@
     }
 
     .eyebrow-pill {
-        display: inline-block;
-        background-color: {{ $themeTint }};
-        border-left: 2.5pt solid {{ $themeMid }};
-        padding: 1.5mm 4mm;
-        font-family: 'DejaVu Sans', Arial, sans-serif;
-        font-size: 7pt;
+        font-family: 'HonorCinzel', 'DejaVu Serif', Georgia, serif;
+        font-size: 8.2pt;
         font-weight: 700;
-        letter-spacing: 1.8px;
+        letter-spacing: 2.4px;
         text-transform: uppercase;
         color: {{ $themeDark }};
+        padding-bottom: 1.5mm;
     }
     .main-title {
         font-family: 'HonorCinzel', 'DejaVu Serif', Georgia, serif;
@@ -630,7 +627,7 @@
                     {{-- Colonne Gauche : Titre, Lauréat, Citation --}}
                     <td class="col-narrative">
                         <div class="eyebrow-pill">
-                            {{ $isEn ? 'Academic Distinction' : 'Distinction Académique' }} &bull; {{ $termLabel }} &bull; {{ $hdr['academic_year'] }}
+                            <span style="color:{{ $goldMain }};">&diams;</span>&nbsp;&nbsp;{{ $isEn ? 'Academic Distinction' : 'Distinction Académique' }} &bull; {{ $termLabel }} &bull; {{ $hdr['academic_year'] }}
                         </div>
                         <div class="main-title" style="color:{{ $inkColor }};">{{ $mainTitle }}</div>
 
